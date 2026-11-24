@@ -19,9 +19,9 @@
 - Keep the branch's fixes: epoch-millisecond times with UTC scales, `href` and the curated tooltip on map points, magma trimmed to `{"name": "magma", "extent": [0.2, 1]}` on every data-driven colour, the basemap pinned to `vega-datasets@v1.29.0`.
 - Camera params keep their names: `PROJECTION`, `zoom`, `rotate0`, `rotate1`, `rotate2`. The map stays 500 × 400.
 - Run commands from the worktree root. Both of these load this worktree's `src` (checked 2026-11-24: 97 tests pass, the check prints `OK`):
-  - `pixi run pytest tests/test_spec.py -v` (one test: append `::test_name`)
+  - `pixi run check` (lint, then every test). For one test while working: `pixi run pytest tests/test_spec.py::test_name -v`.
   - `node docs/check_linked_views.mjs` (needs network: npm and the jsdelivr basemap)
-- Every commit leaves both green. Commit locally; do not push.
+- "Run both commands" in a task means those two. Every commit leaves both green. Commit locally; do not push.
 - Commit messages end with `Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>`.
 - The shell's `grep` skips git-ignored files. Use `/usr/bin/grep` for whole-tree searches.
 
@@ -127,6 +127,10 @@ Missing values become `NaN`, not null, because `null >= 0` is true in JavaScript
 
 **Order inside every coloured layer:** `VISIBLE`, then `NORM(hist1)` and `NORM(hist2)`, then `BRUSHES`, then that view's bins and `COLOUR`, then any `aggregate`, then the metric pick. The brushes must come before an aggregate: the map brush matches rows by `_vgsid_`, which an aggregate discards.
 
+Until Task 4 lands, the brushes are `BRUSH_TIME`, `BRUSH_MAP` and `BRUSH_MAG`, and there are no `NORM` steps: Tasks 2 and 3 keep the three brush filters the file has and place their own steps after them.
+
+**Check sections do not share a view.** Every section of the check script opens a fresh view from the filled spec, sets what it needs, and reads its numbers. A section never inherits a param or a brush another one moved. The brush-survival loop runs on a view of its own.
+
 **Normalised axis** (histograms; the heatmap uses the same shape with its own params):
 
 ```json
@@ -205,9 +209,9 @@ def test_every_quake_layer_has_its_own_name():
 - [ ] **Step 4: Rework the check script.** Replace the rect-by-type lookup with the named helpers. Keep its three assertions and change how they are made:
   - Camera: compare each step with the *previous* state, not the first, using `rotate0 = 60`, `zoom = 400`, `PROJECTION = 'mercator'`. Then reset to `equirectangular` with `rotate0 = 0`.
   - Map brush: every `*_filtered` layer's `rowsIn` falls and stays above 0; every `*_all` layer's `rowsIn` is unchanged. Derive the two lists from the layer names in the compiled spec, so later tasks need not edit the count.
-  - New, for the anti-goal: with `BRUSH_MAP_store` and `BRUSH_TIME_store` both set, move every bound param in the spec to another legal value in turn (a second option, or `min`/`max`, or `#123456`). After each, both stores hold what they held. Fail naming the param that cleared one.
+  - New: with `BRUSH_MAP_store` and `BRUSH_TIME_store` both set, move every bound param in the spec to another legal value in turn (a second option, or `min`/`max`, or `#123456`). After each, both stores hold what they held. Fail naming the param that changed one. This catches only a param that rewrites a store. It cannot see a brush that shifts because its axis rescaled: the brush's own signals are out of reach headlessly. That half of the anti-goal rests on each brush layer's fixed axis domain, which the tests pin, and on the browser check in Task 8.
 
-- [ ] **Step 5: Run** `pixi run test` and `node docs/check_linked_views.mjs`. Expected: all tests pass; the check prints `OK` with three filtered layers and the brush-survival line.
+- [ ] **Step 5: Run** both commands. Expected: lint clean, all tests pass; the check prints `OK` with three filtered layers and the brush-survival line.
 
 - [ ] **Step 6: Commit** — `refactor: carry every bound chart param across a refresh`.
 
@@ -234,7 +238,10 @@ def test_time_bars_are_equal_slices_set_by_a_slider():
         assert enc['x']['scale'] == {'type': 'utc', 'domain': {'expr': 'timeExtent'}}
         assert enc['x2'] == {'field': 'time_bin_end'}
         assert 'timeUnit' not in enc['x']
-    assert layer(spec, 'time_brush')['encoding']['x']['field'] == 'time'
+    brush = layer(spec, 'time_brush')['encoding']['x']
+    assert brush['field'] == 'time'
+    # No control moves this domain, so no control can shift or clear the brush.
+    assert brush['scale'] == {'type': 'utc', 'domain': {'expr': 'timeExtent'}}
 
 
 def test_time_bins_never_parse_a_date():
@@ -332,6 +339,9 @@ def test_two_histograms_each_pick_a_variable_and_a_bin_count():
         brush = layer(spec, f'hist{n}_brush')['params'][0]
         assert brush == {'name': f'BRUSH_HIST{n}', 'select': {
             'type': 'interval', 'encodings': ['x'], 'fields': [f'hist{n}_norm']}}
+        # A fixed domain: switching the variable or the bins cannot move the brush.
+        assert layer(spec, f'hist{n}_brush')['encoding']['x']['scale'] == {
+            'domain': [0, 1], 'nice': False}
         assert layer(spec, f'hist{n}_all')['encoding']['color'] == {'value': 'grey'}
         coloured = layer(spec, f'hist{n}_filtered')['encoding']
         assert coloured['color']['field'] == 'color_value'
@@ -371,7 +381,7 @@ def test_a_point_is_coloured_only_inside_all_four_brushes():
   - `HIST1 = 'depth'` changes the axis title from `Magnitude` to `Depth (km)` and the tick labels.
   - `setBrush(view, 'BRUSH_HIST1', 'hist1_brush', 'hist1_norm', 0, 0.5)` lowers `rowsIn` of `time_filtered`, `hist2_filtered` and `heat_filtered`, none to 0.
   - A brush over the whole axis, `setBrush(view, 'BRUSH_HIST2', 'hist2_brush', 'hist2_norm', 0, 1)`, leaves `rowsIn('hist1_filtered')` equal to the rows with both a magnitude and a depth: a blank value is never inside a brush, even one that starts at 0 (Review Focus 1).
-  - The brush-survival check from Task 1 now sets and compares all four brush stores. Switching `HIST1` leaves `BRUSH_HIST1_store` as it was.
+  - The brush-survival loop from Task 1 now sets and compares all four brush stores. Its limit is the same: it shows no param rewrites a store, not that a drawn brush stays put.
   - Four layers now filter under the map brush.
   - A second view over one row (`spec.datasets.eq = [oneRow]`): no runtime error, `hist1_all` has one bar with finite `x` and `width`, every tick label is a finite number (Review Focus 2).
 
@@ -511,7 +521,7 @@ def test_colour_inputs_set_the_canvas_the_land_and_the_borders():
 
 - [ ] **Step 3: Request a code review** of the branch against the design, with superpowers:requesting-code-review. Act on it with superpowers:receiving-code-review.
 
-- [ ] **Step 4: Jonathan drives the browser.** Headless Chrome cannot reach localhost on the ThinkPad. Restart the app (`PORT=8050 pixi run app`), fetch the default query, and confirm:
+- [ ] **Step 4: Jonathan drives the browser.** Headless Chrome cannot reach localhost on the ThinkPad. The executing session first restarts the app, which runs with debug off and does not reload: stop whatever holds port 8050 (in the session that wrote this plan, background task `bh43lsuxo`), then start `PORT=8050 pixi run app` in the background. Jonathan opens http://127.0.0.1:8050/dashboard, fetches the default query, and confirms:
   - each control redraws as it moves, with no flash of a rebuilt chart;
   - a brush on the map and on each histogram filters the other views, and moving any control leaves it in place;
   - a histogram's brush keeps its fraction when its variable changes;
