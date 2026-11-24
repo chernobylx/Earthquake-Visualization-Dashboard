@@ -92,7 +92,9 @@ and a heatmap cell names its ranges, its count and its colour's statistic on hov
 The chart is drawn as wide as the table. Vega-Lite cannot size a concatenated chart to
 its container, so the page measures the room and the server writes the widths into the
 spec: the first chart is drawn from a guess and redrawn once to fit, and a window resize
-redraws it again. Like any new spec, that clears the brushes.
+redraws it again. Like any new spec, that clears the brushes, so a control never causes
+one: a picker that lengthens a legend leaves the chart a few pixels over or under until
+the next resize or the next rows.
 
 New rows from the table rebuild the chart, which clears any brushes but keeps every
 control where you left it; sorting the table changes nothing the chart draws, so it

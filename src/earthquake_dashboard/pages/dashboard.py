@@ -445,15 +445,17 @@ clientside_callback(
     Input('visualizer_output', 'id'),
 )
 
-# Not a chart control reaching the server: this fires when the window changes
-# size or a chart has just been drawn, and answers only when the chart on
-# screen does not fit.
+# Not a chart control reaching the server. The chart's signals are how the page
+# learns a chart has been drawn, so this runs after every control move too --
+# and answers only for a window resize or a spec it has not measured yet, which
+# the digest tells apart. A control must never lead to a new spec.
 clientside_callback(
     ClientsideFunction('chart', 'fit'),
     Output('chart_plot_width', 'data'),
     Input('chart_resize', 'data'),
     Input('map', 'signalData'),
     State('chart_plot_width', 'data'),
+    State('chart_rows_digest', 'data'),
 )
 
 

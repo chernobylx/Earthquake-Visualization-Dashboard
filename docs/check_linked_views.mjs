@@ -265,10 +265,20 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
     fail('the brush-survival check left a brush unset');
   const bound = spec.params.filter(p => p.bind);
   const culprits = [];
+  // Under "pad" autosizing a control can change how wide the chart draws, by
+  // relabelling an axis or a legend. The page must not answer that with a
+  // redraw (see chart_fit.js); this says which controls do it, for the record.
+  const drawnWidth = async () => parseFloat((await view.toSVG()).match(/<svg[^>]*\bwidth="([\d.]+)"/)[1]);
+  let width = await drawnWidth();
+  const resizers = [];
   for (const param of bound) {
     await set(view, { [param.name]: anotherValue(param) });
     if (held() !== before) culprits.push(param.name);
+    const now = await drawnWidth();
+    if (Math.abs(now - width) > 8) resizers.push(`${param.name} ${now > width ? '+' : ''}${(now - width).toFixed(0)}`);
+    width = now;
   }
+  say(`controls that change the chart's drawn width by more than 8 px: ${resizers.join(', ') || 'none'}`);
   say(`${bound.length} controls moved with ${stores.length} brushes set: ` +
       (culprits.length ? `${culprits.join(', ')} changed a brush` : 'every brush kept its selection'));
   for (const name of culprits) fail(`moving ${name} changed a brush's selection`);
@@ -674,30 +684,40 @@ const loneCompiled = compile(lone);
   const { fit } = sandbox.window.dash_clientside.chart;
   const expect = (got, want, what) => { if (got !== want) fail(`chart_fit: ${what}: got ${String(got)}, expected ${String(want)}`); };
   // 1200 px of room. Nothing drawn yet: a guess of 420 px for axes and legends.
-  expect(fit(1, undefined, undefined), 1200 - 420 - 2, 'first width, from the guess');
-  // Drawn at 778: the chart came out 1150 wide, so the overhead is really 372.
+  expect(fit(1, undefined, undefined, null), 1200 - 420 - 2, 'first width, from the guess');
+  // Drawn at 778 (spec 'a'): the chart came out 1150 wide, so the overhead is really 372.
   page.svgWidth = 1150;
-  expect(fit(1, { PLOT_WIDTH: 778 }, 778), 1200 - 372 - 2, 'second width, from the measurement');
-  // Redrawn at 826: it fits, to within a few pixels. Leave it alone.
+  expect(fit(1, { PLOT_WIDTH: 778 }, 778, 'a'), 1200 - 372 - 2, 'second width, from the measurement');
+  // Redrawn at 826 (spec 'b'): it fits, to within a few pixels. Leave it alone.
   page.svgWidth = 1196;
-  expect(fit(1, { PLOT_WIDTH: 826 }, 826), NO_UPDATE, 'a chart that fits');
-  // A control moves: the chart reports its signals again, and nothing is asked.
-  expect(fit(1, { PLOT_WIDTH: 826, rotate0: 40 }, 826), NO_UPDATE, 'a control moving');
-  // The window narrows to 1000 px of room.
+  expect(fit(1, { PLOT_WIDTH: 826 }, 826, 'b'), NO_UPDATE, 'a chart that fits');
+  // A control moves and a legend grows 40 px. That must not redraw the chart:
+  // a redraw is a new spec, and a new spec clears the brushes.
+  page.svgWidth = 1236;
+  expect(fit(1, { PLOT_WIDTH: 826, OPACITY_VAR: 'depth' }, 826, 'b'), NO_UPDATE, 'a control that widens the chart');
+  // The window narrows to 1000 px of room. The overhead is the one measured
+  // when spec 'b' was drawn, not whatever a control has made of it since.
   page.wellWidth = 1028;
-  expect(fit(2, { PLOT_WIDTH: 826 }, 826), 1000 - 370 - 2, 'a narrower window');
+  expect(fit(2, { PLOT_WIDTH: 826 }, 826, 'b'), 1000 - 370 - 2, 'a narrower window');
   // The answer is on its way; the chart on screen is still the old one.
-  expect(fit(2, { PLOT_WIDTH: 826, rotate0: 41 }, 628), NO_UPDATE, 'waiting for the redraw');
-  // If the overhead kept changing with the width, it gives up after three.
-  let asked = 628, refits = 0;
-  for (let i = 0; i < 10; i++) {
-    page.svgWidth = asked + (i % 2 ? 370 : 470);
-    const next = fit(2, { PLOT_WIDTH: asked }, asked);
-    if (next === NO_UPDATE) break;
-    asked = next; refits++;
-  }
-  expect(refits, 3, 'redraws before giving up on a chart that never settles');
-  say('chart_fit.js: guesses, measures, settles, follows a resize, and gives up on a chart that never settles');
+  expect(fit(2, { PLOT_WIDTH: 826, rotate0: 41 }, 628, 'b'), NO_UPDATE, 'waiting for the redraw');
+  // If the overhead kept changing with the width, it gives up after three
+  // redraws for one resize...
+  const unsettled = token => {
+    let asked = 628, refits = 0;
+    for (let i = 0; i < 10; i++) {
+      page.svgWidth = asked + (i % 2 ? 370 : 470);
+      const next = fit(token, { PLOT_WIDTH: asked }, asked, `${token}-${i}`);
+      if (next === NO_UPDATE) break;
+      asked = next; refits++;
+    }
+    return refits;
+  };
+  // The narrower window above was this resize's first redraw, so two remain.
+  expect(unsettled(2), 2, 'further redraws before giving up on a chart that never settles');
+  // ...and a later resize is still answered, with three of its own.
+  expect(unsettled(3), 3, 'redraws after a later resize');
+  say('chart_fit.js: guesses, measures, settles, ignores controls, follows a resize, and gives up on a chart that never settles');
 }
 
 // What one slider tick costs: the dataflow alone, with no drawing. Printed for

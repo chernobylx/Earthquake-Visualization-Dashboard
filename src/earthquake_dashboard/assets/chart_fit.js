@@ -8,8 +8,11 @@
    the measurement is remembered, and a chart is redrawn only when the window
    or the legends change enough to matter.
 
-   A redraw is a new spec, which clears the brushes. It never follows a
-   control: the controls do not change the chart's size. */
+   A redraw is a new spec, which clears the brushes, so it may follow only a
+   window resize or a chart that has just been drawn -- never a control. A
+   control can change how wide the chart draws, by relabelling an axis or a
+   legend; the chart is then left a little over or under its well until the
+   next resize or the next rows. */
 (function () {
     'use strict';
 
@@ -18,7 +21,9 @@
     const TOLERANCE = 8;    // a difference this small is not worth a redraw
     const MOST_REFITS = 3;  // in a row, without settling
 
-    let overhead = null;
+    let overhead = null;      // measured when a spec was last drawn
+    let measuredFor = null;   // the digest of that spec
+    let lastResize = null;
     let refits = 0;
     let listening = false;
 
@@ -49,18 +54,34 @@
             },
 
             /* The width the plots should add up to, or no_update when the
-               chart on screen already fits. `signals` is the chart's own
-               report, so PLOT_WIDTH is the width the drawn chart was built
-               with, whatever has been asked for since. */
-            fit: function (resized, signals, asked) {
+               chart on screen already fits or it is not this function's place
+               to say. `signals` is the chart's own report, so PLOT_WIDTH is
+               the width the drawn chart was built with, whatever has been
+               asked for since. `digest` names the spec on screen: it changes
+               when, and only when, the server sends a new one. */
+            fit: function (resized, signals, asked, digest) {
                 const no_update = window.dash_clientside.no_update;
                 const space = room();
                 if (!space) return no_update;
 
-                const svg = space.well.querySelector('.linked-views svg');
-                const drawn = svg ? svg.getBoundingClientRect().width : 0;
-                const built = signals && signals.PLOT_WIDTH;
-                if (drawn > 0 && built > 0) overhead = drawn - built;
+                const resizedNow = resized !== lastResize;
+                const redrawn = Boolean(digest) && digest !== measuredFor;
+                // The chart's signals arrive here after every control move as
+                // well. Those must change nothing.
+                if (!resizedNow && !redrawn) return no_update;
+                if (resizedNow) {
+                    lastResize = resized;
+                    refits = 0;
+                }
+                if (redrawn) {
+                    const svg = space.well.querySelector('.linked-views svg');
+                    const drawn = svg ? svg.getBoundingClientRect().width : 0;
+                    const built = signals && signals.PLOT_WIDTH;
+                    if (drawn > 0 && built > 0) {
+                        overhead = drawn - built;
+                        measuredFor = digest;
+                    }
+                }
 
                 const want = Math.floor(space.inner - (overhead === null ? GUESS : overhead) - SLACK);
                 if (asked && Math.abs(want - asked) <= TOLERANCE) {

@@ -247,8 +247,10 @@ above where they differ.
 8. **Chart as wide as the table.** The page measures its well and the server writes plot
    widths into the spec; `assets/chart_fit.js` learns how much room the axes and legends
    take from the first chart drawn and asks for one redraw to fit. A window resize
-   redraws too. A redraw is a new spec and clears the brushes; it never follows a
-   control. This bends the anti-goal "sends a new spec" for resizes only. *My call.*
+   redraws too. A redraw is a new spec and clears the brushes, so the script acts only
+   on a resize or a spec it has not measured yet, never on a control: a picker that
+   lengthens a legend leaves the chart a few pixels off until the next resize or rows.
+   This bends the anti-goal "sends a new spec" for resizes only. *My call.*
 9. **Graticule colour.** A colour input.
 10. **Heatmap tooltip.** A cell names its two ranges in real units, its count, and the
     statistic behind its colour.
