@@ -275,6 +275,31 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   if (seen[2] !== 1) fail(`one time bin drew ${seen[2]} bars`);
 }
 
+{ // The point pickers: each changes what it says it does, and nothing fades out.
+  const view = await open(compiled, FLAT);
+  const points = () => items(view, 'map_points');
+  const column = key => JSON.stringify(points().map(i => i[key]));
+  const faintest = () => Math.min(...points().map(i => i.opacity));
+  const moved = [];
+  const expect = async (signals, key, what) => {
+    const before = column(key);
+    await set(view, signals);
+    if (column(key) === before) fail(`${Object.keys(signals)[0]} did not change point ${what}`);
+    else moved.push(Object.keys(signals)[0]);
+    if (faintest() < 0.3 - 1e-9) fail(`a point's opacity fell to ${faintest()}, below the 0.3 floor`);
+  };
+  const titles = legendTitles(view);
+  if (!titles.includes('Significance')) fail(`no legend is titled Significance: ${titles.join(' | ')}`);
+  await expect({ COLOR_VAR: 'depth' }, 'fill', 'colour');
+  const retitled = legendTitles(view);
+  if (retitled.includes('Significance') || !retitled.includes('Depth (km)'))
+    fail(`colouring by depth left the legends titled ${retitled.join(' | ')}`);
+  await expect({ SIZE_VAR: 'sig' }, 'size', 'size');
+  await expect({ SIZE_EXP: 3 }, 'size', 'size');
+  await expect({ OPACITY_VAR: 'depth' }, 'opacity', 'opacity');
+  say(`point pickers: ${moved.join(', ')} each redrew ${points().length} points; legends ${retitled.join(' | ')}`);
+}
+
 const noisy = warnings.filter(w => !/aggregate function|Cannot project a selection on encoding channel "y"/.test(w));
 if (noisy.length) say(`compile warnings:\n    ${[...new Set(noisy)].join('\n    ')}`);
 if (errors.length) { say(`runtime errors: ${[...new Set(errors)].join('; ')}`); fail('the dataflow logged errors'); }

@@ -306,13 +306,13 @@ def test_no_rows_is_empty(data):
 MAGMA = {'name': 'magma', 'extent': [0.2, 1]}
 
 
-def test_every_significance_colour_uses_trimmed_magma():
-    """One shared colour scale, one scheme.
+def test_every_data_colour_uses_trimmed_magma_on_the_picked_variable():
+    """One shared colour scale, one scheme, one legend title.
 
-    The layers that colour by significance share a scale and a single legend,
-    so they have to agree. Magma's darkest fifth is dropped because it is close
-    to the chart's #0e0435 background, and most quakes have low significance:
-    they would all but vanish at the black end.
+    The layers that colour by the picked variable share a scale and a single
+    legend, so they have to agree. Magma's darkest fifth is dropped because it
+    is close to the chart's #0e0435 background, and most quakes sit at the low
+    end of any variable: they would all but vanish at the black end.
     """
     colours = []
     for node in nodes(load_template()):
@@ -321,7 +321,43 @@ def test_every_significance_colour_uses_trimmed_magma():
             continue
         for definition in (colour, colour.get('condition', {})):
             if 'field' in definition:
-                colours.append((node.get('description'), definition))
+                colours.append((node.get('name'), definition))
     assert len(colours) == 4, [d for d, _ in colours]
-    for description, definition in colours:
-        assert definition.get('scale', {}).get('scheme') == MAGMA, description
+    for name, definition in colours:
+        assert definition['field'] == 'color_value', name
+        assert definition.get('scale', {}).get('scheme') == MAGMA, name
+        # `signal`, not `expr`: Vega-Lite 5.20 hands a legend title's expr to
+        # Vega untranslated, and the legend then reads "null".
+        assert definition.get('legend') == {'title': {'signal': 'VAR_LABEL[COLOR_VAR]'}}, name
+        calculated = {t.get('as'): t.get('calculate') for t in layer(load_template(), name)['transform']}
+        assert calculated.get('color_value') == 'datum[COLOR_VAR]', name
+
+
+POINT_VARS = ['mag', 'depth', 'sig']
+
+
+def test_pickers_choose_what_drives_each_point():
+    spec = load_template()
+    params = {p['name']: p for p in spec['params']}
+    for name, default in (('SIZE_VAR', 'mag'), ('COLOR_VAR', 'sig'), ('OPACITY_VAR', 'mag')):
+        assert params[name]['value'] == default
+        assert params[name]['bind']['options'] == POINT_VARS
+    enc = layer(spec, 'map_points')['encoding']
+    assert enc['size']['field'] == 'size_value'
+    assert enc['size']['scale'] == {'type': 'pow', 'exponent': {'expr': 'SIZE_EXP'}}
+    assert enc['opacity']['field'] == 'opacity_value'
+    assert enc['opacity']['scale'] == {'range': [0.3, 1]}
+    assert enc['color']['condition']['field'] == 'color_value'
+
+
+def test_the_map_and_the_heatmap_keep_separate_opacity_scales():
+    """Both now encode opacity -- a point's by a variable, a cell's by its
+    count -- and concatenated views share a scale unless told otherwise.
+    """
+    assert load_template()['resolve'] == {'scale': {'opacity': 'independent'}}
+
+
+def test_the_point_keeps_its_link_and_tooltip():
+    enc = layer(load_template(), 'map_points')['encoding']
+    assert enc['href'] == {'field': 'url', 'type': 'nominal'}
+    assert [t['title'] for t in enc['tooltip']][:2] == ['Location', 'Time (UTC)']

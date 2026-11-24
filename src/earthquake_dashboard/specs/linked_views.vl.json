@@ -60,6 +60,52 @@
       "bind": {"input": "range", "name": "Roll", "min": -180, "max": 180, "step": 1}
     },
     {
+      "name": "VAR_LABEL",
+      "value": {
+        "time": "Time (UTC)",
+        "mag": "Magnitude",
+        "depth": "Depth (km)",
+        "sig": "Significance",
+        "lat": "Latitude",
+        "lon": "Longitude"
+      }
+    },
+    {
+      "name": "SIZE_VAR",
+      "value": "mag",
+      "bind": {
+        "input": "select",
+        "name": "Point size",
+        "options": ["mag", "depth", "sig"],
+        "labels": ["Magnitude", "Depth", "Significance"]
+      }
+    },
+    {
+      "name": "SIZE_EXP",
+      "value": 1,
+      "bind": {"input": "range", "name": "Size contrast", "min": 0.5, "max": 4, "step": 0.5}
+    },
+    {
+      "name": "COLOR_VAR",
+      "value": "sig",
+      "bind": {
+        "input": "select",
+        "name": "Colour",
+        "options": ["mag", "depth", "sig"],
+        "labels": ["Magnitude", "Depth", "Significance"]
+      }
+    },
+    {
+      "name": "OPACITY_VAR",
+      "value": "mag",
+      "bind": {
+        "input": "select",
+        "name": "Point opacity",
+        "options": ["mag", "depth", "sig"],
+        "labels": ["Magnitude", "Depth", "Significance"]
+      }
+    },
+    {
       "name": "time_bins",
       "value": 32,
       "bind": {"input": "range", "name": "Time bins", "min": 1, "max": 100, "step": 1}
@@ -144,7 +190,10 @@
                 {
                   "calculate": "utcFormat(toDate(datum.time), '%Y-%m-%d %H:%M:%S') + ' UTC'",
                   "as": "_utc_time"
-                }
+                },
+                {"calculate": "datum[SIZE_VAR]", "as": "size_value"},
+                {"calculate": "datum[OPACITY_VAR]", "as": "opacity_value"},
+                {"calculate": "datum[COLOR_VAR]", "as": "color_value"}
               ],
               "params": [{"name": "BRUSH_MAP", "select": {"type": "interval"}}],
               "projection": {
@@ -156,7 +205,18 @@
               "encoding": {
                 "latitude": {"field": "lat", "type": "quantitative"},
                 "longitude": {"field": "lon", "type": "quantitative"},
-                "size": {"field": "mag", "type": "quantitative"},
+                "size": {
+                  "field": "size_value",
+                  "type": "quantitative",
+                  "scale": {"type": "pow", "exponent": {"expr": "SIZE_EXP"}},
+                  "legend": {"title": {"signal": "VAR_LABEL[SIZE_VAR]"}}
+                },
+                "opacity": {
+                  "field": "opacity_value",
+                  "type": "quantitative",
+                  "scale": {"range": [0.3, 1]},
+                  "legend": {"title": {"signal": "VAR_LABEL[OPACITY_VAR]"}}
+                },
                 "color": {
                   "condition": {
                     "test": {
@@ -166,9 +226,10 @@
                         {"param": "BRUSH_TIME"}
                       ]
                     },
-                    "field": "sig",
+                    "field": "color_value",
                     "type": "quantitative",
-                    "scale": {"scheme": {"name": "magma", "extent": [0.2, 1]}}
+                    "scale": {"scheme": {"name": "magma", "extent": [0.2, 1]}},
+                    "legend": {"title": {"signal": "VAR_LABEL[COLOR_VAR]"}}
                   },
                   "value": "grey"
                 },
@@ -282,7 +343,8 @@
                     {
                       "calculate": "datum.time_bin_start + datum.time_step",
                       "as": "time_bin_end"
-                    }
+                    },
+                    {"calculate": "datum[COLOR_VAR]", "as": "color_value"}
                   ],
                   "mark": "bar",
                   "encoding": {
@@ -295,7 +357,12 @@
                     },
                     "x2": {"field": "time_bin_end"},
                     "y": {"aggregate": "count", "title": "count"},
-                    "color": {"field": "sig", "type": "quantitative", "scale": {"scheme": {"name": "magma", "extent": [0.2, 1]}}}
+                    "color": {
+                      "field": "color_value",
+                      "type": "quantitative",
+                      "scale": {"scheme": {"name": "magma", "extent": [0.2, 1]}},
+                      "legend": {"title": {"signal": "VAR_LABEL[COLOR_VAR]"}}
+                    }
                   }
                 }
               ]
@@ -397,7 +464,8 @@
                     },
                     {"filter": {"param": "BRUSH_TIME"}},
                     {"filter": {"param": "BRUSH_MAP"}},
-                    {"filter": {"param": "BRUSH_MAG"}}
+                    {"filter": {"param": "BRUSH_MAG"}},
+                    {"calculate": "datum[COLOR_VAR]", "as": "color_value"}
                   ],
                   "mark": "bar",
                   "encoding": {
@@ -409,7 +477,12 @@
                     },
                     "x2": {"field": "mag_bin_end"},
                     "y": {"aggregate": "count", "title": "count"},
-                    "color": {"field": "sig", "type": "quantitative", "scale": {"scheme": {"name": "magma", "extent": [0.2, 1]}}}
+                    "color": {
+                      "field": "color_value",
+                      "type": "quantitative",
+                      "scale": {"scheme": {"name": "magma", "extent": [0.2, 1]}},
+                      "legend": {"title": {"signal": "VAR_LABEL[COLOR_VAR]"}}
+                    }
                   }
                 }
               ]
@@ -460,7 +533,8 @@
             },
             {"filter": {"param": "BRUSH_TIME"}},
             {"filter": {"param": "BRUSH_MAP"}},
-            {"filter": {"param": "BRUSH_MAG"}}
+            {"filter": {"param": "BRUSH_MAG"}},
+            {"calculate": "datum[COLOR_VAR]", "as": "color_value"}
           ],
           "mark": {"type": "rect"},
           "encoding": {
@@ -475,10 +549,11 @@
               "bin": {"maxbins": 10}
             },
             "color": {
-              "field": "sig",
+              "field": "color_value",
               "type": "quantitative",
               "aggregate": "mean",
-              "scale": {"scheme": {"name": "magma", "extent": [0.2, 1]}}
+              "scale": {"scheme": {"name": "magma", "extent": [0.2, 1]}},
+              "legend": {"title": {"signal": "VAR_LABEL[COLOR_VAR]"}}
             },
             "opacity": {
               "field": "*",
@@ -489,5 +564,6 @@
         }
       ]
     }
-  ]
+  ],
+  "resolve": {"scale": {"opacity": "independent"}}
 }
