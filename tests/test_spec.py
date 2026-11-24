@@ -93,6 +93,8 @@ def test_every_quake_layer_reads_the_one_shared_dataset():
             continue
         if data.get('format', {}).get('type') == 'topojson':
             continue  # the basemap, not quakes
+        if data == {'values': [{}]}:
+            continue  # one empty row to hang a line of text on
         assert data == {'name': 'eq'}, f"{unit.get('description')} reads {data}"
 
 
@@ -497,14 +499,28 @@ def test_the_cell_colour_is_the_picked_statistic_of_the_colour_variable():
     assert unit['encoding']['color']['field'] == 'cell_value'
 
 
-def test_colour_inputs_set_the_canvas_the_land_and_the_borders():
+def test_colour_inputs_set_the_canvas_and_every_part_of_the_basemap():
+    """Canvas, land and borders open on the colours the Altair chart on main
+    used; water and graticule keep the hand-written spec's own.
+    """
     spec = load_template()
     params = {p['name']: p for p in spec['params']}
-    for name, default, label in (('CANVAS', '#0e0435', 'Canvas'), ('LAND', '#d3d3d3', 'Land'),
-                                 ('BORDER', '#808080', 'Borders')):
+    for name, default, label in (('CANVAS', '#16121d', 'Canvas'), ('WATER', '#00346b', 'Water'),
+                                 ('LAND', '#3a2f4d', 'Land'), ('BORDER', '#b58ce8', 'Borders'),
+                                 ('GRATICULE', '#000000', 'Graticule')):
         assert params[name]['value'] == default
         assert params[name]['bind'] == {'input': 'color', 'name': label}
     assert spec['background'] == {'expr': 'CANVAS'}
     assert 'background' not in spec['config']
-    land = next(u for u in units(spec) if u.get('description') == 'Geoshape')['mark']
-    assert land['fill'] == {'expr': 'LAND'} and land['stroke'] == {'expr': 'BORDER'}
+    marks = {u.get('description'): u['mark'] for u in units(spec)}
+    assert marks['blue_marble']['fill'] == {'expr': 'WATER'}
+    assert marks['Geoshape']['fill'] == {'expr': 'LAND'}
+    assert marks['Geoshape']['stroke'] == {'expr': 'BORDER'}
+    assert marks['graticule']['stroke'] == {'expr': 'GRATICULE'}
+
+
+def test_the_map_says_how_many_quakes_the_table_holds():
+    """The chart draws the table's filtered rows; this is their count."""
+    unit = layer(load_template(), 'map_readout')
+    assert unit['mark']['text'] == {'expr': "format(length(data('eq')), ',') + ' earthquakes'"}
+    assert unit['data'] == {'values': [{}]}

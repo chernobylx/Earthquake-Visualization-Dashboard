@@ -534,6 +534,13 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   const stroke = items(view, 'land')[0].stroke;
   await set(view, { BORDER: '#00ff00' });
   if (stroke === items(view, 'land')[0].stroke) fail('BORDER did not change the country borders');
+  await set(view, { WATER: '#0000ff', GRATICULE: '#ffff00' });
+  if (items(view, 'water')[0].fill !== '#0000ff') fail(`the water is filled ${items(view, 'water')[0].fill} after setting WATER to #0000ff`);
+  if (items(view, 'graticule')[0].stroke !== '#ffff00') fail('GRATICULE did not change the graticule');
+  // The readout counts the rows the table handed over.
+  const readout = items(view, 'map_readout')[0].text;
+  say(`readout: ${readout}`);
+  if (readout !== `${ROWS} earthquakes`) fail(`the map reads "${readout}" over ${ROWS} quakes`);
 }
 
 { // A one-day query: date-only ticks would all read the same day.

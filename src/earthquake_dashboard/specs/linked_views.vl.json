@@ -59,9 +59,11 @@
       "value": 0,
       "bind": {"input": "range", "name": "Roll", "min": -180, "max": 180, "step": 1}
     },
-    {"name": "CANVAS", "value": "#0e0435", "bind": {"input": "color", "name": "Canvas"}},
-    {"name": "LAND", "value": "#d3d3d3", "bind": {"input": "color", "name": "Land"}},
-    {"name": "BORDER", "value": "#808080", "bind": {"input": "color", "name": "Borders"}},
+    {"name": "CANVAS", "value": "#16121d", "bind": {"input": "color", "name": "Canvas"}},
+    {"name": "WATER", "value": "#00346b", "bind": {"input": "color", "name": "Water"}},
+    {"name": "LAND", "value": "#3a2f4d", "bind": {"input": "color", "name": "Land"}},
+    {"name": "BORDER", "value": "#b58ce8", "bind": {"input": "color", "name": "Borders"}},
+    {"name": "GRATICULE", "value": "#000000", "bind": {"input": "color", "name": "Graticule"}},
     {
       "name": "VAR_LABEL",
       "value": {
@@ -246,13 +248,14 @@
           "layer": [
             {
               "description": "blue_marble",
+              "name": "water",
               "data": {"sphere": true},
               "projection": {
                 "type": {"expr": "PROJECTION"},
                 "rotate": {"expr": "[rotate0, rotate1, rotate2]"},
                 "scale": {"expr": "zoom"}
               },
-              "mark": {"type": "geoshape", "fill": "#00346b"}
+              "mark": {"type": "geoshape", "fill": {"expr": "WATER"}}
             },
             {
               "description": "Geoshape",
@@ -275,16 +278,32 @@
             },
             {
               "description": "graticule",
+              "name": "graticule",
               "data": {"graticule": {"step": [30, 30]}},
               "mark": {
                 "type": "geoshape",
-                "stroke": "black",
+                "stroke": {"expr": "GRATICULE"},
                 "strokeWidth": 0.5
               },
               "projection": {
                 "type": {"expr": "PROJECTION"},
                 "rotate": {"expr": "[rotate0, rotate1, rotate2]"},
                 "scale": {"expr": "zoom"}
+              }
+            },
+            {
+              "description": "How many quakes the table holds",
+              "name": "map_readout",
+              "data": {"values": [{}]},
+              "mark": {
+                "type": "text",
+                "x": 8,
+                "y": 14,
+                "align": "left",
+                "baseline": "middle",
+                "fontSize": 12,
+                "fill": "#fff",
+                "text": {"expr": "format(length(data('eq')), ',') + ' earthquakes'"}
               }
             },
             {
