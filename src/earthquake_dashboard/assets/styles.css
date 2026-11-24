@@ -540,6 +540,17 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
     padding: 6px 9px;
 }
 .chart-controls select:hover { border-color: #46395d; }
+.chart-controls input[type='color'] {
+    grid-column: 1 / -1;
+    width: 100%;
+    height: 28px;
+    background: var(--field);
+    border: 1px solid var(--field-edge);
+    border-radius: var(--radius-xs);
+    padding: 2px;
+    cursor: pointer;
+}
+.chart-controls input[type='color']:hover { border-color: #46395d; }
 
 /* ---- records table ------------------------------------------------------ */
 

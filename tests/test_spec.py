@@ -463,3 +463,16 @@ def test_the_cell_colour_is_the_picked_statistic_of_the_colour_variable():
     assert all(a['field'] == 'color_value' and a['as'] == op for op, a in ops.items())
     assert unit['transform'][-1] == {'calculate': 'datum[CELL_METRIC]', 'as': 'cell_value'}
     assert unit['encoding']['color']['field'] == 'cell_value'
+
+
+def test_colour_inputs_set_the_canvas_the_land_and_the_borders():
+    spec = load_template()
+    params = {p['name']: p for p in spec['params']}
+    for name, default, label in (('CANVAS', '#0e0435', 'Canvas'), ('LAND', '#d3d3d3', 'Land'),
+                                 ('BORDER', '#808080', 'Borders')):
+        assert params[name]['value'] == default
+        assert params[name]['bind'] == {'input': 'color', 'name': label}
+    assert spec['background'] == {'expr': 'CANVAS'}
+    assert 'background' not in spec['config']
+    land = next(u for u in units(spec) if u.get('description') == 'Geoshape')['mark']
+    assert land['fill'] == {'expr': 'LAND'} and land['stroke'] == {'expr': 'BORDER'}

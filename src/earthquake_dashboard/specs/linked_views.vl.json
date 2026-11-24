@@ -2,8 +2,8 @@
   "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
   "data": {"name": "eq"},
   "usermeta": {"embedOptions": {"loader": {"target": "_blank"}}},
+  "background": {"expr": "CANVAS"},
   "config": {
-    "background": "#0e0435ee",
     "view": {"stroke": "#888"},
     "title": {"color": "#fff", "subtitleColor": "#fff"},
     "style": {"guide-label": {"fill": "#fff"}, "guide-title": {"fill": "#fff"}},
@@ -59,6 +59,9 @@
       "value": 0,
       "bind": {"input": "range", "name": "Roll", "min": -180, "max": 180, "step": 1}
     },
+    {"name": "CANVAS", "value": "#0e0435", "bind": {"input": "color", "name": "Canvas"}},
+    {"name": "LAND", "value": "#d3d3d3", "bind": {"input": "color", "name": "Land"}},
+    {"name": "BORDER", "value": "#808080", "bind": {"input": "color", "name": "Borders"}},
     {
       "name": "VAR_LABEL",
       "value": {
@@ -264,8 +267,8 @@
               },
               "mark": {
                 "type": "geoshape",
-                "fill": "lightgray",
-                "stroke": "gray",
+                "fill": {"expr": "LAND"},
+                "stroke": {"expr": "BORDER"},
                 "opacity": 1
               }
             },

@@ -409,6 +409,20 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   say(`heatmap: ${seen.join(', ')} cells at 30x10, 5x4, 1x1; first cell mean ${means[0].toFixed(1)}, max ${maxes[0]}`);
 }
 
+{ // The colour inputs repaint the basemap and the canvas.
+  const view = await open(compiled);
+  const land = () => items(view, 'land')[0].fill;
+  const before = [land(), view.background()];
+  await set(view, { LAND: '#ff0000', CANVAS: '#000000' });
+  const after = [land(), view.background()];
+  say(`colours: land ${before[0]} -> ${after[0]}, canvas ${before[1]} -> ${after[1]}`);
+  if (after[0] !== '#ff0000') fail(`the land is filled ${after[0]} after setting LAND to #ff0000`);
+  if (after[1] !== '#000000') fail(`the canvas is ${after[1]} after setting CANVAS to #000000`);
+  const stroke = items(view, 'land')[0].stroke;
+  await set(view, { BORDER: '#00ff00' });
+  if (stroke === items(view, 'land')[0].stroke) fail('BORDER did not change the country borders');
+}
+
 // A query of one quake: every variable has no range at all.
 const lone = structuredClone(spec);
 lone.datasets.eq = [spec.datasets.eq.find(r => Object.values(r).every(v => v != null))];
