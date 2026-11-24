@@ -199,7 +199,7 @@ const layers = layersOf(compiled);
 const FILTERED = Object.keys(layers).filter(n => n.endsWith('_filtered'));
 const ALL = Object.keys(layers).filter(n => n.endsWith('_all'));
 // Every point on screen, so a count of rows is a count of the whole query.
-const FLAT = { PROJECTION: 'equirectangular', rotate0: 0, rotate1: 0, rotate2: 0 };
+const FLAT = { PROJECTION: 'equirectangular', rotate0_deg: 0, rotate1_deg: 0, rotate2_deg: 0 };
 
 console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
 
@@ -219,7 +219,7 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
     return group ? [...group[1].matchAll(/<path[^>]*\bd="([^"]*)"/g)].map(m => m[1]) : [];
   };
   let last = await land();
-  for (const [name, value] of [['rotate0', 60], ['zoom_log', 2.6], ['PROJECTION', 'mercator']]) {
+  for (const [name, value] of [['rotate0_deg', 60], ['rotate0_min', 30], ['zoom_log', 2.6], ['PROJECTION', 'mercator']]) {
     await set(view, { [name]: value });
     const now = await land();
     // Countries on the far side are empty paths before and after.
@@ -229,6 +229,8 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
     if (!drawn || redrawn < drawn / 2) fail(`${name} did not move the map`);
     last = now;
   }
+  // The camera turns by degrees plus minutes.
+  if (view.signal('rotate0') !== 60.5) fail(`60 degrees and 30 minutes of spin turn the globe ${view.signal('rotate0')} degrees`);
 }
 
 { // A map brush filters every coloured layer and empties none.
@@ -498,7 +500,7 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   const report = [];
   for (const [projection, rotate0, rotate1, horizon] of
     [['orthographic', 0, 0, 0], ['orthographic', 60, -20, 0], ['gnomonic', 0, 0, 30], ['mercator', 60, -20, -90]]) {
-    const view = await open(compiled, { PROJECTION: projection, rotate0, rotate1 });
+    const view = await open(compiled, { PROJECTION: projection, rotate0_deg: rotate0, rotate1_deg: rotate1 });
     const seen = (...columns) => spec.datasets.eq.filter(r =>
       facing(r, rotate0, rotate1) >= horizon && columns.every(c => r[c] != null)).length;
     const got = {
@@ -682,7 +684,7 @@ const loneCompiled = compile(lone);
   const above = narrow.origin()[1] + map.y;   // what sits above the map inside the chart's padding
   say(`layout: map ${map.width} x ${map.height}, ${above.toFixed(0)} px below the chart's top padding; ${gap.toFixed(0)} px gap under it`);
   if (above < 0 || above > 12) fail(`the map starts ${above.toFixed(0)} px down, but the control strip is placed for 0 to 12`);
-  if (gap < 86) fail(`the gap under the map is ${gap.toFixed(0)} px, too small for the 76 px control strip`);
+  if (gap < 136) fail(`the gap under the map is ${gap.toFixed(0)} px, too small for the 124 px control strip`);
   const [w0, w1] = [await drawnWidth(narrow), await drawnWidth(wide)];
   const [o0, o1] = [w0 - narrow.signal('PLOT_WIDTH'), w1 - wide.signal('PLOT_WIDTH')];
   say(`width: plots of ${narrow.signal('PLOT_WIDTH')} draw ${w0.toFixed(0)} px wide, plots of ${wide.signal('PLOT_WIDTH')} draw ${w1.toFixed(0)} (overhead ${o0.toFixed(0)} and ${o1.toFixed(0)})`);
@@ -723,7 +725,7 @@ const loneCompiled = compile(lone);
   page.wellWidth = 1028;
   expect(fit(2, { PLOT_WIDTH: 826 }, 826, 'b'), 1000 - 370 - 2, 'a narrower window');
   // The answer is on its way; the chart on screen is still the old one.
-  expect(fit(2, { PLOT_WIDTH: 826, rotate0: 41 }, 628, 'b'), NO_UPDATE, 'waiting for the redraw');
+  expect(fit(2, { PLOT_WIDTH: 826, rotate0_deg: 41 }, 628, 'b'), NO_UPDATE, 'waiting for the redraw');
   // If the overhead kept changing with the width, it gives up after three
   // redraws for one resize...
   const unsettled = token => {
@@ -758,7 +760,7 @@ for (const n of [2000, 20000]) {
     }
     return median(took).toFixed(0);
   };
-  const camera = await cost('rotate0', Array.from({ length: 10 }, (_, i) => 10 + i));
+  const camera = await cost('rotate0_deg', Array.from({ length: 10 }, (_, i) => 10 + i));
   const bins = await cost('hist1_bins', Array.from({ length: 10 }, (_, i) => 11 + (i % 2)));
   say(`${String(n).padStart(6)} rows: one camera step ${camera} ms, one bin step ${bins} ms`);
 }

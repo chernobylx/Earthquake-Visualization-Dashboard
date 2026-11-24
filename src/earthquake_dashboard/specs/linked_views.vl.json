@@ -54,20 +54,38 @@
     },
     {"name": "zoom", "expr": "100 * pow(2, zoom_log)"},
     {
-      "name": "rotate0",
+      "name": "rotate0_deg",
       "value": 0,
       "bind": {"input": "range", "name": "Spin E–W", "min": -180, "max": 180, "step": 1, "element": "#map_controls"}
     },
     {
-      "name": "rotate1",
+      "name": "rotate0_min",
+      "value": 0,
+      "bind": {"input": "range", "name": "Spin minutes", "min": 0, "max": 59, "step": 1, "element": "#map_controls"}
+    },
+    {
+      "name": "rotate1_deg",
       "value": 0,
       "bind": {"input": "range", "name": "Tilt N–S", "min": -90, "max": 90, "step": 1, "element": "#map_controls"}
     },
     {
-      "name": "rotate2",
+      "name": "rotate1_min",
+      "value": 0,
+      "bind": {"input": "range", "name": "Tilt minutes", "min": 0, "max": 59, "step": 1, "element": "#map_controls"}
+    },
+    {
+      "name": "rotate2_deg",
       "value": 0,
       "bind": {"input": "range", "name": "Roll", "min": -180, "max": 180, "step": 1, "element": "#map_controls"}
     },
+    {
+      "name": "rotate2_min",
+      "value": 0,
+      "bind": {"input": "range", "name": "Roll minutes", "min": 0, "max": 59, "step": 1, "element": "#map_controls"}
+    },
+    {"name": "rotate0", "expr": "rotate0_deg + rotate0_min / 60"},
+    {"name": "rotate1", "expr": "rotate1_deg + rotate1_min / 60"},
+    {"name": "rotate2", "expr": "rotate2_deg + rotate2_min / 60"},
     {"name": "CANVAS", "value": "#09070e", "bind": {"input": "color", "name": "Canvas"}},
     {"name": "WATER", "value": "#17172b", "bind": {"input": "color", "name": "Water"}},
     {"name": "LAND", "value": "#3a2f4d", "bind": {"input": "color", "name": "Land"}},
@@ -122,15 +140,16 @@
     {
       "name": "time_bins",
       "value": 32,
-      "bind": {"input": "range", "name": "Time bins", "min": 1, "max": 100, "step": 1}
+      "bind": {"input": "range", "name": "Time bins", "min": 1, "max": 100, "step": 1, "element": "#hist_controls"}
     },
-    {"name": "LOG_COUNTS", "value": true, "bind": {"input": "checkbox", "name": "Log counts"}},
+    {"name": "LOG_COUNTS", "value": true, "bind": {"input": "checkbox", "name": "Log counts", "element": "#hist_controls"}},
     {
       "name": "HIST1",
       "value": "mag",
       "bind": {
         "input": "select",
         "name": "Histogram 1",
+        "element": "#hist_controls",
         "options": ["mag", "depth", "sig", "lat", "lon"],
         "labels": ["Magnitude", "Depth", "Significance", "Latitude", "Longitude"]
       }
@@ -138,7 +157,7 @@
     {
       "name": "hist1_bins",
       "value": 10,
-      "bind": {"input": "range", "name": "Histogram 1 bins", "min": 1, "max": 20, "step": 1}
+      "bind": {"input": "range", "name": "Histogram 1 bins", "min": 1, "max": 20, "step": 1, "element": "#hist_controls"}
     },
     {
       "name": "HIST2",
@@ -146,6 +165,7 @@
       "bind": {
         "input": "select",
         "name": "Histogram 2",
+        "element": "#hist_controls",
         "options": ["mag", "depth", "sig", "lat", "lon"],
         "labels": ["Magnitude", "Depth", "Significance", "Latitude", "Longitude"]
       }
@@ -153,7 +173,7 @@
     {
       "name": "hist2_bins",
       "value": 10,
-      "bind": {"input": "range", "name": "Histogram 2 bins", "min": 1, "max": 20, "step": 1}
+      "bind": {"input": "range", "name": "Histogram 2 bins", "min": 1, "max": 20, "step": 1, "element": "#hist_controls"}
     },
     {
       "name": "HEAT_X",
@@ -161,6 +181,7 @@
       "bind": {
         "input": "select",
         "name": "Heatmap X",
+        "element": "#heat_controls",
         "options": ["time", "mag", "depth", "sig", "lat", "lon"],
         "labels": ["Time", "Magnitude", "Depth", "Significance", "Latitude", "Longitude"]
       }
@@ -168,7 +189,7 @@
     {
       "name": "heat_x_bins",
       "value": 30,
-      "bind": {"input": "range", "name": "Heatmap X bins", "min": 1, "max": 60, "step": 1}
+      "bind": {"input": "range", "name": "Heatmap X bins", "min": 1, "max": 60, "step": 1, "element": "#heat_controls"}
     },
     {
       "name": "HEAT_Y",
@@ -176,6 +197,7 @@
       "bind": {
         "input": "select",
         "name": "Heatmap Y",
+        "element": "#heat_controls",
         "options": ["time", "mag", "depth", "sig", "lat", "lon"],
         "labels": ["Time", "Magnitude", "Depth", "Significance", "Latitude", "Longitude"]
       }
@@ -183,7 +205,7 @@
     {
       "name": "heat_y_bins",
       "value": 10,
-      "bind": {"input": "range", "name": "Heatmap Y bins", "min": 1, "max": 60, "step": 1}
+      "bind": {"input": "range", "name": "Heatmap Y bins", "min": 1, "max": 60, "step": 1, "element": "#heat_controls"}
     },
     {
       "name": "CELL_METRIC",
@@ -191,6 +213,7 @@
       "bind": {
         "input": "select",
         "name": "Cell colour",
+        "element": "#heat_controls",
         "options": ["mean", "max", "min", "median"],
         "labels": ["Mean", "Max", "Min", "Median"]
       }
@@ -250,7 +273,7 @@
   ],
   "hconcat": [
     {
-      "spacing": 92,
+      "spacing": 140,
       "vconcat": [
         {
           "description": "Map View",
@@ -877,7 +900,7 @@
       "description": "Heatmap",
       "name": "heat_view",
       "width": 200,
-      "height": 761,
+      "height": 809,
       "layer": [
         {
           "description": "heatmap static",

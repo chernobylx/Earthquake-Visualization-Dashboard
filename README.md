@@ -87,8 +87,10 @@ already loaded and charted, so the steps above are for changing the query.
 
 The controls in the **Linked views** card belong to the chart itself and redraw it as you
 move them. The camera's controls sit under the map, so the map stays in view while they
-move; the rest are grouped in the panel by what they change: the colours, the points, the
-histograms and the heatmap. A histogram's brush keeps its place when you change its
+move; each rotation has a minutes slider under its degrees, for aiming at high zoom. The
+rest are grouped in the panel by what they change: the colours, the points, the
+histograms and the heatmap. A bin slider always sits directly under the selector for its
+axis. A histogram's brush keeps its place when you change its
 variable or its bin count. The map says how many earthquakes the filtered table holds,
 and a heatmap cell names its ranges, its count and its colour's statistic on hover.
 

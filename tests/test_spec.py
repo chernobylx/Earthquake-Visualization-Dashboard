@@ -163,7 +163,8 @@ def test_time_bars_are_equal_slices_set_by_a_slider():
     params = {p['name']: p for p in spec['params']}
     assert params['time_bins']['value'] == 32
     assert params['time_bins']['bind'] == {
-        'input': 'range', 'name': 'Time bins', 'min': 1, 'max': 100, 'step': 1}
+        'input': 'range', 'name': 'Time bins', 'min': 1, 'max': 100, 'step': 1,
+        'element': '#hist_controls'}
     for name in ('time_all', 'time_filtered'):
         enc = layer(spec, name)['encoding']
         assert enc['x']['field'] == 'time_bin_start' and enc['x']['bin'] == {'binned': True}
@@ -257,11 +258,11 @@ def test_row_order_does_not_change_the_spec():
 
 
 def test_the_camera_carries_over():
-    camera = {'PROJECTION': 'mercator', 'zoom_log': 2.5, 'rotate0': -75}
+    camera = {'PROJECTION': 'mercator', 'zoom_log': 2.5, 'rotate0_deg': -75}
     params = {p['name']: p for p in build_spec(make_frame(), controls=camera)['params']}
     assert params['PROJECTION']['value'] == 'mercator'
     assert params['zoom_log']['value'] == 2.5
-    assert params['rotate0']['value'] == -75
+    assert params['rotate0_deg']['value'] == -75
 
 
 def test_unknown_and_missing_camera_values_are_ignored():
@@ -302,7 +303,7 @@ def test_a_sort_after_moving_the_camera_sends_nothing():
     """
     first = refresh(records(make_frame()), controls=None, last_digest=None)
     sorted_rows = records(make_frame().iloc[::-1].reset_index(drop=True))
-    again = refresh(sorted_rows, controls={'rotate0': -75}, last_digest=first.digest)
+    again = refresh(sorted_rows, controls={'rotate0_deg': -75}, last_digest=first.digest)
     assert again.spec is None and not again.empty
     assert again.digest == first.digest
 
@@ -310,9 +311,9 @@ def test_a_sort_after_moving_the_camera_sends_nothing():
 def test_different_rows_rebuild_and_carry_the_camera():
     first = refresh(records(make_frame()), controls=None, last_digest=None)
     fewer = records(make_frame().iloc[:2])
-    r = refresh(fewer, controls={'rotate0': -75}, last_digest=first.digest)
+    r = refresh(fewer, controls={'rotate0_deg': -75}, last_digest=first.digest)
     assert r.spec is not None and r.digest != first.digest
-    assert {p['name']: p for p in r.spec['params']}['rotate0']['value'] == -75
+    assert {p['name']: p for p in r.spec['params']}['rotate0_deg']['value'] == -75
 
 
 @pytest.mark.parametrize('data', [None, []])
@@ -491,7 +492,7 @@ def test_the_heatmap_picks_both_axes_and_their_bins():
     text = json.dumps(spec)
     assert 'timeUnit' not in text and 'maxbins' not in text
     # As tall as the map over three histograms beside it.
-    assert layer(spec, 'heat_view')['height'] == 761
+    assert layer(spec, 'heat_view')['height'] == 809
 
 
 def test_heatmap_opacity_is_the_count_in_each_cell():
@@ -610,7 +611,7 @@ def test_a_checkbox_puts_every_histogram_on_log_counts():
     spec = load_template()
     box = next(p for p in spec['params'] if p['name'] == 'LOG_COUNTS')
     assert box['value'] is True  # counts are skewed; log is the better first look
-    assert box['bind'] == {'input': 'checkbox', 'name': 'Log counts'}
+    assert box['bind'] == {'input': 'checkbox', 'name': 'Log counts', 'element': '#hist_controls'}
     for view in ('time', 'hist1', 'hist2'):
         for part in ('brush', 'all', 'filtered'):
             y = layer(spec, f'{view}_{part}')['encoding']['y']
@@ -632,23 +633,57 @@ def test_a_heatmap_cell_says_what_it_holds():
 
 # --- layout: where the controls go, and how wide the chart is -----------------
 
-MAP_CONTROLS = {'PROJECTION', 'zoom_log', 'rotate0', 'rotate1', 'rotate2'}
+# Where each control is drawn, in the order the template declares them. Every
+# container but the panel's default fills column by column, two rows deep, so
+# the members of a pair sit one above the other at any width.
+CONTAINERS = {
+    '#map_controls': [('PROJECTION', 'zoom_log'), ('rotate0_deg', 'rotate0_min'),
+                      ('rotate1_deg', 'rotate1_min'), ('rotate2_deg', 'rotate2_min')],
+    '#hist_controls': [('time_bins', 'LOG_COUNTS'), ('HIST1', 'hist1_bins'), ('HIST2', 'hist2_bins')],
+    '#heat_controls': [('HEAT_X', 'heat_x_bins'), ('HEAT_Y', 'heat_y_bins'), ('CELL_METRIC',)],
+}
 VIEW_WIDTHS = ('map_view', 'time_view', 'hist1_view', 'hist2_view', 'heat_view')
+
+
+def test_every_bin_slider_sits_under_the_selector_for_its_axis():
+    """A container lays its controls out in pairs, top then bottom, so the
+    template's order is the layout: a selector, then its bin slider. The same
+    goes for each rotation slider and its minutes.
+    """
+    placed = {}
+    for param in load_template()['params']:
+        if 'bind' in param:
+            placed.setdefault(param['bind'].get('element'), []).append(param['name'])
+    for container, pairs in CONTAINERS.items():
+        assert placed[container] == [name for pair in pairs for name in pair], container
+    assert set(placed) == {None, *CONTAINERS}
+    assert set(placed[None]) == {'CANVAS', 'WATER', 'LAND', 'BORDER', 'GRATICULE',
+                                 'SIZE_VAR', 'SIZE_EXP', 'COLOR_VAR', 'OPACITY_VAR'}
+
+
+def test_each_rotation_has_a_minutes_slider():
+    """A whole degree is a long way at a zoom of thousands. The camera reads
+    degrees plus sixtieths.
+    """
+    params = {p['name']: p for p in load_template()['params']}
+    for n, label in ((0, 'Spin'), (1, 'Tilt'), (2, 'Roll')):
+        assert params[f'rotate{n}'] == {
+            'name': f'rotate{n}', 'expr': f'rotate{n}_deg + rotate{n}_min / 60'}
+        assert params[f'rotate{n}_min']['value'] == 0
+        assert params[f'rotate{n}_min']['bind'] == {
+            'input': 'range', 'name': f'{label} minutes', 'min': 0, 'max': 59, 'step': 1,
+            'element': '#map_controls'}
+        assert params[f'rotate{n}_deg']['bind']['step'] == 1
 
 
 def test_the_map_controls_are_drawn_under_the_map():
     """The camera's controls go into a strip the page lays over the gap the
-    chart leaves under the map, so the map is in view while they move. The
-    rest stay in the panel.
+    chart leaves under the map, so the map is in view while they move.
     """
     spec = load_template()
-    for param in spec['params']:
-        if 'bind' in param:
-            under_map = param['bind'].get('element') == '#map_controls'
-            assert under_map == (param['name'] in MAP_CONTROLS), param['name']
-    assert spec['hconcat'][0]['spacing'] == 92  # the gap the strip sits in
-    # Still as tall as the left column, which the gap made 72 px taller.
-    assert layer(spec, 'heat_view')['height'] == 761
+    assert spec['hconcat'][0]['spacing'] == 140  # the gap the two-row strip sits in
+    # Still as tall as the left column, which the gap made 120 px taller.
+    assert layer(spec, 'heat_view')['height'] == 809
 
 
 def test_the_plots_widen_to_the_width_they_are_given():
@@ -675,7 +710,7 @@ def test_a_width_from_the_browser_is_kept_within_reason(asked, given):
 
 def test_a_new_width_rebuilds_and_the_same_width_does_not():
     first = refresh(records(make_frame()), None, None, plot_width=900)
-    again = refresh(records(make_frame()), {'rotate0': 9}, first.digest, plot_width=900)
+    again = refresh(records(make_frame()), {'rotate0_deg': 9}, first.digest, plot_width=900)
     wider = refresh(records(make_frame()), None, first.digest, plot_width=1200)
     assert first.spec is not None
     assert again.spec is None and again.digest == first.digest

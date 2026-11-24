@@ -202,3 +202,27 @@ def test_the_fetch_callback_is_allowed_to_run_when_the_page_opens():
     # Dash records 'initial_duplicate' as "do not prevent the initial call".
     assert fetch[0]['prevent_initial_call'] is False
 
+
+def test_the_page_has_every_container_the_chart_draws_controls_into():
+    """The template names a container per group of controls; Vega logs an
+    error and drops the group into the panel if the page lacks one.
+    """
+    from earthquake_dashboard.spec import load_template
+
+    ids = set()
+
+    def collect(node):
+        if isinstance(node, (list, tuple)):
+            for child in node:
+                collect(child)
+        elif hasattr(node, 'to_plotly_json'):
+            if getattr(node, 'id', None):
+                ids.add(node.id)
+            collect(getattr(node, 'children', None))
+
+    collect(dashboard.build_visualizer())
+    wanted = {p['bind']['element'].lstrip('#') for p in load_template()['params']
+              if p.get('bind', {}).get('element')}
+    assert wanted == {'map_controls', 'hist_controls', 'heat_controls'}
+    assert wanted <= ids
+

@@ -251,7 +251,10 @@ above where they differ.
    strip the page lays over a gap the chart leaves between the map and the histograms.
    The chart is one SVG, so nothing can be placed inside it; the gap and the strip's
    position are numbers that must agree. *My reading: these five, directly under the
-   map, and the other groups stay in the panel.*
+   map, and the other groups stay in the panel.* Each rotation later gained a minutes
+   slider under its degrees (the camera turns by degrees plus sixtieths), and the
+   histograms' and heatmap's controls moved to containers that fill column by column,
+   two rows deep, so a bin slider is always directly under the selector for its axis.
 8. **Chart as wide as the table.** The page measures its well and the server writes plot
    widths into the spec; `assets/chart_fit.js` learns how much room the axes and legends
    take from the first chart drawn and asks for one redraw to fit. A window resize
