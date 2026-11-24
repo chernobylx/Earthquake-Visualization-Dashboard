@@ -136,3 +136,91 @@ def test_preprocess_keeps_the_event_url():
 
     assert list(df.columns) == list(COL_TYPES)
     assert df['url'].iloc[0] == url
+
+
+# --- being polite to USGS: the same question is not asked twice in ten minutes ---
+
+class FakeUSGS:
+    """Stands in for requests.get and counts what reaches the network."""
+
+    def __init__(self, status=200):
+        self.status = status
+        self.calls = []
+
+    def __call__(self, url, params=None, **kwargs):
+        self.calls.append((url, dict(params or {})))
+        fake = self
+
+        class Response:
+            status_code = fake.status
+            text = ('{"count": 6}' if url.endswith('count')
+                    else '{"type": "FeatureCollection", "features": []}')
+
+        return Response()
+
+
+@pytest.fixture
+def usgs(monkeypatch):
+    fake = FakeUSGS()
+    monkeypatch.setattr(requests, 'get', fake)
+    return fake
+
+
+def test_the_same_question_is_asked_of_usgs_once(usgs):
+    assert DataLoader(TEST_PARAMS).count() == 6
+    assert DataLoader(TEST_PARAMS).count() == 6
+    assert len(usgs.calls) == 1
+
+
+def test_a_different_question_is_asked(usgs):
+    DataLoader(TEST_PARAMS).count()
+    DataLoader(RP(starttime=start, endtime=end, minmagnitude=6)).count()
+    assert len(usgs.calls) == 2
+
+
+def test_an_answer_goes_stale_after_ten_minutes(usgs, monkeypatch):
+    """The catalogue gains quakes by the minute; a cached answer is a courtesy
+    to USGS, not a reason to show an hour-old table.
+    """
+    from earthquake_dashboard import data_loader
+    assert data_loader.CACHE_SECONDS == 600
+    now = [1000.0]
+    monkeypatch.setattr(data_loader, 'monotonic', lambda: now[0])
+    DataLoader(TEST_PARAMS).count()
+    now[0] += 599
+    DataLoader(TEST_PARAMS).count()
+    assert len(usgs.calls) == 1
+    now[0] += 2
+    DataLoader(TEST_PARAMS).count()
+    assert len(usgs.calls) == 2
+
+
+def test_a_failed_request_is_not_remembered(usgs):
+    usgs.status = 503
+    with raises(Exception, match='HTTP Request Error: 503'):
+        DataLoader(TEST_PARAMS).count()
+    usgs.status = 200
+    assert DataLoader(TEST_PARAMS).count() == 6
+    assert len(usgs.calls) == 2
+
+
+def test_only_the_latest_answers_are_kept(usgs):
+    """A full query can run to megabytes, so the memory is short."""
+    from earthquake_dashboard import data_loader
+    for magnitude in range(data_loader.CACHE_ENTRIES + 1):
+        DataLoader(RP(starttime=start, endtime=end, minmagnitude=magnitude)).count()
+    asked = len(usgs.calls)
+    DataLoader(RP(starttime=start, endtime=end, minmagnitude=data_loader.CACHE_ENTRIES)).count()
+    assert len(usgs.calls) == asked          # the newest is still remembered
+    DataLoader(RP(starttime=start, endtime=end, minmagnitude=0)).count()
+    assert len(usgs.calls) == asked + 1      # the oldest was dropped
+
+
+def test_reloading_a_query_costs_usgs_nothing(usgs):
+    """A query is a count and then the download: two requests the first time,
+    none the second -- which is every reload of the dashboard's default query.
+    """
+    DataLoader(TEST_PARAMS).query()
+    assert [url.rsplit('/', 1)[1] for url, _ in usgs.calls] == ['count', 'query']
+    DataLoader(TEST_PARAMS).query()
+    assert len(usgs.calls) == 2

@@ -1,7 +1,10 @@
 import json
+import threading
+from collections import OrderedDict
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta, timezone
 from io import StringIO
+from time import monotonic
 from typing import Optional
 
 import geopandas as gpd
@@ -160,6 +163,46 @@ class RequestParams:
 
 
 
+# Being polite to USGS: the answer to a request is kept for ten minutes, and the
+# same request inside that time is served from memory. The dashboard loads its
+# default query whenever a page opens, so without this every reload and every
+# visitor would ask USGS for the same month again. Ten minutes because the
+# catalogue gains quakes by the minute and the table should not sit an hour old;
+# eight answers because a full query runs to megabytes.
+CACHE_SECONDS = 600
+CACHE_ENTRIES = 8
+_answers: 'OrderedDict[tuple, tuple[float, str]]' = OrderedDict()
+_answers_lock = threading.Lock()
+
+
+def clear_cache() -> None:
+    """Forget every remembered answer."""
+    with _answers_lock:
+        _answers.clear()
+
+
+def fetch(url: str, params: dict) -> str:
+    """The body USGS returns for `url` with `params`, asked for at most once
+    every CACHE_SECONDS. A response that is not a 200 raises and is not kept.
+    """
+    key = (url, tuple(sorted((k, str(v)) for k, v in params.items())))
+    now = monotonic()
+    with _answers_lock:
+        kept = _answers.get(key)
+        if kept is not None and now - kept[0] < CACHE_SECONDS:
+            _answers.move_to_end(key)
+            return kept[1]
+    response = requests.get(url, params)
+    if response.status_code != 200:
+        raise Exception(f'HTTP Request Error: {response.status_code}')
+    with _answers_lock:
+        _answers[key] = (now, response.text)
+        _answers.move_to_end(key)
+        while len(_answers) > CACHE_ENTRIES:
+            _answers.popitem(last=False)
+    return response.text
+
+
 class DataLoader:
     url: str = 'https://earthquake.usgs.gov/fdsnws/event/1/'
     count_url: str = url + 'count'
@@ -177,26 +220,22 @@ class DataLoader:
             #here: without an honest count the query() guard below can never fire
             #and an oversized query is silently truncated instead of refused.
             count_params = {k: v for k, v in self.params.__dict__.items() if k != 'limit'}
-            self.response = requests.get(self.count_url, count_params)
-            if self.response.status_code != 200:
-                raise Exception(f'HTTP Request Error: {self.response.status_code}')
+            text = fetch(self.count_url, count_params)
         except Exception as e:
             raise Exception(str(e)) from e
         else:
-            self.body = json.loads(self.response.text)
+            self.body = json.loads(text)
             return self.body['count']
     
     def query(self)->gpd.GeoDataFrame:
         try: 
             COUNT = self.count()
             assert COUNT <= 20000, "Queries cannot exceed 20,000 records"
-            self.response = requests.get(self.query_url, self.params.__dict__)
-            if self.response.status_code != 200:
-                raise Exception(f"HTTP Request Error: {self.response.status_code}")
+            text = fetch(self.query_url, self.params.__dict__)
         except Exception as e:
             raise Exception(str(e)) from e
         else:
-            self.gdf = gpd.read_file(StringIO(self.response.text))
+            self.gdf = gpd.read_file(StringIO(text))
             return self.gdf
     
     def preprocess(self):
