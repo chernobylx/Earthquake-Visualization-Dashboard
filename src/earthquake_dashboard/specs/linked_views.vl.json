@@ -526,11 +526,11 @@
                 {"calculate": "datum.heat_y0 + 1 / heat_y_bins", "as": "heat_y1"},
                 {"aggregate": [{"op": "count", "as": "n"}], "groupby": ["heat_x0", "heat_x1", "heat_y0", "heat_y1"]},
                 {
-                  "calculate": "VAR_LABEL[HEAT_X] + ': ' + (HEAT_X === 'time' ? utcFormat(heatXExtent[0] + datum.heat_x0 * heatXSpan, '%Y-%m-%d %H:%M') + ' to ' + utcFormat(heatXExtent[0] + datum.heat_x1 * heatXSpan, '%Y-%m-%d %H:%M') : format(heatXExtent[0] + datum.heat_x0 * heatXSpan, '.4~g') + ' to ' + format(heatXExtent[0] + datum.heat_x1 * heatXSpan, '.4~g'))",
+                  "calculate": "VAR_LABEL[HEAT_X] + ': ' + (HEAT_X === 'time' ? utcFormat(heatXExtent[0] + datum.heat_x0 * heatXSpan, '%Y-%m-%d %H:%M') + ' to ' + utcFormat(heatXExtent[0] + datum.heat_x1 * heatXSpan, '%Y-%m-%d %H:%M') : format(abs(heatXExtent[0] + datum.heat_x0 * heatXSpan) < heatXSpan * 1e-9 ? 0 : heatXExtent[0] + datum.heat_x0 * heatXSpan, '.4~g') + ' to ' + format(abs(heatXExtent[0] + datum.heat_x1 * heatXSpan) < heatXSpan * 1e-9 ? 0 : heatXExtent[0] + datum.heat_x1 * heatXSpan, '.4~g'))",
                   "as": "tip_x"
                 },
                 {
-                  "calculate": "VAR_LABEL[HEAT_Y] + ': ' + (HEAT_Y === 'time' ? utcFormat(heatYExtent[0] + datum.heat_y0 * heatYSpan, '%Y-%m-%d %H:%M') + ' to ' + utcFormat(heatYExtent[0] + datum.heat_y1 * heatYSpan, '%Y-%m-%d %H:%M') : format(heatYExtent[0] + datum.heat_y0 * heatYSpan, '.4~g') + ' to ' + format(heatYExtent[0] + datum.heat_y1 * heatYSpan, '.4~g'))",
+                  "calculate": "VAR_LABEL[HEAT_Y] + ': ' + (HEAT_Y === 'time' ? utcFormat(heatYExtent[0] + datum.heat_y0 * heatYSpan, '%Y-%m-%d %H:%M') + ' to ' + utcFormat(heatYExtent[0] + datum.heat_y1 * heatYSpan, '%Y-%m-%d %H:%M') : format(abs(heatYExtent[0] + datum.heat_y0 * heatYSpan) < heatYSpan * 1e-9 ? 0 : heatYExtent[0] + datum.heat_y0 * heatYSpan, '.4~g') + ' to ' + format(abs(heatYExtent[0] + datum.heat_y1 * heatYSpan) < heatYSpan * 1e-9 ? 0 : heatYExtent[0] + datum.heat_y1 * heatYSpan, '.4~g'))",
                   "as": "tip_y"
                 }
               ],
@@ -544,7 +544,7 @@
                     "title": {"expr": "VAR_LABEL[HEAT_X]"},
                     "values": {"expr": "heatXTicks"},
                     "labelOverlap": true,
-                    "labelExpr": "HEAT_X === 'time' ? utcFormat(heatXExtent[0] + datum.value * heatXSpan, heatXSpan > 3.2e10 ? '%b %Y' : heatXSpan < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(heatXExtent[0] + datum.value * heatXSpan, '.4~g')"
+                    "labelExpr": "HEAT_X === 'time' ? utcFormat(heatXExtent[0] + datum.value * heatXSpan, heatXSpan > 3.2e10 ? '%b %Y' : heatXSpan < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(abs(heatXExtent[0] + datum.value * heatXSpan) < heatXSpan * 1e-9 ? 0 : heatXExtent[0] + datum.value * heatXSpan, '.4~g')"
                   }
                 },
                 "x2": {"field": "heat_x1"},
@@ -555,7 +555,7 @@
                   "axis": {
                     "title": {"expr": "VAR_LABEL[HEAT_Y]"},
                     "values": {"expr": "heatYTicks"},
-                    "labelExpr": "HEAT_Y === 'time' ? utcFormat(heatYExtent[0] + datum.value * heatYSpan, heatYSpan > 3.2e10 ? '%b %Y' : heatYSpan < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(heatYExtent[0] + datum.value * heatYSpan, '.4~g')"
+                    "labelExpr": "HEAT_Y === 'time' ? utcFormat(heatYExtent[0] + datum.value * heatYSpan, heatYSpan > 3.2e10 ? '%b %Y' : heatYSpan < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(abs(heatYExtent[0] + datum.value * heatYSpan) < heatYSpan * 1e-9 ? 0 : heatYExtent[0] + datum.value * heatYSpan, '.4~g')"
                   }
                 },
                 "y2": {"field": "heat_y1"},
@@ -632,11 +632,11 @@
                 },
                 {"calculate": "datum[CELL_METRIC]", "as": "cell_value"},
                 {
-                  "calculate": "VAR_LABEL[HEAT_X] + ': ' + (HEAT_X === 'time' ? utcFormat(heatXExtent[0] + datum.heat_x0 * heatXSpan, '%Y-%m-%d %H:%M') + ' to ' + utcFormat(heatXExtent[0] + datum.heat_x1 * heatXSpan, '%Y-%m-%d %H:%M') : format(heatXExtent[0] + datum.heat_x0 * heatXSpan, '.4~g') + ' to ' + format(heatXExtent[0] + datum.heat_x1 * heatXSpan, '.4~g'))",
+                  "calculate": "VAR_LABEL[HEAT_X] + ': ' + (HEAT_X === 'time' ? utcFormat(heatXExtent[0] + datum.heat_x0 * heatXSpan, '%Y-%m-%d %H:%M') + ' to ' + utcFormat(heatXExtent[0] + datum.heat_x1 * heatXSpan, '%Y-%m-%d %H:%M') : format(abs(heatXExtent[0] + datum.heat_x0 * heatXSpan) < heatXSpan * 1e-9 ? 0 : heatXExtent[0] + datum.heat_x0 * heatXSpan, '.4~g') + ' to ' + format(abs(heatXExtent[0] + datum.heat_x1 * heatXSpan) < heatXSpan * 1e-9 ? 0 : heatXExtent[0] + datum.heat_x1 * heatXSpan, '.4~g'))",
                   "as": "tip_x"
                 },
                 {
-                  "calculate": "VAR_LABEL[HEAT_Y] + ': ' + (HEAT_Y === 'time' ? utcFormat(heatYExtent[0] + datum.heat_y0 * heatYSpan, '%Y-%m-%d %H:%M') + ' to ' + utcFormat(heatYExtent[0] + datum.heat_y1 * heatYSpan, '%Y-%m-%d %H:%M') : format(heatYExtent[0] + datum.heat_y0 * heatYSpan, '.4~g') + ' to ' + format(heatYExtent[0] + datum.heat_y1 * heatYSpan, '.4~g'))",
+                  "calculate": "VAR_LABEL[HEAT_Y] + ': ' + (HEAT_Y === 'time' ? utcFormat(heatYExtent[0] + datum.heat_y0 * heatYSpan, '%Y-%m-%d %H:%M') + ' to ' + utcFormat(heatYExtent[0] + datum.heat_y1 * heatYSpan, '%Y-%m-%d %H:%M') : format(abs(heatYExtent[0] + datum.heat_y0 * heatYSpan) < heatYSpan * 1e-9 ? 0 : heatYExtent[0] + datum.heat_y0 * heatYSpan, '.4~g') + ' to ' + format(abs(heatYExtent[0] + datum.heat_y1 * heatYSpan) < heatYSpan * 1e-9 ? 0 : heatYExtent[0] + datum.heat_y1 * heatYSpan, '.4~g'))",
                   "as": "tip_y"
                 },
                 {
@@ -654,7 +654,7 @@
                     "title": {"expr": "VAR_LABEL[HEAT_X]"},
                     "values": {"expr": "heatXTicks"},
                     "labelOverlap": true,
-                    "labelExpr": "HEAT_X === 'time' ? utcFormat(heatXExtent[0] + datum.value * heatXSpan, heatXSpan > 3.2e10 ? '%b %Y' : heatXSpan < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(heatXExtent[0] + datum.value * heatXSpan, '.4~g')"
+                    "labelExpr": "HEAT_X === 'time' ? utcFormat(heatXExtent[0] + datum.value * heatXSpan, heatXSpan > 3.2e10 ? '%b %Y' : heatXSpan < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(abs(heatXExtent[0] + datum.value * heatXSpan) < heatXSpan * 1e-9 ? 0 : heatXExtent[0] + datum.value * heatXSpan, '.4~g')"
                   }
                 },
                 "x2": {"field": "heat_x1"},
@@ -665,7 +665,7 @@
                   "axis": {
                     "title": {"expr": "VAR_LABEL[HEAT_Y]"},
                     "values": {"expr": "heatYTicks"},
-                    "labelExpr": "HEAT_Y === 'time' ? utcFormat(heatYExtent[0] + datum.value * heatYSpan, heatYSpan > 3.2e10 ? '%b %Y' : heatYSpan < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(heatYExtent[0] + datum.value * heatYSpan, '.4~g')"
+                    "labelExpr": "HEAT_Y === 'time' ? utcFormat(heatYExtent[0] + datum.value * heatYSpan, heatYSpan > 3.2e10 ? '%b %Y' : heatYSpan < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(abs(heatYExtent[0] + datum.value * heatYSpan) < heatYSpan * 1e-9 ? 0 : heatYExtent[0] + datum.value * heatYSpan, '.4~g')"
                   }
                 },
                 "y2": {"field": "heat_y1"},
@@ -731,7 +731,7 @@
                     "title": {"expr": "VAR_LABEL[HIST1]"},
                     "values": {"expr": "hist1Ticks"},
                     "labelOverlap": true,
-                    "labelExpr": "HIST1 === 'time' ? utcFormat(hist1Extent[0] + datum.value * hist1Span, hist1Span > 3.2e10 ? '%b %Y' : hist1Span < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(hist1Extent[0] + datum.value * hist1Span, '.4~g')"
+                    "labelExpr": "HIST1 === 'time' ? utcFormat(hist1Extent[0] + datum.value * hist1Span, hist1Span > 3.2e10 ? '%b %Y' : hist1Span < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(abs(hist1Extent[0] + datum.value * hist1Span) < hist1Span * 1e-9 ? 0 : hist1Extent[0] + datum.value * hist1Span, '.4~g')"
                   }
                 },
                 "y": {
@@ -772,7 +772,7 @@
                     "title": {"expr": "VAR_LABEL[HIST1]"},
                     "values": {"expr": "hist1Ticks"},
                     "labelOverlap": true,
-                    "labelExpr": "HIST1 === 'time' ? utcFormat(hist1Extent[0] + datum.value * hist1Span, hist1Span > 3.2e10 ? '%b %Y' : hist1Span < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(hist1Extent[0] + datum.value * hist1Span, '.4~g')"
+                    "labelExpr": "HIST1 === 'time' ? utcFormat(hist1Extent[0] + datum.value * hist1Span, hist1Span > 3.2e10 ? '%b %Y' : hist1Span < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(abs(hist1Extent[0] + datum.value * hist1Span) < hist1Span * 1e-9 ? 0 : hist1Extent[0] + datum.value * hist1Span, '.4~g')"
                   }
                 },
                 "x2": {"field": "bin_end"},
@@ -831,7 +831,7 @@
                     "title": {"expr": "VAR_LABEL[HIST1]"},
                     "values": {"expr": "hist1Ticks"},
                     "labelOverlap": true,
-                    "labelExpr": "HIST1 === 'time' ? utcFormat(hist1Extent[0] + datum.value * hist1Span, hist1Span > 3.2e10 ? '%b %Y' : hist1Span < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(hist1Extent[0] + datum.value * hist1Span, '.4~g')"
+                    "labelExpr": "HIST1 === 'time' ? utcFormat(hist1Extent[0] + datum.value * hist1Span, hist1Span > 3.2e10 ? '%b %Y' : hist1Span < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(abs(hist1Extent[0] + datum.value * hist1Span) < hist1Span * 1e-9 ? 0 : hist1Extent[0] + datum.value * hist1Span, '.4~g')"
                   }
                 },
                 "x2": {"field": "bin_end"},
@@ -887,7 +887,7 @@
                     "title": {"expr": "VAR_LABEL[HIST2]"},
                     "values": {"expr": "hist2Ticks"},
                     "labelOverlap": true,
-                    "labelExpr": "HIST2 === 'time' ? utcFormat(hist2Extent[0] + datum.value * hist2Span, hist2Span > 3.2e10 ? '%b %Y' : hist2Span < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(hist2Extent[0] + datum.value * hist2Span, '.4~g')"
+                    "labelExpr": "HIST2 === 'time' ? utcFormat(hist2Extent[0] + datum.value * hist2Span, hist2Span > 3.2e10 ? '%b %Y' : hist2Span < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(abs(hist2Extent[0] + datum.value * hist2Span) < hist2Span * 1e-9 ? 0 : hist2Extent[0] + datum.value * hist2Span, '.4~g')"
                   }
                 },
                 "y": {
@@ -928,7 +928,7 @@
                     "title": {"expr": "VAR_LABEL[HIST2]"},
                     "values": {"expr": "hist2Ticks"},
                     "labelOverlap": true,
-                    "labelExpr": "HIST2 === 'time' ? utcFormat(hist2Extent[0] + datum.value * hist2Span, hist2Span > 3.2e10 ? '%b %Y' : hist2Span < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(hist2Extent[0] + datum.value * hist2Span, '.4~g')"
+                    "labelExpr": "HIST2 === 'time' ? utcFormat(hist2Extent[0] + datum.value * hist2Span, hist2Span > 3.2e10 ? '%b %Y' : hist2Span < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(abs(hist2Extent[0] + datum.value * hist2Span) < hist2Span * 1e-9 ? 0 : hist2Extent[0] + datum.value * hist2Span, '.4~g')"
                   }
                 },
                 "x2": {"field": "bin_end"},
@@ -987,7 +987,7 @@
                     "title": {"expr": "VAR_LABEL[HIST2]"},
                     "values": {"expr": "hist2Ticks"},
                     "labelOverlap": true,
-                    "labelExpr": "HIST2 === 'time' ? utcFormat(hist2Extent[0] + datum.value * hist2Span, hist2Span > 3.2e10 ? '%b %Y' : hist2Span < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(hist2Extent[0] + datum.value * hist2Span, '.4~g')"
+                    "labelExpr": "HIST2 === 'time' ? utcFormat(hist2Extent[0] + datum.value * hist2Span, hist2Span > 3.2e10 ? '%b %Y' : hist2Span < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(abs(hist2Extent[0] + datum.value * hist2Span) < hist2Span * 1e-9 ? 0 : hist2Extent[0] + datum.value * hist2Span, '.4~g')"
                   }
                 },
                 "x2": {"field": "bin_end"},
@@ -1043,7 +1043,7 @@
                     "title": {"expr": "VAR_LABEL[HIST3]"},
                     "values": {"expr": "hist3Ticks"},
                     "labelOverlap": true,
-                    "labelExpr": "HIST3 === 'time' ? utcFormat(hist3Extent[0] + datum.value * hist3Span, hist3Span > 3.2e10 ? '%b %Y' : hist3Span < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(hist3Extent[0] + datum.value * hist3Span, '.4~g')"
+                    "labelExpr": "HIST3 === 'time' ? utcFormat(hist3Extent[0] + datum.value * hist3Span, hist3Span > 3.2e10 ? '%b %Y' : hist3Span < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(abs(hist3Extent[0] + datum.value * hist3Span) < hist3Span * 1e-9 ? 0 : hist3Extent[0] + datum.value * hist3Span, '.4~g')"
                   }
                 },
                 "y": {
@@ -1084,7 +1084,7 @@
                     "title": {"expr": "VAR_LABEL[HIST3]"},
                     "values": {"expr": "hist3Ticks"},
                     "labelOverlap": true,
-                    "labelExpr": "HIST3 === 'time' ? utcFormat(hist3Extent[0] + datum.value * hist3Span, hist3Span > 3.2e10 ? '%b %Y' : hist3Span < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(hist3Extent[0] + datum.value * hist3Span, '.4~g')"
+                    "labelExpr": "HIST3 === 'time' ? utcFormat(hist3Extent[0] + datum.value * hist3Span, hist3Span > 3.2e10 ? '%b %Y' : hist3Span < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(abs(hist3Extent[0] + datum.value * hist3Span) < hist3Span * 1e-9 ? 0 : hist3Extent[0] + datum.value * hist3Span, '.4~g')"
                   }
                 },
                 "x2": {"field": "bin_end"},
@@ -1143,7 +1143,7 @@
                     "title": {"expr": "VAR_LABEL[HIST3]"},
                     "values": {"expr": "hist3Ticks"},
                     "labelOverlap": true,
-                    "labelExpr": "HIST3 === 'time' ? utcFormat(hist3Extent[0] + datum.value * hist3Span, hist3Span > 3.2e10 ? '%b %Y' : hist3Span < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(hist3Extent[0] + datum.value * hist3Span, '.4~g')"
+                    "labelExpr": "HIST3 === 'time' ? utcFormat(hist3Extent[0] + datum.value * hist3Span, hist3Span > 3.2e10 ? '%b %Y' : hist3Span < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(abs(hist3Extent[0] + datum.value * hist3Span) < hist3Span * 1e-9 ? 0 : hist3Extent[0] + datum.value * hist3Span, '.4~g')"
                   }
                 },
                 "x2": {"field": "bin_end"},

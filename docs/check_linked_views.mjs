@@ -143,6 +143,9 @@ function texts(node, role) {
 }
 const legendTitles = view => texts(view.scenegraph().root, 'legend-title');
 
+/** A tick label as a number. Vega prints a negative with a true minus sign. */
+const asNumber = label => Number(String(label).replace('−', '-'));
+
 /** The titles and tick labels of the axes of the view called `name`. */
 function axes(view, name) {
   let group;
@@ -420,6 +423,11 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
     report.push(`${seen.join(', ')} bars; ${before.titles[0]} (${ticks(before)}) -> ${after.titles[0]} (${ticks(after)})`);
   }
   say(`histograms at 10, 5, 1 bins: ${report.join(' | ')}`);
+  // No tick reads what floating point left of a zero.
+  await set(view, { HIST2: 'depth' });
+  const residue = axes(view, 'hist2_view').labels.find(l => /e[-+]?\d/i.test(l));
+  if (residue) fail(`a histogram axis has a tick labelled ${residue}`);
+  await set(view, { HIST2: 'mag' });
   // A time axis reads as dates, not as milliseconds.
   const dates = axes(view, 'hist1_view').labels.filter(l => /[A-Za-z]/.test(l));
   if (dates.length < 2) fail(`the time histogram's axis reads ${axes(view, 'hist1_view').labels.join(' ')}`);
@@ -561,7 +569,7 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
     if (rowsIn(view, 'heat_all') !== having(x, y))
       fail(`heatmap ${x} x ${y} holds ${rowsIn(view, 'heat_all')} quakes, expected ${having(x, y)}`);
   }
-  const numeric = l => Number.isFinite(Number(l));
+  const numeric = l => Number.isFinite(asNumber(l));
   await set(view, { HEAT_X: 'time', HEAT_Y: 'mag' });
   const dated = axes(view, 'heat_view');
   await set(view, { HEAT_X: 'mag', HEAT_Y: 'depth' });
@@ -571,6 +579,8 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   const upright = axes(view, 'heat_view').labels;
   if (upright.every(numeric)) fail(`a time axis on Y is labelled with numbers: ${upright.join(' ')}`);
   if (!plain.labels.every(numeric)) fail(`magnitude by depth is labelled ${plain.labels.join(' ')}`);
+  // A tick at zero reads 0, not what floating point left of it.
+  if (plain.labels.some(l => /e[-+]?\d/i.test(l))) fail(`a heatmap axis has a tick labelled ${plain.labels.find(l => /e[-+]?\d/i.test(l))}`);
   if (!dated.titles.includes('Time (UTC)') || !plain.titles.includes('Depth (km)'))
     fail(`heatmap axes were titled ${dated.titles} then ${plain.titles}`);
   say(`heatmap: ${pairs} axis pairings hold every quake; time ticks ${dated.labels.filter(l => !numeric(l)).slice(0, 3).join(', ')}`);
@@ -583,7 +593,7 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   const byMag = tip('heat_filtered');
   await set(view, { HEAT_X: 'time', HEAT_Y: 'depth' });
   say(`heatmap tooltip: ${JSON.stringify(byTime[1])}`);
-  if (!/^Time \(UTC\): 2026-\d\d-\d\d \d\d:\d\d to 2026-/.test(byTime[1]?.X) || !/^Depth \(km\): -?[\d.]+ to -?[\d.]+$/.test(byTime[1]?.Y))
+  if (!/^Time \(UTC\): 2026-\d\d-\d\d \d\d:\d\d to 2026-/.test(byTime[1]?.X) || !/^Depth \(km\): [-−]?[\d.]+ to [-−]?[\d.]+$/.test(byTime[1]?.Y))
     fail(`a time-by-depth cell reads ${JSON.stringify(byTime[1])}`);
   if (!/^mean Significance: [\d.]+$/.test(byTime[1]?.Colour) || !(byTime[1]['Quakes in selection'] >= 1)) fail(`a coloured cell reads ${JSON.stringify(byTime[1])}`);
   if (!(byTime[0]?.Quakes >= 1) || 'Colour' in byTime[0]) fail(`a grey cell reads ${JSON.stringify(byTime[0])}`);
@@ -677,7 +687,7 @@ const loneCompiled = compile(lone);
       fail(`one quake drew ${bars.length} bars in ${name} (x ${bars[0]?.x}, width ${bars[0]?.width})`);
   }
   const labels = [...axes(view, 'hist2_view').labels, ...axes(view, 'hist3_view').labels];
-  const numeric = labels.filter(l => Number.isFinite(Number(l)));
+  const numeric = labels.filter(l => Number.isFinite(asNumber(l)));
   if (numeric.length !== labels.length) fail(`one quake labelled a histogram axis ${labels.join(' ')}`);
   for (const name of ['heat_all', 'heat_filtered']) {
     const drawn = items(view, name);
