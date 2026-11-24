@@ -347,16 +347,25 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   await expect({ OPACITY_VAR: 'depth' }, 'opacity', 'opacity');
   await expect({ COLOR_EXP: 3 }, 'fill', 'colour');
   await expect({ OPACITY_EXP: 3 }, 'opacity', 'opacity');
-  // At a contrast of zero a scale has nothing to tell apart: every point is
-  // drawn alike, and none is dropped.
-  await set(view, { SIZE_EXP: 0, COLOR_EXP: 0, OPACITY_EXP: 0 });
-  if (points().length !== ROWS || points().some(i => !Number.isFinite(i.size) || !Number.isFinite(i.opacity) || !i.fill))
-    fail('a contrast of zero left a point without a size, a colour or an opacity');
-  if (new Set(points().map(i => i.size)).size !== 1) fail('a size contrast of zero still draws points of different sizes');
-  // Size is by significance and opacity by depth now, so no legend says Magnitude.
-  const final = legendTitles(view);
-  if (final.includes('Magnitude') || !final.includes('Significance'))
-    fail(`sizing by significance and fading by depth left the legends titled ${final.join(' | ')}`);
+  // Turning a contrast down to zero carries on where 0.1 left off. A pow
+  // scale with an exponent of exactly 0 collapses and draws every point at
+  // the middle of its range, which made the last step of each slider jump:
+  // every point lost opacity going from 0.1 to 0.
+  await set(view, { OPACITY_VAR: 'mag' });   // all positive, like most variables
+  for (const [name, key] of [['OPACITY_EXP', 'opacity'], ['SIZE_EXP', 'size']]) {
+    await set(view, { [name]: 0.2 });
+    const at02 = points().map(i => i[key]);
+    await set(view, { [name]: 0.1 });
+    const at01 = points().map(i => i[key]);
+    await set(view, { [name]: 0 });
+    const at0 = points().map(i => i[key]);
+    if (points().length !== ROWS || at0.some(v => !Number.isFinite(v))) fail(`${name} = 0 left a point without ${key}`);
+    // Each point moves the same way from 0.1 to 0 as it did from 0.2 to 0.1.
+    const turned = at0.filter((v, i) => Math.sign(v - at01[i]) * Math.sign(at01[i] - at02[i]) < 0 && Math.abs(v - at01[i]) > 1e-6).length;
+    if (turned) fail(`${name}: ${turned} points change direction between 0.1 and 0 (first ${at02[0].toFixed(3)} -> ${at01[0].toFixed(3)} -> ${at0[0].toFixed(3)})`);
+  }
+  await set(view, { COLOR_EXP: 0 });
+  if (points().some(i => !i.fill)) fail('a colour contrast of zero left a point without a colour');
   // The points' three legends stand in one column beside the chart.
   const legends = [];
   (function down(mark, ox) {

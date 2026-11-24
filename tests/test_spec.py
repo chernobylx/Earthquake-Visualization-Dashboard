@@ -329,7 +329,7 @@ def test_every_data_colour_uses_trimmed_magma_on_the_picked_variable():
         # The heatmap colours a cell by a statistic of the picked variable.
         assert definition['field'] == ('cell_value' if name == 'heat_filtered' else 'color_value'), name
         assert definition.get('scale') == {
-            'type': 'pow', 'exponent': {'expr': 'COLOR_EXP'}, 'scheme': MAGMA}, name
+            'type': 'pow', 'exponent': {'expr': 'max(COLOR_EXP, 0.001)'}, 'scheme': MAGMA}, name
         # `signal`, not `expr`: Vega-Lite 5.20 hands a legend title's expr to
         # Vega untranslated, and the legend then reads "null".
         wanted = None if name == 'heat_filtered' else {'title': {'signal': 'VAR_LABEL[COLOR_VAR]'}}
@@ -356,11 +356,13 @@ def test_pickers_choose_what_drives_each_point():
             'element': '#point_controls'}
     enc = layer(spec, 'map_points')['encoding']
     assert enc['size']['field'] == 'size_value'
-    assert enc['size']['scale'] == {'type': 'pow', 'exponent': {'expr': 'SIZE_EXP'}}
+    # Never exactly 0: a pow scale with an exponent of 0 collapses, and every
+    # point jumps to the middle of its range on the slider's last step.
+    assert enc['size']['scale'] == {'type': 'pow', 'exponent': {'expr': 'max(SIZE_EXP, 0.001)'}}
     assert enc['opacity']['field'] == 'opacity_value'
     # The faintest point is all but invisible: opacity runs from 0.01.
     assert enc['opacity']['scale'] == {
-        'type': 'pow', 'exponent': {'expr': 'OPACITY_EXP'}, 'range': [0.01, 1]}
+        'type': 'pow', 'exponent': {'expr': 'max(OPACITY_EXP, 0.001)'}, 'range': [0.01, 1]}
     assert enc['color']['condition']['field'] == 'color_value'
 
 
