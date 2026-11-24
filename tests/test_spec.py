@@ -497,7 +497,8 @@ def test_the_cell_colour_is_the_picked_statistic_of_the_colour_variable():
     ops = {a['op']: a for a in aggregate_of(unit)['aggregate'] if a['op'] != 'count'}
     assert set(ops) == set(metric['bind']['options'])
     assert all(a['field'] == 'color_value' and a['as'] == op for op, a in ops.items())
-    assert unit['transform'][-1] == {'calculate': 'datum[CELL_METRIC]', 'as': 'cell_value'}
+    after = unit['transform'][unit['transform'].index(aggregate_of(unit)) + 1:]
+    assert {'calculate': 'datum[CELL_METRIC]', 'as': 'cell_value'} in after
     assert unit['encoding']['color']['field'] == 'cell_value'
 
 
@@ -554,3 +555,16 @@ def test_a_checkbox_puts_every_histogram_on_log_counts():
         for part in ('brush', 'all', 'filtered'):
             y = layer(spec, f'{view}_{part}')['encoding']['y']
             assert y['scale'] == COUNT_SCALE, f'{view}_{part}'
+
+
+def test_a_heatmap_cell_says_what_it_holds():
+    """Hovering a cell names its two ranges in real units, its count, and --
+    for a coloured cell -- the statistic behind its colour.
+    """
+    spec = load_template()
+    grey = layer(spec, 'heat_all')['encoding']['tooltip']
+    coloured = layer(spec, 'heat_filtered')['encoding']['tooltip']
+    assert [(t['field'], t['title']) for t in grey] == [
+        ('tip_x', 'X'), ('tip_y', 'Y'), ('n', 'Quakes')]
+    assert [(t['field'], t['title']) for t in coloured] == [
+        ('tip_x', 'X'), ('tip_y', 'Y'), ('n', 'Quakes in selection'), ('tip_colour', 'Colour')]

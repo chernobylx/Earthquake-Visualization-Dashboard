@@ -878,7 +878,15 @@
               "as": "heat_y0"
             },
             {"calculate": "datum.heat_y0 + 1 / heat_y_bins", "as": "heat_y1"},
-            {"aggregate": [{"op": "count", "as": "n"}], "groupby": ["heat_x0", "heat_x1", "heat_y0", "heat_y1"]}
+            {"aggregate": [{"op": "count", "as": "n"}], "groupby": ["heat_x0", "heat_x1", "heat_y0", "heat_y1"]},
+            {
+              "calculate": "VAR_LABEL[HEAT_X] + ': ' + (HEAT_X === 'time' ? utcFormat(heatXExtent[0] + datum.heat_x0 * heatXSpan, '%Y-%m-%d %H:%M') + ' to ' + utcFormat(heatXExtent[0] + datum.heat_x1 * heatXSpan, '%Y-%m-%d %H:%M') : format(heatXExtent[0] + datum.heat_x0 * heatXSpan, '.4~g') + ' to ' + format(heatXExtent[0] + datum.heat_x1 * heatXSpan, '.4~g'))",
+              "as": "tip_x"
+            },
+            {
+              "calculate": "VAR_LABEL[HEAT_Y] + ': ' + (HEAT_Y === 'time' ? utcFormat(heatYExtent[0] + datum.heat_y0 * heatYSpan, '%Y-%m-%d %H:%M') + ' to ' + utcFormat(heatYExtent[0] + datum.heat_y1 * heatYSpan, '%Y-%m-%d %H:%M') : format(heatYExtent[0] + datum.heat_y0 * heatYSpan, '.4~g') + ' to ' + format(heatYExtent[0] + datum.heat_y1 * heatYSpan, '.4~g'))",
+              "as": "tip_y"
+            }
           ],
           "mark": "rect",
           "encoding": {
@@ -910,7 +918,12 @@
               "field": "n",
               "type": "quantitative",
               "legend": {"title": "Quakes per cell"}
-            }
+            },
+            "tooltip": [
+              {"field": "tip_x", "type": "nominal", "title": "X"},
+              {"field": "tip_y", "type": "nominal", "title": "Y"},
+              {"field": "n", "type": "quantitative", "title": "Quakes"}
+            ]
           }
         },
         {
@@ -967,7 +980,19 @@
               ],
               "groupby": ["heat_x0", "heat_x1", "heat_y0", "heat_y1"]
             },
-            {"calculate": "datum[CELL_METRIC]", "as": "cell_value"}
+            {"calculate": "datum[CELL_METRIC]", "as": "cell_value"},
+            {
+              "calculate": "VAR_LABEL[HEAT_X] + ': ' + (HEAT_X === 'time' ? utcFormat(heatXExtent[0] + datum.heat_x0 * heatXSpan, '%Y-%m-%d %H:%M') + ' to ' + utcFormat(heatXExtent[0] + datum.heat_x1 * heatXSpan, '%Y-%m-%d %H:%M') : format(heatXExtent[0] + datum.heat_x0 * heatXSpan, '.4~g') + ' to ' + format(heatXExtent[0] + datum.heat_x1 * heatXSpan, '.4~g'))",
+              "as": "tip_x"
+            },
+            {
+              "calculate": "VAR_LABEL[HEAT_Y] + ': ' + (HEAT_Y === 'time' ? utcFormat(heatYExtent[0] + datum.heat_y0 * heatYSpan, '%Y-%m-%d %H:%M') + ' to ' + utcFormat(heatYExtent[0] + datum.heat_y1 * heatYSpan, '%Y-%m-%d %H:%M') : format(heatYExtent[0] + datum.heat_y0 * heatYSpan, '.4~g') + ' to ' + format(heatYExtent[0] + datum.heat_y1 * heatYSpan, '.4~g'))",
+              "as": "tip_y"
+            },
+            {
+              "calculate": "CELL_METRIC + ' ' + VAR_LABEL[COLOR_VAR] + ': ' + format(datum.cell_value, '.4~g')",
+              "as": "tip_colour"
+            }
           ],
           "mark": "rect",
           "encoding": {
@@ -1004,7 +1029,13 @@
               "field": "n",
               "type": "quantitative",
               "legend": {"title": "Quakes per cell"}
-            }
+            },
+            "tooltip": [
+              {"field": "tip_x", "type": "nominal", "title": "X"},
+              {"field": "tip_y", "type": "nominal", "title": "Y"},
+              {"field": "n", "type": "quantitative", "title": "Quakes in selection"},
+              {"field": "tip_colour", "type": "nominal", "title": "Colour"}
+            ]
           }
         }
       ]

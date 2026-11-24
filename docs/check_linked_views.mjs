@@ -524,6 +524,18 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   say(`heatmap: ${pairs} axis pairings hold every quake; time ticks ${dated.labels.filter(l => !numeric(l)).slice(0, 3).join(', ')}`);
 
   await set(view, { HEAT_X: 'time', HEAT_Y: 'depth' });
+  // Hovering a cell names what it holds, in the picked variables' own units.
+  const tip = name => items(view, name)[0].tooltip;
+  const byTime = [tip('heat_all'), tip('heat_filtered')];
+  await set(view, { HEAT_X: 'mag', HEAT_Y: 'time' });
+  const byMag = tip('heat_filtered');
+  await set(view, { HEAT_X: 'time', HEAT_Y: 'depth' });
+  say(`heatmap tooltip: ${JSON.stringify(byTime[1])}`);
+  if (!/^Time \(UTC\): 2026-\d\d-\d\d \d\d:\d\d to 2026-/.test(byTime[1]?.X) || !/^Depth \(km\): -?[\d.]+ to -?[\d.]+$/.test(byTime[1]?.Y))
+    fail(`a time-by-depth cell reads ${JSON.stringify(byTime[1])}`);
+  if (!/^mean Significance: [\d.]+$/.test(byTime[1]?.Colour) || !(byTime[1]['Quakes in selection'] >= 1)) fail(`a coloured cell reads ${JSON.stringify(byTime[1])}`);
+  if (!(byTime[0]?.Quakes >= 1) || 'Colour' in byTime[0]) fail(`a grey cell reads ${JSON.stringify(byTime[0])}`);
+  if (!/^Magnitude: [\d.]+ to [\d.]+$/.test(byMag?.X) || !/^Time \(UTC\): 2026-/.test(byMag?.Y)) fail(`a magnitude-by-time cell reads ${JSON.stringify(byMag)}`);
   const seen = [];
   for (const [bx, by] of [[30, 10], [5, 4], [1, 1]]) {
     await set(view, { heat_x_bins: bx, heat_y_bins: by });
