@@ -489,57 +489,38 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
 #visualizer.is-empty .chart-empty { display: block; }
 #visualizer.is-empty .linked-views,
 #visualizer.is-empty .chart-controls,
-#visualizer.is-empty .paired-controls,
+#visualizer.is-empty .control-blocks,
 #visualizer.is-empty .map-controls { display: none; }
 
 /* ---- the chart's own controls ------------------------------------------
-   vega-embed draws one .vega-bind per bound param into #chart_controls and
-   wires it straight to the view. display: contents lets each one sit in the
-   Linked views grid as a cell of its own, alongside How To Read. */
+   vega-embed draws one .vega-bind per bound param and wires it straight to
+   the view. The template names a container for each group: the camera's go
+   under the map, the rest into the blocks below. #chart_controls is where a
+   param that names none would land; display: contents lets each of those sit
+   in the Linked views grid as a cell of its own. */
+#visualizer_help { grid-column: 1 / -1; }
 .chart-controls { display: contents; }
 .chart-controls .vega-bind {
     padding: 13px 16px;
     border-right: 1px solid var(--rule);
     border-bottom: 1px solid var(--rule);
     min-width: 0;
-    /* Bottom-aligned, so a row's controls line up beside one that carries a
-       group heading above it. */
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
-}
-/* The controls come in the template's param order, which runs group by group.
-   vega-embed names each input after its param, so the first control of a
-   group can be found, moved to the start of a row and given the heading. */
-#visualizer_help { grid-column: 1 / -1; }
-.chart-controls .vega-bind:has([name='CANVAS']),
-.chart-controls .vega-bind:has([name='SIZE_VAR']) { grid-column-start: 1; }
-.chart-controls .vega-bind:has([name='CANVAS'])::before { content: 'Colours'; }
-.chart-controls .vega-bind:has([name='SIZE_VAR'])::before { content: 'Points'; }
-.chart-controls .vega-bind::before {
-    margin-bottom: auto;
-    padding-bottom: 12px;
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--lilac);
 }
 .chart-controls .vega-bind:hover { background: #1d1826; }
-:is(.chart-controls, .paired-controls, .map-controls) .vega-bind label {
+:is(.chart-controls, .paired-controls, .stacked-controls, .map-controls) .vega-bind label {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 9px 10px;
 }
-:is(.chart-controls, .paired-controls, .map-controls) .vega-bind-name {
+:is(.chart-controls, .paired-controls, .stacked-controls, .map-controls) .vega-bind-name {
     grid-column: 1 / -1;
     font-size: 10px;
     letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--ink-4);
 }
-:is(.chart-controls, .paired-controls, .map-controls) input[type='range'] {
+:is(.chart-controls, .paired-controls, .stacked-controls, .map-controls) input[type='range'] {
     width: 100%;
     margin: 0;
     accent-color: var(--lilac-2);
@@ -548,13 +529,13 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
     padding: 0;
 }
 /* The live value vega-embed prints after each slider. */
-:is(.chart-controls, .paired-controls, .map-controls) input[type='range'] + span {
+:is(.chart-controls, .paired-controls, .stacked-controls, .map-controls) input[type='range'] + span {
     min-width: 4ch;
     text-align: right;
     font-size: 11px;
     color: var(--ink-2);
 }
-:is(.chart-controls, .paired-controls, .map-controls) select {
+:is(.chart-controls, .paired-controls, .stacked-controls, .map-controls) select {
     grid-column: 1 / -1;
     width: 100%;
     background: var(--field);
@@ -565,8 +546,8 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
     font-size: 12px;
     padding: 6px 9px;
 }
-:is(.chart-controls, .paired-controls, .map-controls) select:hover { border-color: #46395d; }
-.chart-controls input[type='color'] {
+:is(.chart-controls, .paired-controls, .stacked-controls, .map-controls) select:hover { border-color: #46395d; }
+:is(.chart-controls, .stacked-controls) input[type='color'] {
     grid-column: 1 / -1;
     width: 100%;
     height: 28px;
@@ -576,7 +557,7 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
     padding: 2px;
     cursor: pointer;
 }
-.chart-controls input[type='color']:hover { border-color: #46395d; }
+:is(.chart-controls, .stacked-controls) input[type='color']:hover { border-color: #46395d; }
 :is(.chart-controls, .paired-controls) input[type='checkbox'] {
     width: 16px;
     height: 16px;
@@ -585,38 +566,60 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
     cursor: pointer;
 }
 
-/* ---- controls that come in pairs ------------------------------------------
-   The histograms' and the heatmap's controls each get a container of their
-   own, which fills column by column, two rows deep. The template declares a
-   selector and then its bin slider, so the slider always lands directly
-   under the selector, however wide the panel is. The group's name, from the
-   container's data-group, takes the first column. */
-.paired-controls {
+/* ---- the blocks of controls ------------------------------------------------
+   Side by side, wrapping on a narrow screen: the histograms' block over the
+   heatmap's, then the points', then the colours'. */
+.control-blocks {
     grid-column: 1 / -1;
-    display: grid;
-    grid-auto-flow: column;
-    grid-template-rows: repeat(2, auto);
-    grid-template-columns: 130px;
-    grid-auto-columns: minmax(170px, 280px);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
     border-bottom: 1px solid var(--rule);
 }
-.paired-controls::before {
+.control-column { display: flex; flex-direction: column; }
+
+/* A group's name, from its container's data-group. */
+.paired-controls::before,
+.stacked-controls::before {
     content: attr(data-group);
-    grid-row: 1 / -1;
     padding: 13px 16px;
-    border-right: 1px solid var(--rule);
     font-size: 10px;
     font-weight: 600;
     letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--lilac);
 }
-.paired-controls .vega-bind {
-    padding: 11px 16px;
+
+/* Controls that come in pairs: the histograms' and the heatmap's. The block
+   fills column by column, two rows deep. The template declares a selector and
+   then its bin slider, so the slider always lands directly under the selector,
+   however wide the panel is. The group's name takes the first column. */
+.paired-controls {
+    flex: 1;
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-rows: repeat(2, auto);
+    grid-template-columns: 118px;
+    grid-auto-columns: minmax(170px, 250px);
+    align-content: start;
     border-right: 1px solid var(--rule);
-    min-width: 0;
 }
-.paired-controls .vega-bind:hover { background: #1d1826; }
+.paired-controls + .paired-controls { border-top: 1px solid var(--rule); }
+.paired-controls::before { grid-row: 1 / -1; border-right: 1px solid var(--rule); }
+
+/* Controls stacked in one column: the points' and the colours'. */
+.stacked-controls {
+    display: grid;
+    grid-auto-flow: row;
+    align-content: start;
+    width: 210px;
+    border-right: 1px solid var(--rule);
+}
+.stacked-controls::before { padding-bottom: 4px; }
+
+:is(.paired-controls, .stacked-controls) .vega-bind { padding: 9px 16px; min-width: 0; }
+.paired-controls .vega-bind { border-right: 1px solid var(--rule); }
+:is(.paired-controls, .stacked-controls) .vega-bind:hover { background: #1d1826; }
 
 /* ---- the camera's controls, under the map --------------------------------
    The chart is one SVG, so nothing can be put between its map and its
@@ -643,6 +646,8 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
     box-sizing: content-box;
 }
 .map-controls .vega-bind { min-width: 0; padding: 0; }
+/* Room for a rotation to a tenth of a degree. */
+.map-controls input[type='range'] + span { min-width: 6ch; }
 
 /* ---- records table ------------------------------------------------------ */
 

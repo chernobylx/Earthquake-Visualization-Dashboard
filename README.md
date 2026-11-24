@@ -83,14 +83,18 @@ steps; click **Launch dashboard →**, or **Dashboard** in the header, to reach 
    draws.
 
 The dashboard does step 3 for you when it opens: it arrives with the default query
-already loaded and charted, so the steps above are for changing the query.
+already loaded and charted, so the steps above are for changing the query. To be polite
+to USGS, the app remembers each answer for ten minutes and serves a repeat of the same
+query from memory, so reloading the page or fetching an unchanged query costs USGS
+nothing. A quake newer than that shows up once the ten minutes have passed.
 
 The controls in the **Linked views** card belong to the chart itself and redraw it as you
 move them. The camera's controls sit under the map, so the map stays in view while they
 move; each rotation has a minutes slider under its degrees, for aiming at high zoom. The
-rest are grouped in the panel by what they change: the colours, the points, the
-histograms and the heatmap. A bin slider always sits directly under the selector for its
-axis. A histogram's brush keeps its place when you change its
+rest stand in blocks side by side: the histograms' over the heatmap's, where a bin slider
+always sits directly under the selector for its axis, then the points' and the colours',
+each stacked in a column. The points' size, colour and opacity legends are stacked beside
+the map. A histogram's brush keeps its place when you change its
 variable or its bin count. The map says how many earthquakes the filtered table holds,
 and a heatmap cell names its ranges, its count and its colour's statistic on hover.
 

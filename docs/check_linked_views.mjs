@@ -349,7 +349,20 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   const final = legendTitles(view);
   if (final.includes('Magnitude') || !final.includes('Significance'))
     fail(`sizing by significance and fading by depth left the legends titled ${final.join(' | ')}`);
-  say(`point pickers: ${moved.join(', ')} each redrew ${points().length} points; legends ${retitled.join(' | ')}`);
+  // The points' three legends stand in one column beside the chart.
+  const legends = [];
+  (function down(mark, ox) {
+    for (const item of mark.items || []) {
+      const x = mark.marktype === 'group' ? ox + (item.x || 0) : ox;
+      if (mark.role === 'legend') legends.push([texts(item, 'legend-title')[0], Math.round(x), Math.round(item.y)]);
+      for (const child of item.items || []) down(child, x);
+    }
+  })(view.scenegraph().root, 0);
+  // ...and the heatmap keeps its own, for the count behind a cell's opacity.
+  const ofPoints = legends.filter(l => l[0] !== 'Quakes per cell');
+  const xs = new Set(ofPoints.map(l => l[1]));
+  if (ofPoints.length !== 3 || xs.size !== 1 || legends.length !== 4) fail(`the legends are not three in a column and one apart: ${JSON.stringify(legends)}`);
+  say(`point pickers: ${moved.join(', ')} each redrew ${points().length} points; legends ${legends.map(l => l[0]).join(' | ')} stacked at x ${[...xs].join(', ')}`);
 }
 
 { // The two histograms: any variable, any bin count, each with its own brush.

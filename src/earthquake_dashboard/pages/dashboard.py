@@ -319,16 +319,25 @@ def build_visualizer_control_panel():
                      'table reset the brushes but keep every control.',
                      className='widget-help'),
         ], id='visualizer_help', className='widget'),
-        # vega-embed fills this with the template's bound params: those that
-        # name no container of their own, which are the colours and the points.
+        # The template sends every group of controls to a container of its own.
+        # Side by side: the histograms' over the heatmap's, each filled column by
+        # column and two rows deep, so a bin slider is always under the selector
+        # for its axis; then the points' and the colours', one column each.
+        html.Div([
+            html.Div([
+                html.Div(id='hist_controls', className='paired-controls',
+                         **{'data-group': 'Histograms'}),
+                html.Div(id='heat_controls', className='paired-controls',
+                         **{'data-group': 'Heatmap'}),
+            ], className='control-column'),
+            html.Div(id='point_controls', className='stacked-controls',
+                     **{'data-group': 'Points'}),
+            html.Div(id='colour_controls', className='stacked-controls',
+                     **{'data-group': 'Colours'}),
+        ], className='control-blocks'),
+        # Where vega-embed puts a bound param that names no container. None
+        # does today; one added to the template without one shows up here.
         html.Div(id='chart_controls', className='chart-controls'),
-        # The template sends each of these groups to its own container, which
-        # styles.css fills column by column, two rows deep: a selector on top
-        # and its bin slider underneath, at any width.
-        html.Div(id='hist_controls', className='paired-controls',
-                 **{'data-group': 'Histograms'}),
-        html.Div(id='heat_controls', className='paired-controls',
-                 **{'data-group': 'Heatmap'}),
     ]
 
 def table_columns(df) -> list[dict]:

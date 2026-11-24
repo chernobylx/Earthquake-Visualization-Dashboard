@@ -252,9 +252,18 @@ above where they differ.
    The chart is one SVG, so nothing can be placed inside it; the gap and the strip's
    position are numbers that must agree. *My reading: these five, directly under the
    map, and the other groups stay in the panel.* Each rotation later gained a minutes
-   slider under its degrees (the camera turns by degrees plus sixtieths), and the
-   histograms' and heatmap's controls moved to containers that fill column by column,
-   two rows deep, so a bin slider is always directly under the selector for its axis.
+   slider under its degrees (the camera turns by degrees plus sixtieths; degrees step
+   by 0.1 and minutes run from -60 to 60), and the histograms' and heatmap's controls
+   moved to containers that fill column by column, two rows deep, so a bin slider is
+   always directly under the selector for its axis. The points' and the colours'
+   controls are each one stacked column beside them.
+   The points' size, colour and opacity legends stand in one column beside the map:
+   the left column owns its legends (`resolve.legend`), while the colour scale stays
+   shared with the heatmap, whose copy of that legend is off. Vega-Lite 5.20.1 draws no
+   legend for `fillOpacity`, so moving the heatmap's count there would have lost its
+   legend.
+   The loader keeps each USGS answer for ten minutes, since the page now fetches on
+   open. *My calls: ten minutes, and the last eight answers.*
 8. **Chart as wide as the table.** The page measures its well and the server writes plot
    widths into the spec; `assets/chart_fit.js` learns how much room the axes and legends
    take from the first chart drawn and asks for one redraw to fit. A window resize

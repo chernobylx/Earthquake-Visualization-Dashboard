@@ -223,6 +223,7 @@ def test_the_page_has_every_container_the_chart_draws_controls_into():
     collect(dashboard.build_visualizer())
     wanted = {p['bind']['element'].lstrip('#') for p in load_template()['params']
               if p.get('bind', {}).get('element')}
-    assert wanted == {'map_controls', 'hist_controls', 'heat_controls'}
+    assert wanted == {'map_controls', 'hist_controls', 'heat_controls',
+                      'point_controls', 'colour_controls'}
     assert wanted <= ids
 

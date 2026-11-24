@@ -348,7 +348,8 @@ def test_every_data_colour_uses_trimmed_magma_on_the_picked_variable():
         assert definition.get('scale', {}).get('scheme') == MAGMA, name
         # `signal`, not `expr`: Vega-Lite 5.20 hands a legend title's expr to
         # Vega untranslated, and the legend then reads "null".
-        assert definition.get('legend') == {'title': {'signal': 'VAR_LABEL[COLOR_VAR]'}}, name
+        wanted = None if name == 'heat_filtered' else {'title': {'signal': 'VAR_LABEL[COLOR_VAR]'}}
+        assert definition.get('legend', 'unset') == wanted, name
         calculated = {t.get('as'): t.get('calculate') for t in layer(load_template(), name)['transform']}
         assert 'datum[COLOR_VAR]' in calculated.get('color_value', ''), name
 
@@ -363,7 +364,8 @@ def test_pickers_choose_what_drives_each_point():
         assert params[name]['value'] == default
         assert params[name]['bind']['options'] == POINT_VARS
     assert params['SIZE_EXP']['bind'] == {
-        'input': 'range', 'name': 'Size contrast', 'min': 0.5, 'max': 10, 'step': 0.5}
+        'input': 'range', 'name': 'Size contrast', 'min': 0.5, 'max': 10, 'step': 0.5,
+        'element': '#point_controls'}
     enc = layer(spec, 'map_points')['encoding']
     assert enc['size']['field'] == 'size_value'
     assert enc['size']['scale'] == {'type': 'pow', 'exponent': {'expr': 'SIZE_EXP'}}
@@ -372,11 +374,23 @@ def test_pickers_choose_what_drives_each_point():
     assert enc['color']['condition']['field'] == 'color_value'
 
 
-def test_the_map_and_the_heatmap_keep_separate_opacity_scales():
-    """Both now encode opacity -- a point's by a variable, a cell's by its
-    count -- and concatenated views share a scale unless told otherwise.
+def test_the_point_legends_stack_in_one_column():
+    """Size, colour and opacity legends stand together beside the map.
+
+    Vega stacks the legends that belong to one view. Opacity has to be the
+    left column's own, because the heatmap's opacity is a count; so colour and
+    size are given to the left column too. The colour *scale* is still shared
+    with the heatmap, whose own copy of the legend is switched off.
     """
-    assert load_template()['resolve'] == {'scale': {'opacity': 'independent'}}
+    spec = load_template()
+    assert spec['resolve'] == {
+        'scale': {'opacity': 'independent'},
+        'legend': {'color': 'independent', 'size': 'independent'},
+    }
+    assert layer(spec, 'heat_filtered')['encoding']['color']['legend'] is None
+    for name in ('heat_all', 'heat_filtered'):
+        opacity = layer(spec, name)['encoding']['opacity']
+        assert opacity['field'] == 'n' and opacity['legend'] == {'title': 'Quakes per cell'}
 
 
 def test_the_point_keeps_its_link_and_tooltip():
@@ -529,7 +543,7 @@ def test_colour_inputs_set_the_canvas_and_every_part_of_the_basemap():
                                  ('LAND', '#3a2f4d', 'Land'), ('BORDER', '#b58ce8', 'Borders'),
                                  ('GRATICULE', '#4c78a8', 'Graticule')):
         assert params[name]['value'] == default
-        assert params[name]['bind'] == {'input': 'color', 'name': label}
+        assert params[name]['bind'] == {'input': 'color', 'name': label, 'element': '#colour_controls'}
     assert spec['background'] == {'expr': 'CANVAS'}
     assert 'background' not in spec['config']
     marks = {u.get('description'): u['mark'] for u in units(spec)}
@@ -633,32 +647,30 @@ def test_a_heatmap_cell_says_what_it_holds():
 
 # --- layout: where the controls go, and how wide the chart is -----------------
 
-# Where each control is drawn, in the order the template declares them. Every
-# container but the panel's default fills column by column, two rows deep, so
-# the members of a pair sit one above the other at any width.
+# Where each control is drawn, in the order the template declares them. The
+# first three containers fill column by column, two rows deep, so the members
+# of a pair sit one above the other at any width; the last two are one column.
 CONTAINERS = {
-    '#map_controls': [('PROJECTION', 'zoom_log'), ('rotate0_deg', 'rotate0_min'),
-                      ('rotate1_deg', 'rotate1_min'), ('rotate2_deg', 'rotate2_min')],
-    '#hist_controls': [('time_bins', 'LOG_COUNTS'), ('HIST1', 'hist1_bins'), ('HIST2', 'hist2_bins')],
-    '#heat_controls': [('HEAT_X', 'heat_x_bins'), ('HEAT_Y', 'heat_y_bins'), ('CELL_METRIC',)],
+    '#map_controls': ['PROJECTION', 'zoom_log', 'rotate0_deg', 'rotate0_min',
+                      'rotate1_deg', 'rotate1_min', 'rotate2_deg', 'rotate2_min'],
+    '#hist_controls': ['time_bins', 'LOG_COUNTS', 'HIST1', 'hist1_bins', 'HIST2', 'hist2_bins'],
+    '#heat_controls': ['HEAT_X', 'heat_x_bins', 'HEAT_Y', 'heat_y_bins', 'CELL_METRIC'],
+    '#point_controls': ['SIZE_VAR', 'SIZE_EXP', 'COLOR_VAR', 'OPACITY_VAR'],
+    '#colour_controls': ['CANVAS', 'WATER', 'LAND', 'BORDER', 'GRATICULE'],
 }
 VIEW_WIDTHS = ('map_view', 'time_view', 'hist1_view', 'hist2_view', 'heat_view')
 
 
-def test_every_bin_slider_sits_under_the_selector_for_its_axis():
-    """A container lays its controls out in pairs, top then bottom, so the
-    template's order is the layout: a selector, then its bin slider. The same
-    goes for each rotation slider and its minutes.
+def test_every_control_is_drawn_in_its_group_in_this_order():
+    """A paired container lays its controls out top then bottom, so the
+    template's order is the layout: a selector, then its bin slider; a
+    rotation, then its minutes. Every control names a container.
     """
     placed = {}
     for param in load_template()['params']:
         if 'bind' in param:
             placed.setdefault(param['bind'].get('element'), []).append(param['name'])
-    for container, pairs in CONTAINERS.items():
-        assert placed[container] == [name for pair in pairs for name in pair], container
-    assert set(placed) == {None, *CONTAINERS}
-    assert set(placed[None]) == {'CANVAS', 'WATER', 'LAND', 'BORDER', 'GRATICULE',
-                                 'SIZE_VAR', 'SIZE_EXP', 'COLOR_VAR', 'OPACITY_VAR'}
+    assert placed == CONTAINERS
 
 
 def test_each_rotation_has_a_minutes_slider():
@@ -671,9 +683,9 @@ def test_each_rotation_has_a_minutes_slider():
             'name': f'rotate{n}', 'expr': f'rotate{n}_deg + rotate{n}_min / 60'}
         assert params[f'rotate{n}_min']['value'] == 0
         assert params[f'rotate{n}_min']['bind'] == {
-            'input': 'range', 'name': f'{label} minutes', 'min': 0, 'max': 59, 'step': 1,
+            'input': 'range', 'name': f'{label} minutes', 'min': -60, 'max': 60, 'step': 1,
             'element': '#map_controls'}
-        assert params[f'rotate{n}_deg']['bind']['step'] == 1
+        assert params[f'rotate{n}_deg']['bind']['step'] == 0.1
 
 
 def test_the_map_controls_are_drawn_under_the_map():

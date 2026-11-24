@@ -56,41 +56,41 @@
     {
       "name": "rotate0_deg",
       "value": 0,
-      "bind": {"input": "range", "name": "Spin E–W", "min": -180, "max": 180, "step": 1, "element": "#map_controls"}
+      "bind": {"input": "range", "name": "Spin E–W", "min": -180, "max": 180, "step": 0.1, "element": "#map_controls"}
     },
     {
       "name": "rotate0_min",
       "value": 0,
-      "bind": {"input": "range", "name": "Spin minutes", "min": 0, "max": 59, "step": 1, "element": "#map_controls"}
+      "bind": {"input": "range", "name": "Spin minutes", "min": -60, "max": 60, "step": 1, "element": "#map_controls"}
     },
     {
       "name": "rotate1_deg",
       "value": 0,
-      "bind": {"input": "range", "name": "Tilt N–S", "min": -90, "max": 90, "step": 1, "element": "#map_controls"}
+      "bind": {"input": "range", "name": "Tilt N–S", "min": -90, "max": 90, "step": 0.1, "element": "#map_controls"}
     },
     {
       "name": "rotate1_min",
       "value": 0,
-      "bind": {"input": "range", "name": "Tilt minutes", "min": 0, "max": 59, "step": 1, "element": "#map_controls"}
+      "bind": {"input": "range", "name": "Tilt minutes", "min": -60, "max": 60, "step": 1, "element": "#map_controls"}
     },
     {
       "name": "rotate2_deg",
       "value": 0,
-      "bind": {"input": "range", "name": "Roll", "min": -180, "max": 180, "step": 1, "element": "#map_controls"}
+      "bind": {"input": "range", "name": "Roll", "min": -180, "max": 180, "step": 0.1, "element": "#map_controls"}
     },
     {
       "name": "rotate2_min",
       "value": 0,
-      "bind": {"input": "range", "name": "Roll minutes", "min": 0, "max": 59, "step": 1, "element": "#map_controls"}
+      "bind": {"input": "range", "name": "Roll minutes", "min": -60, "max": 60, "step": 1, "element": "#map_controls"}
     },
     {"name": "rotate0", "expr": "rotate0_deg + rotate0_min / 60"},
     {"name": "rotate1", "expr": "rotate1_deg + rotate1_min / 60"},
     {"name": "rotate2", "expr": "rotate2_deg + rotate2_min / 60"},
-    {"name": "CANVAS", "value": "#09070e", "bind": {"input": "color", "name": "Canvas"}},
-    {"name": "WATER", "value": "#17172b", "bind": {"input": "color", "name": "Water"}},
-    {"name": "LAND", "value": "#3a2f4d", "bind": {"input": "color", "name": "Land"}},
-    {"name": "BORDER", "value": "#b58ce8", "bind": {"input": "color", "name": "Borders"}},
-    {"name": "GRATICULE", "value": "#4c78a8", "bind": {"input": "color", "name": "Graticule"}},
+    {"name": "CANVAS", "value": "#09070e", "bind": {"input": "color", "name": "Canvas", "element": "#colour_controls"}},
+    {"name": "WATER", "value": "#17172b", "bind": {"input": "color", "name": "Water", "element": "#colour_controls"}},
+    {"name": "LAND", "value": "#3a2f4d", "bind": {"input": "color", "name": "Land", "element": "#colour_controls"}},
+    {"name": "BORDER", "value": "#b58ce8", "bind": {"input": "color", "name": "Borders", "element": "#colour_controls"}},
+    {"name": "GRATICULE", "value": "#4c78a8", "bind": {"input": "color", "name": "Graticule", "element": "#colour_controls"}},
     {
       "name": "VAR_LABEL",
       "value": {
@@ -108,6 +108,7 @@
       "bind": {
         "input": "select",
         "name": "Point size",
+        "element": "#point_controls",
         "options": ["mag", "depth", "sig"],
         "labels": ["Magnitude", "Depth", "Significance"]
       }
@@ -115,7 +116,7 @@
     {
       "name": "SIZE_EXP",
       "value": 1,
-      "bind": {"input": "range", "name": "Size contrast", "min": 0.5, "max": 10, "step": 0.5}
+      "bind": {"input": "range", "name": "Size contrast", "min": 0.5, "max": 10, "step": 0.5, "element": "#point_controls"}
     },
     {
       "name": "COLOR_VAR",
@@ -123,6 +124,7 @@
       "bind": {
         "input": "select",
         "name": "Colour",
+        "element": "#point_controls",
         "options": ["mag", "depth", "sig"],
         "labels": ["Magnitude", "Depth", "Significance"]
       }
@@ -133,6 +135,7 @@
       "bind": {
         "input": "select",
         "name": "Point opacity",
+        "element": "#point_controls",
         "options": ["mag", "depth", "sig"],
         "labels": ["Magnitude", "Depth", "Significance"]
       }
@@ -1071,7 +1074,7 @@
               "field": "cell_value",
               "type": "quantitative",
               "scale": {"scheme": {"name": "magma", "extent": [0.2, 1]}},
-              "legend": {"title": {"signal": "VAR_LABEL[COLOR_VAR]"}}
+              "legend": null
             },
             "opacity": {
               "field": "n",
@@ -1089,5 +1092,8 @@
       ]
     }
   ],
-  "resolve": {"scale": {"opacity": "independent"}}
+  "resolve": {
+    "scale": {"opacity": "independent"},
+    "legend": {"color": "independent", "size": "independent"}
+  }
 }
