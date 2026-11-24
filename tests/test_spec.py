@@ -331,7 +331,7 @@ def test_every_data_colour_uses_trimmed_magma_on_the_picked_variable():
         # Vega untranslated, and the legend then reads "null".
         assert definition.get('legend') == {'title': {'signal': 'VAR_LABEL[COLOR_VAR]'}}, name
         calculated = {t.get('as'): t.get('calculate') for t in layer(load_template(), name)['transform']}
-        assert calculated.get('color_value') == 'datum[COLOR_VAR]', name
+        assert 'datum[COLOR_VAR]' in calculated.get('color_value', ''), name
 
 
 POINT_VARS = ['mag', 'depth', 'sig']
@@ -415,7 +415,26 @@ def test_every_coloured_layer_filters_by_visibility_then_all_four_brushes():
 
 def test_a_point_is_coloured_only_inside_all_four_brushes():
     test = layer(load_template(), 'map_points')['encoding']['color']['condition']['test']
-    assert sorted(p['param'] for p in test['and']) == sorted(BRUSHES)
+    assert sorted(p['param'] for p in test['and'] if isinstance(p, dict)) == sorted(BRUSHES)
+
+
+def test_a_quake_with_a_blank_value_stays_on_the_map():
+    """Vega-Lite drops a mark whose size, opacity or colour field is null, so a
+    quake USGS lists with no depth vanished whenever depth drove one of them.
+    Each field falls back to the bottom of its scale, and a quake with no
+    colour value is drawn grey.
+    """
+    spec = load_template()
+    params = {p['name']: p for p in spec['params']}
+    unit = layer(spec, 'map_points')
+    calculated = {t.get('as'): t.get('calculate') for t in unit['transform']}
+    for field, var, floor in (('size_value', 'SIZE_VAR', 'sizeFloor'),
+                              ('opacity_value', 'OPACITY_VAR', 'opacityFloor'),
+                              ('color_value', 'COLOR_VAR', 'colourFloor')):
+        assert calculated[field] == f'isValid(datum[{var}]) ? datum[{var}] : {floor}'
+        assert params[floor]['expr'] == f"extent(pluck(data('eq'), {var}))[0] || 0"
+    assert calculated['has_colour'] == 'isValid(datum[COLOR_VAR])'
+    assert 'datum.has_colour' in unit['encoding']['color']['condition']['test']['and']
 
 
 HEAT_VARS = ['time', *HIST_VARS]

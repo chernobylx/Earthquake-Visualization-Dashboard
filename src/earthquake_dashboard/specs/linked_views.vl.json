@@ -183,6 +183,9 @@
         "labels": ["Mean", "Max", "Min", "Median"]
       }
     },
+    {"name": "sizeFloor", "expr": "extent(pluck(data('eq'), SIZE_VAR))[0] || 0"},
+    {"name": "opacityFloor", "expr": "extent(pluck(data('eq'), OPACITY_VAR))[0] || 0"},
+    {"name": "colourFloor", "expr": "extent(pluck(data('eq'), COLOR_VAR))[0] || 0"},
     {"name": "timeRaw", "expr": "extent(pluck(data('eq'), 'time'))"},
     {
       "name": "timeExtent",
@@ -310,9 +313,19 @@
                   "calculate": "isValid(datum[HIST2]) ? (datum[HIST2] - hist2Extent[0]) / hist2Span : NaN",
                   "as": "hist2_norm"
                 },
-                {"calculate": "datum[SIZE_VAR]", "as": "size_value"},
-                {"calculate": "datum[OPACITY_VAR]", "as": "opacity_value"},
-                {"calculate": "datum[COLOR_VAR]", "as": "color_value"}
+                {
+                  "calculate": "isValid(datum[SIZE_VAR]) ? datum[SIZE_VAR] : sizeFloor",
+                  "as": "size_value"
+                },
+                {
+                  "calculate": "isValid(datum[OPACITY_VAR]) ? datum[OPACITY_VAR] : opacityFloor",
+                  "as": "opacity_value"
+                },
+                {
+                  "calculate": "isValid(datum[COLOR_VAR]) ? datum[COLOR_VAR] : colourFloor",
+                  "as": "color_value"
+                },
+                {"calculate": "isValid(datum[COLOR_VAR])", "as": "has_colour"}
               ],
               "params": [{"name": "BRUSH_MAP", "select": {"type": "interval"}}],
               "projection": {
@@ -343,7 +356,8 @@
                         {"param": "BRUSH_MAP"},
                         {"param": "BRUSH_TIME"},
                         {"param": "BRUSH_HIST1"},
-                        {"param": "BRUSH_HIST2"}
+                        {"param": "BRUSH_HIST2"},
+                        "datum.has_colour"
                       ]
                     },
                     "field": "color_value",

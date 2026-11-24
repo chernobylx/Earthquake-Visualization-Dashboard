@@ -270,6 +270,24 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   for (const name of culprits) fail(`moving ${name} changed a brush's selection`);
 }
 
+{ // A quake with no value for the picked size, colour or opacity is still on
+  // the map. Vega-Lite drops a mark whose field is null unless the spec gives
+  // it something to draw.
+  const view = await open(compiled, FLAT);
+  const points = () => items(view, 'map_points');
+  const drawn = [];
+  for (const signals of [{}, { SIZE_VAR: 'depth' }, { OPACITY_VAR: 'depth' }, { COLOR_VAR: 'depth' }, { COLOR_VAR: 'mag' }]) {
+    await set(view, signals);
+    drawn.push(points().length);
+    if (points().length !== ROWS) fail(`${JSON.stringify(signals)} left ${points().length} of ${ROWS} quakes on the map`);
+  }
+  // Colour is by magnitude now: a quake without one is grey, the rest coloured.
+  const grey = points().filter(i => i.fill === 'grey');
+  if (grey.length !== ROWS - having('mag') || grey.some(i => i.datum.mag != null))
+    fail(`${grey.length} points are grey when colouring by magnitude; ${ROWS - having('mag')} quakes lack one`);
+  say(`blank values: ${drawn.join(', ')} of ${ROWS} quakes drawn as the pickers move; ${grey.length} with no magnitude drawn grey`);
+}
+
 { // The time histogram: equal slices, as many as the slider says.
   const view = await open(compiled, FLAT);
   const bars = () => items(view, 'time_all');
