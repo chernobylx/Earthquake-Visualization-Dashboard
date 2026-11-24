@@ -100,8 +100,9 @@ opacity legends are stacked beside the map. A histogram's brush keeps its place 
 variable or its bin count. The map says how many earthquakes the filtered table holds,
 and a heatmap cell names its ranges, its count and its colour's statistic on hover.
 
-The chart is drawn as wide as the table. Vega-Lite cannot size a concatenated chart to
-its container, so the page measures the room and the server writes the widths into the
+The chart is drawn as wide as the table, and its histograms as wide as the room left
+beside them by their controls and the colours. Vega-Lite cannot size a concatenated chart
+to its container, so the page measures the room and the server writes the widths into the
 spec: the first chart is drawn from a guess and redrawn once to fit, and a window resize
 redraws it again. Like any new spec, that clears the brushes, so a control never causes
 one: a picker that lengthens a legend leaves the chart a few pixels over or under until

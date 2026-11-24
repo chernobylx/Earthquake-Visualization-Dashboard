@@ -52,15 +52,16 @@ df = pd.DataFrame({
 df.loc[[7, 99], 'time'] = pd.NaT
 df.loc[::50, 'depth'] = np.nan
 df.loc[::60, 'mag'] = np.nan
-plot_width = int(sys.argv[2]) if len(sys.argv) > 2 else None
-print(json.dumps(build_spec(df, plot_width=plot_width)))
+fit = {'plots': int(sys.argv[2]), 'hist': int(sys.argv[3])} if len(sys.argv) > 3 else None
+print(json.dumps(build_spec(df, plot_width=fit)))
 `;
 
-/** The template filled by build_spec() with `n` synthetic quakes, its plots
- *  adding up to `plotWidth` pixels when one is given. */
-function buildSpec(n = ROWS, plotWidth = null) {
+/** The template filled by build_spec() with `n` synthetic quakes. With `fit`,
+ *  its map and heatmap add up to fit.plots pixels and its histograms are
+ *  fit.hist wide. */
+function buildSpec(n = ROWS, fit = null) {
   const out = execFileSync('pixi',
-    ['run', '--manifest-path', join(REPO, 'pixi.toml'), 'python', '-c', GEN, String(n), ...(plotWidth ? [String(plotWidth)] : [])],
+    ['run', '--manifest-path', join(REPO, 'pixi.toml'), 'python', '-c', GEN, String(n), ...(fit ? [String(fit.plots), String(fit.hist)] : [])],
     { cwd: REPO, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
   return JSON.parse(out.split('\n').filter(l => l.startsWith('{')).pop());
 }
@@ -706,7 +707,7 @@ const loneCompiled = compile(lone);
   };
   const drawnWidth = async view => parseFloat((await view.toSVG()).match(/<svg[^>]*\bwidth="([\d.]+)"/)[1]);
   const narrow = await open(compiled);
-  const wide = await open(compile(buildSpec(ROWS, 1100)));
+  const wide = await open(compile(buildSpec(ROWS, { plots: 1100, hist: 640 })));
   const [map, time] = [place(narrow, 'map_view'), place(narrow, 'hist1_view')];
   const gap = time.y - (map.y + map.height);
   const above = narrow.origin()[1] + map.y;   // what sits above the map inside the chart's padding
@@ -718,6 +719,7 @@ const loneCompiled = compile(lone);
   const heat = place(narrow, 'heat_view');
   if (heat.height !== map.height || Math.abs(heat.y - map.y) > 1) fail(`the heatmap is ${heat.height} px tall at ${heat.y}; the map is ${map.height} at ${map.y}`);
   const rows = [1, 2, 3].map(n => place(narrow, `hist${n}_view`));
+  say(`layout: map x ${map.x.toFixed(0)}, heatmap x ${heat.x.toFixed(0)}, histograms x ${rows[0].x.toFixed(0)} wide ${rows[0].width}, tops ${rows.map(r => r.y.toFixed(0)).join(' ')}`);
   if (rows.some(r => r.height !== 50) || !(rows[0].y < rows[1].y && rows[1].y < rows[2].y)) fail(`the histograms are not three 50 px rows: ${JSON.stringify(rows)}`);
   // chart_fit.js finds each view in the drawn SVG by its group's class and
   // reads its plot from that group's background.
@@ -728,7 +730,11 @@ const loneCompiled = compile(lone);
   const [w0, w1] = [await drawnWidth(narrow), await drawnWidth(wide)];
   const [o0, o1] = [w0 - narrow.signal('PLOT_WIDTH'), w1 - wide.signal('PLOT_WIDTH')];
   say(`width: plots of ${narrow.signal('PLOT_WIDTH')} draw ${w0.toFixed(0)} px wide, plots of ${wide.signal('PLOT_WIDTH')} draw ${w1.toFixed(0)} (overhead ${o0.toFixed(0)} and ${o1.toFixed(0)})`);
-  if (place(wide, 'map_view').width !== 682 || place(wide, 'heat_view').width !== 418) fail('a plot width of 1100 did not draw a 682 px map beside a 418 px heatmap');
+  if (place(wide, 'map_view').width !== 682 || place(wide, 'heat_view').width !== 418) fail('plots of 1100 did not draw a 682 px map beside a 418 px heatmap');
+  if ([1, 2, 3].some(n => place(wide, `hist${n}_view`).width !== 640)) fail('a histogram width of 640 was not drawn');
+  // The histograms must stay narrower than the top row, or the chart's width
+  // would be theirs and the room measured around the plots would be wrong.
+  if (!(w1 > place(wide, 'hist1_view').x + 640)) fail('the histogram row is wider than the map and heatmap row');
   if (Math.abs(o0 - o1) > 12) fail(`the room around the plots changed from ${o0.toFixed(0)} to ${o1.toFixed(0)} px with their width`);
 }
 
@@ -753,7 +759,7 @@ const loneCompiled = compile(lone);
   };
   const well = {
     clientWidth: 0,
-    style: { setProperty: (name, value) => { styled[name] = value; } },
+    style: { setProperty: (name, value) => { styled[name] = value; }, getPropertyValue: name => styled[name] || '' },
     querySelector: selector => {
       if (selector === '.chart-stage') return stage;
       if (selector === '.linked-views svg' && page.svgWidth) return { getBoundingClientRect: () => ({ width: page.svgWidth }) };
@@ -769,16 +775,19 @@ const loneCompiled = compile(lone);
   };
   vm.runInNewContext(readFileSync(join(REPO, 'src/earthquake_dashboard/assets/chart_fit.js'), 'utf8'), sandbox);
   const { fit } = sandbox.window.dash_clientside.chart;
-  const expect = (got, want, what) => { if (got !== want) fail(`chart_fit: ${what}: got ${String(got)}, expected ${String(want)}`); };
+  const show = v => (typeof v === 'symbol' ? 'no_update' : JSON.stringify(v));
+  const expect = (got, want, what) => { if (show(got) !== show(want)) fail(`chart_fit: ${what}: got ${show(got)}, expected ${show(want)}`); };
+  // Beside a histogram go its controls and the colours: 644 px, past a 54 px axis.
+  const histFor = room => Math.max(240, room - 2 - 54 - 644);
   // 1200 px of room. Nothing drawn yet: a guess of 420 px for axes and legends.
-  expect(fit(1, undefined, undefined, null), 1200 - 420 - 2, 'first width, from the guess');
+  expect(fit(1, undefined, undefined, null), { plots: 1200 - 420 - 2, hist: histFor(1200) }, 'first widths, from the guess');
   expect(Object.keys(styled).length, 0, 'positions reported before any chart is drawn');
   // Drawn at 778 (spec 'a'): the chart came out 1150 wide, so the overhead is really 372.
   page.svgWidth = 1150;
-  expect(fit(1, { PLOT_WIDTH: 778 }, 778, 'a'), 1200 - 372 - 2, 'second width, from the measurement');
+  expect(fit(1, { PLOT_WIDTH: 778 }, { plots: 778, hist: 500 }, 'a'), { plots: 1200 - 372 - 2, hist: 500 }, 'second widths, from the measurement');
   // Redrawn at 826 (spec 'b'): it fits, to within a few pixels. Leave it alone.
   page.svgWidth = 1196;
-  expect(fit(1, { PLOT_WIDTH: 826 }, 826, 'b'), NO_UPDATE, 'a chart that fits');
+  expect(fit(1, { PLOT_WIDTH: 826 }, { plots: 826, hist: 500 }, 'b'), NO_UPDATE, 'a chart that fits');
   // The stylesheet is told where every view is, measured from that wrapper.
   expect(Object.keys(styled).length, 20, 'positions reported: four sides of five views');
   expect([styled['--map-left'], styled['--map-top'], styled['--map-width'], styled['--map-height']].join(' '), '54px 11px 500px 400px', 'where the map is');
@@ -789,21 +798,22 @@ const loneCompiled = compile(lone);
   // moved along with the legend, though, and its controls should follow.
   page.svgWidth = 1236;
   drawn.heat.left = 940;
-  expect(fit(1, { PLOT_WIDTH: 826, OPACITY_VAR: 'depth' }, 826, 'b'), NO_UPDATE, 'a control that widens the chart');
+  expect(fit(1, { PLOT_WIDTH: 826, OPACITY_VAR: 'depth' }, { plots: 826, hist: 500 }, 'b'), NO_UPDATE, 'a control that widens the chart');
   expect(styled['--heat-left'], '826px', 'the heatmap after a legend grew');
   // The window narrows to 1000 px of room. The overhead is the one measured
-  // when spec 'b' was drawn, not whatever a control has made of it since.
+  // when spec 'b' was drawn, not whatever a control has made of it since, and
+  // the histograms give up the same 200 px.
   page.wellWidth = 1028;
-  expect(fit(2, { PLOT_WIDTH: 826 }, 826, 'b'), 1000 - 370 - 2, 'a narrower window');
+  expect(fit(2, { PLOT_WIDTH: 826 }, { plots: 826, hist: 500 }, 'b'), { plots: 1000 - 370 - 2, hist: histFor(1000) }, 'a narrower window');
   // The answer is on its way; the chart on screen is still the old one.
-  expect(fit(2, { PLOT_WIDTH: 826, rotate0_deg: 41 }, 628, 'b'), NO_UPDATE, 'waiting for the redraw');
+  expect(fit(2, { PLOT_WIDTH: 826, rotate0_deg: 41 }, { plots: 628, hist: 300 }, 'b'), NO_UPDATE, 'waiting for the redraw');
   // If the overhead kept changing with the width, it gives up after three
   // redraws for one resize...
   const unsettled = token => {
-    let asked = 628, refits = 0;
+    let asked = { plots: 628, hist: 300 }, refits = 0;
     for (let i = 0; i < 10; i++) {
-      page.svgWidth = asked + (i % 2 ? 370 : 470);
-      const next = fit(token, { PLOT_WIDTH: asked }, asked, `${token}-${i}`);
+      page.svgWidth = asked.plots + (i % 2 ? 370 : 470);
+      const next = fit(token, { PLOT_WIDTH: asked.plots }, asked, `${token}-${i}`);
       if (next === NO_UPDATE) break;
       asked = next; refits++;
     }
@@ -813,6 +823,9 @@ const loneCompiled = compile(lone);
   expect(unsettled(2), 2, 'further redraws before giving up on a chart that never settles');
   // ...and a later resize is still answered, with three of its own.
   expect(unsettled(3), 3, 'redraws after a later resize');
+  // A window too narrow for the controls beside a histogram still leaves it 240 px.
+  page.wellWidth = 728;
+  expect(fit(4, { PLOT_WIDTH: 628 }, { plots: 628, hist: 300 }, 'z').hist, 240, 'the narrowest histogram');
   say('chart_fit.js: guesses, measures, settles, ignores controls, follows a resize, and gives up on a chart that never settles');
 }
 

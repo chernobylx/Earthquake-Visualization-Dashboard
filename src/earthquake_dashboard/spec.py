@@ -52,10 +52,12 @@ BOUND_PARAMS: tuple[str, ...] = tuple(
 # were drawn at, which it compares with the drawn chart to fit the next one.
 OBSERVED_SIGNALS: tuple[str, ...] = (*BOUND_PARAMS, 'PLOT_WIDTH')
 
-# The views that carry a width. The map and the histograms under it share one.
-LEFT_VIEWS = ('map_view', 'hist1_view', 'hist2_view', 'hist3_view')
-HEAT_VIEW = 'heat_view'
+# The views that carry a width: the map and the heatmap, which share the top
+# row, and the histograms under them, which share one of their own.
+MAP_VIEW, HEAT_VIEW = 'map_view', 'heat_view'
+HIST_VIEWS = ('hist1_view', 'hist2_view', 'hist3_view')
 MIN_PLOT_WIDTH, MAX_PLOT_WIDTH = 560, 2400
+MIN_HIST_WIDTH, MAX_HIST_WIDTH = 240, 2400
 LEFT_SHARE = 0.62
 
 
@@ -67,20 +69,34 @@ def _views(node):
                 yield from _views(child)
 
 
-def plot_widths(total) -> tuple[int, int]:
-    """The widths of the map column and the heatmap that add up to `total`.
+def _pixels(value, low, high) -> int | None:
+    """`value` as a whole number of pixels between `low` and `high`, or None
+    when it is not a number at all.
+    """
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or value != value:
+        return None
+    return round(min(high, max(low, value)))
 
-    `total` is what the page measured it has room for, less the axes and
-    legends. It comes from the browser, so anything that is not a sensible
-    number falls back to the template's own widths.
+
+def plot_widths(fit) -> tuple[int, int, int]:
+    """The widths of the map, the heatmap and the histograms.
+
+    `fit` is what assets/chart_fit.js measured it has room for: `plots`, which
+    the map and heatmap should add up to, and `hist`, how wide a histogram can
+    be beside its controls. It comes from the browser, so anything that is not
+    a sensible number falls back to the template's own width.
     """
     template = {v['name']: v['width'] for v in _views(load_template())
-                if v.get('name') in (LEFT_VIEWS[0], HEAT_VIEW)}
-    if isinstance(total, bool) or not isinstance(total, (int, float)) or total != total:
-        return template[LEFT_VIEWS[0]], template[HEAT_VIEW]
-    total = round(min(MAX_PLOT_WIDTH, max(MIN_PLOT_WIDTH, total)))
-    left = round(total * LEFT_SHARE)
-    return left, total - left
+                if v.get('name') in (MAP_VIEW, HEAT_VIEW, HIST_VIEWS[0])}
+    fit = fit if isinstance(fit, dict) else {}
+    plots = _pixels(fit.get('plots'), MIN_PLOT_WIDTH, MAX_PLOT_WIDTH)
+    hist = _pixels(fit.get('hist'), MIN_HIST_WIDTH, MAX_HIST_WIDTH)
+    if plots is None:
+        left, heat = template[MAP_VIEW], template[HEAT_VIEW]
+    else:
+        left = round(plots * LEFT_SHARE)
+        heat = plots - left
+    return left, heat, template[HIST_VIEWS[0]] if hist is None else hist
 
 
 def chart_rows(df: pd.DataFrame | None) -> list[dict] | None:
@@ -118,18 +134,20 @@ def spec_from_rows(rows: list[dict], controls: dict | None = None,
     it becomes that param's starting value, so a rebuilt view opens with every
     control where the user left it.
 
-    `plot_width` is the room for the plots, in pixels; see plot_widths().
-    Vega-Lite cannot size a concatenated chart to its container, so the page
-    measures and the widths are written in here.
+    `plot_width` is the room the page measured for the plots; see
+    plot_widths(). Vega-Lite cannot size a concatenated chart to its container,
+    so the page measures and the widths are written in here.
     """
     spec = load_template()
     spec['datasets'] = {'eq': rows}
-    left, heat = plot_widths(plot_width)
+    left, heat, hist = plot_widths(plot_width)
     for view in _views(spec):
-        if view.get('name') in LEFT_VIEWS:
+        if view.get('name') == MAP_VIEW:
             view['width'] = left
         elif view.get('name') == HEAT_VIEW:
             view['width'] = heat
+        elif view.get('name') in HIST_VIEWS:
+            view['width'] = hist
     spec['config']['projection']['translate'][0] = left // 2
     controls = controls if isinstance(controls, dict) else {}
     for param in spec['params']:
@@ -150,7 +168,7 @@ def build_spec(df: pd.DataFrame | None, controls: dict | None = None,
 
 def rows_digest(rows: list[dict], plot_width=None) -> str:
     """What the chart on screen was drawn from: its rows and its width."""
-    drawn = [rows, sum(plot_widths(plot_width))]
+    drawn = [rows, plot_widths(plot_width)]
     return hashlib.sha1(json.dumps(drawn, sort_keys=True).encode()).hexdigest()
 
 

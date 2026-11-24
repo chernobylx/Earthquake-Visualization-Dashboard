@@ -290,8 +290,14 @@ above where they differ.
    labels, binned over the span from the first quake to the last. The histograms open
    on time, magnitude and depth, and there are three histogram brushes and no time
    brush. Bin sliders run from 1 to 100; minutes from -180 to 180; roll from 0 to 180.
-   *My calls: Log counts sits beside the first histogram; the spin slider's readout box
-   is widened so the two sliders' tracks, not their cells, are two to one.*
+   *My call: Log counts sits beside the first histogram.*
+   The chart is now a top row (map, legends, heatmap) over the histograms, so the
+   histograms can be wider than the map: they take the room their controls (336 px)
+   and the colours (272 px) leave beside them, a second width the page measures.
+   Readouts are as narrow as their longest number. The spin and tilt tracks are two
+   to one by construction: the strip's gaps are grid columns of their own. A bin
+   slider's track is 100 px. The three colour columns are one width, 84 px, and the
+   dropdown is labelled "Scale" so that it fits.
 8. **Chart as wide as the table.** The page measures its well and the server writes plot
    widths into the spec; `assets/chart_fit.js` learns how much room the axes and legends
    take from the first chart drawn and asks for one redraw to fit. A window resize

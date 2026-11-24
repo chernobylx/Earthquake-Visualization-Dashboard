@@ -332,7 +332,8 @@ def test_every_data_colour_uses_trimmed_magma_on_the_picked_variable():
             'type': 'pow', 'exponent': {'expr': 'max(COLOR_EXP, 0.001)'}, 'scheme': MAGMA}, name
         # `signal`, not `expr`: Vega-Lite 5.20 hands a legend title's expr to
         # Vega untranslated, and the legend then reads "null".
-        wanted = None if name == 'heat_filtered' else {'title': {'signal': 'VAR_LABEL[COLOR_VAR]'}}
+        # One colour scale, and one legend for it: the map's, beside the map.
+        wanted = {'title': {'signal': 'VAR_LABEL[COLOR_VAR]'}} if name == 'map_points' else None
         assert definition.get('legend', 'unset') == wanted, name
         calculated = {t.get('as'): t.get('calculate') for t in layer(load_template(), name)['transform']}
         assert 'datum[COLOR_VAR]' in calculated.get('color_value', ''), name
@@ -366,20 +367,33 @@ def test_pickers_choose_what_drives_each_point():
     assert enc['color']['condition']['field'] == 'color_value'
 
 
+def test_the_chart_is_a_top_row_over_the_histograms():
+    """The map and the heatmap side by side, and under them the histograms,
+    which are then free to be wider than the map.
+    """
+    top, bottom = load_template()['vconcat']
+    assert [view['name'] for view in top['hconcat']] == ['map_view', 'heat_view']
+    assert [view['name'] for view in bottom['vconcat']] == ['hist1_view', 'hist2_view', 'hist3_view']
+
+
 def test_the_point_legends_stack_in_one_column():
     """Size, colour and opacity legends stand together beside the map.
 
     Vega stacks the legends that belong to one view. Opacity has to be the
-    left column's own, because the heatmap's opacity is a count; so colour and
-    size are given to the left column too. The colour *scale* is still shared
-    with the heatmap, whose own copy of the legend is switched off.
+    map's own, because the heatmap's opacity is a count; so the map is given
+    its colour and size legends too, at both levels of the layout. The colour
+    *scale* is still shared with the histograms and the heatmap, whose own
+    copies of the legend are switched off.
     """
     spec = load_template()
-    assert spec['resolve'] == {
+    own_legends = {
         'scale': {'opacity': 'independent'},
         'legend': {'color': 'independent', 'size': 'independent'},
     }
-    assert layer(spec, 'heat_filtered')['encoding']['color']['legend'] is None
+    assert spec['resolve'] == own_legends
+    assert spec['vconcat'][0]['resolve'] == own_legends
+    for name in ('hist1_filtered', 'hist2_filtered', 'hist3_filtered', 'heat_filtered'):
+        assert layer(spec, name)['encoding']['color']['legend'] is None, name
     for name in ('heat_all', 'heat_filtered'):
         opacity = layer(spec, name)['encoding']['opacity']
         assert opacity['field'] == 'n' and opacity['legend'] == {'title': 'Quakes per cell'}
@@ -707,16 +721,21 @@ def test_the_map_controls_are_drawn_under_the_map():
     """
     spec = load_template()
     # The gap under the map: room for the camera's two-row strip on the left
-    # and, beside it, for the heatmap's axis and its controls.
-    assert spec['hconcat'][0]['spacing'] == 160
+    # and, beside it, for the heatmap's controls. Vega measures it from the
+    # bottom of the top row, which the heatmap's axis and the legends push
+    # about 40 px below the map, so the gap comes to some 160 px.
+    assert spec['spacing'] == 120
     # The heatmap is as tall as the map beside it; its controls go underneath.
     assert layer(spec, 'heat_view')['height'] == 400
 
 
-def test_the_plots_widen_to_the_width_they_are_given():
-    spec = build_spec(make_frame(), plot_width=1100)
+def test_the_plots_widen_to_the_widths_they_are_given():
+    """The page asks for two things: what the map and heatmap should add up
+    to, and how wide the histograms can be beside their controls.
+    """
+    spec = build_spec(make_frame(), plot_width={'plots': 1100, 'hist': 640})
     assert {n: layer(spec, n)['width'] for n in VIEW_WIDTHS} == {
-        'map_view': 682, 'hist1_view': 682, 'hist2_view': 682, 'hist3_view': 682, 'heat_view': 418}
+        'map_view': 682, 'heat_view': 418, 'hist1_view': 640, 'hist2_view': 640, 'hist3_view': 640}
     # The globe stays centred in the wider map.
     assert spec['config']['projection']['translate'] == [341, 200]
     assert {p['name']: p for p in spec['params']}['PLOT_WIDTH']['value'] == 1100
@@ -724,25 +743,36 @@ def test_the_plots_widen_to_the_width_they_are_given():
 
 def test_without_a_width_the_template_keeps_its_own():
     spec = build_spec(make_frame())
-    assert plot_widths(None) == (500, 200)
+    assert plot_widths(None) == (500, 200, 500)
     assert {n: layer(spec, n)['width'] for n in VIEW_WIDTHS} == {
         'map_view': 500, 'hist1_view': 500, 'hist2_view': 500, 'hist3_view': 500, 'heat_view': 200}
     assert {p['name']: p for p in spec['params']}['PLOT_WIDTH']['value'] == 700
 
 
-@pytest.mark.parametrize('asked, given', [(100, 560), (5000, 2400), ('wide', 700), (901.6, 902)])
-def test_a_width_from_the_browser_is_kept_within_reason(asked, given):
-    assert sum(plot_widths(asked)) == given
+@pytest.mark.parametrize('asked, plots, hist', [
+    ({'plots': 100, 'hist': 50}, 560, 240),
+    ({'plots': 5000, 'hist': 9000}, 2400, 2400),
+    ({'plots': 901.6, 'hist': 333.3}, 902, 333),
+    ({'plots': 'wide', 'hist': None}, 700, 500),
+    ('wide', 700, 500),
+    (900, 700, 500),
+])
+def test_widths_from_the_browser_are_kept_within_reason(asked, plots, hist):
+    left, heat, histogram = plot_widths(asked)
+    assert (left + heat, histogram) == (plots, hist)
 
 
 def test_a_new_width_rebuilds_and_the_same_width_does_not():
-    first = refresh(records(make_frame()), None, None, plot_width=900)
-    again = refresh(records(make_frame()), {'rotate0_deg': 9}, first.digest, plot_width=900)
-    wider = refresh(records(make_frame()), None, first.digest, plot_width=1200)
+    fit = {'plots': 900, 'hist': 500}
+    first = refresh(records(make_frame()), None, None, plot_width=fit)
+    again = refresh(records(make_frame()), {'rotate0_deg': 9}, first.digest, plot_width=dict(fit))
+    wider = refresh(records(make_frame()), None, first.digest, plot_width={'plots': 1200, 'hist': 500})
+    longer = refresh(records(make_frame()), None, first.digest, plot_width={'plots': 900, 'hist': 620})
     assert first.spec is not None
     assert again.spec is None and again.digest == first.digest
     assert wider.spec is not None and wider.digest != first.digest
-    assert layer(wider.spec, 'map_view')['width'] == plot_widths(1200)[0]
+    assert layer(wider.spec, 'map_view')['width'] == plot_widths({'plots': 1200, 'hist': 500})[0]
+    assert longer.spec is not None and layer(longer.spec, 'hist2_view')['width'] == 620
 
 
 def test_the_chart_reports_the_width_it_was_drawn_with():
@@ -758,7 +788,7 @@ def test_a_dropdown_picks_the_colour_scale():
     scheme = next(p for p in load_template()['params'] if p['name'] == 'COLOR_SCHEME')
     assert scheme['value'] == 'magma'
     assert scheme['bind'] == {
-        'input': 'select', 'name': 'Colour scale', 'element': '#colour_controls',
+        'input': 'select', 'name': 'Scale', 'element': '#colour_controls',
         'options': ['magma', 'inferno', 'plasma', 'viridis', 'cividis', 'turbo'],
         'labels': ['Magma', 'Inferno', 'Plasma', 'Viridis', 'Cividis', 'Turbo'],
     }

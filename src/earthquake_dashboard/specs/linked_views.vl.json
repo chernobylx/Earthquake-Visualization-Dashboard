@@ -91,7 +91,7 @@
       "value": "magma",
       "bind": {
         "input": "select",
-        "name": "Colour scale",
+        "name": "Scale",
         "element": "#colour_controls",
         "options": ["magma", "inferno", "plasma", "viridis", "cividis", "turbo"],
         "labels": ["Magma", "Inferno", "Plasma", "Viridis", "Cividis", "Turbo"]
@@ -308,10 +308,15 @@
       "expr": "HEAT_Y === 'time' ? sequence(0, 1 + 1e-9, 0.2) : sequence((ceil(heatYExtent[0] / heatYTickStep - 1e-9) * heatYTickStep - heatYExtent[0]) / heatYSpan, 1 + 1e-9, heatYTickStep / heatYSpan)"
     }
   ],
-  "hconcat": [
+  "spacing": 120,
+  "vconcat": [
     {
-      "spacing": 160,
-      "vconcat": [
+      "description": "Map and heatmap",
+      "resolve": {
+        "scale": {"opacity": "independent"},
+        "legend": {"color": "independent", "size": "independent"}
+      },
+      "hconcat": [
         {
           "description": "Map View",
           "name": "map_view",
@@ -490,673 +495,673 @@
           ]
         },
         {
-          "description": "Histograms",
-          "vconcat": [
+          "description": "Heatmap",
+          "name": "heat_view",
+          "width": 200,
+          "height": 400,
+          "layer": [
             {
-              "description": "Histogram 1 View",
-              "name": "hist1_view",
-              "height": 50,
-              "width": 500,
-              "layer": [
+              "description": "heatmap static",
+              "name": "heat_all",
+              "data": {"name": "eq"},
+              "transform": [
                 {
-                  "description": "Histogram 1 Invisible",
-                  "name": "hist1_brush",
-                  "data": {"name": "eq"},
-                  "transform": [
-                    {
-                      "calculate": "isValid(datum[HIST1]) ? (datum[HIST1] - hist1Extent[0]) / hist1Span : NaN",
-                      "as": "hist1_norm"
-                    }
-                  ],
-                  "params": [
-                    {
-                      "name": "BRUSH_HIST1",
-                      "select": {
-                        "type": "interval",
-                        "encodings": ["x"],
-                        "fields": ["hist1_norm"]
-                      }
-                    }
-                  ],
-                  "mark": "bar",
-                  "encoding": {
-                    "x": {
-                      "field": "hist1_norm",
-                      "type": "quantitative",
-                      "scale": {"domain": [0, 1], "nice": false},
-                      "axis": {
-                        "title": {"expr": "VAR_LABEL[HIST1]"},
-                        "values": {"expr": "hist1Ticks"},
-                        "labelOverlap": true,
-                        "labelExpr": "HIST1 === 'time' ? utcFormat(hist1Extent[0] + datum.value * hist1Span, hist1Span > 3.2e10 ? '%b %Y' : hist1Span < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(hist1Extent[0] + datum.value * hist1Span, '.4~g')"
-                      }
-                    },
-                    "y": {
-                      "field": "*",
-                      "type": "quantitative",
-                      "aggregate": "count",
-                      "title": "count",
-                      "scale": {"type": "symlog", "constant": {"expr": "LOG_COUNTS ? 1 : 1e9"}},
-                      "axis": {"values": {"expr": "LOG_COUNTS ? [1, 10, 100, 1000, 10000] : null"}}
-                    },
-                    "color": {"value": "grey"},
-                    "opacity": {"value": 0}
-                  }
+                  "calculate": "isValid(datum[HEAT_X]) ? (datum[HEAT_X] - heatXExtent[0]) / heatXSpan : NaN",
+                  "as": "heat_xn"
                 },
                 {
-                  "description": "Histogram 1 Static",
-                  "name": "hist1_all",
-                  "data": {"name": "eq"},
-                  "transform": [
-                    {
-                      "calculate": "isValid(datum[HIST1]) ? (datum[HIST1] - hist1Extent[0]) / hist1Span : NaN",
-                      "as": "hist1_norm"
-                    },
-                    {"filter": "isValid(datum.hist1_norm)"},
-                    {
-                      "calculate": "min(floor(datum.hist1_norm * hist1_bins), hist1_bins - 1) / hist1_bins",
-                      "as": "bin_start"
-                    },
-                    {"calculate": "datum.bin_start + 1 / hist1_bins", "as": "bin_end"}
-                  ],
-                  "mark": "bar",
-                  "encoding": {
-                    "x": {
-                      "field": "bin_start",
-                      "bin": {"binned": true},
-                      "scale": {"domain": [0, 1], "nice": false},
-                      "axis": {
-                        "title": {"expr": "VAR_LABEL[HIST1]"},
-                        "values": {"expr": "hist1Ticks"},
-                        "labelOverlap": true,
-                        "labelExpr": "HIST1 === 'time' ? utcFormat(hist1Extent[0] + datum.value * hist1Span, hist1Span > 3.2e10 ? '%b %Y' : hist1Span < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(hist1Extent[0] + datum.value * hist1Span, '.4~g')"
-                      }
-                    },
-                    "x2": {"field": "bin_end"},
-                    "y": {
-                      "aggregate": "count",
-                      "title": "count",
-                      "scale": {"type": "symlog", "constant": {"expr": "LOG_COUNTS ? 1 : 1e9"}},
-                      "axis": {"values": {"expr": "LOG_COUNTS ? [1, 10, 100, 1000, 10000] : null"}}
-                    },
-                    "color": {"value": "grey"}
-                  }
+                  "calculate": "isValid(datum[HEAT_Y]) ? (datum[HEAT_Y] - heatYExtent[0]) / heatYSpan : NaN",
+                  "as": "heat_yn"
+                },
+                {"filter": "isValid(datum.heat_xn) && isValid(datum.heat_yn)"},
+                {
+                  "calculate": "min(floor(datum.heat_xn * heat_x_bins), heat_x_bins - 1) / heat_x_bins",
+                  "as": "heat_x0"
+                },
+                {"calculate": "datum.heat_x0 + 1 / heat_x_bins", "as": "heat_x1"},
+                {
+                  "calculate": "min(floor(datum.heat_yn * heat_y_bins), heat_y_bins - 1) / heat_y_bins",
+                  "as": "heat_y0"
+                },
+                {"calculate": "datum.heat_y0 + 1 / heat_y_bins", "as": "heat_y1"},
+                {"aggregate": [{"op": "count", "as": "n"}], "groupby": ["heat_x0", "heat_x1", "heat_y0", "heat_y1"]},
+                {
+                  "calculate": "VAR_LABEL[HEAT_X] + ': ' + (HEAT_X === 'time' ? utcFormat(heatXExtent[0] + datum.heat_x0 * heatXSpan, '%Y-%m-%d %H:%M') + ' to ' + utcFormat(heatXExtent[0] + datum.heat_x1 * heatXSpan, '%Y-%m-%d %H:%M') : format(heatXExtent[0] + datum.heat_x0 * heatXSpan, '.4~g') + ' to ' + format(heatXExtent[0] + datum.heat_x1 * heatXSpan, '.4~g'))",
+                  "as": "tip_x"
                 },
                 {
-                  "description": "Histogram 1 Filtered",
-                  "name": "hist1_filtered",
-                  "data": {"name": "eq"},
-                  "transform": [
-                    {
-                      "calculate": "asin(clamp(sin(datum.lat * PI / 180) * sin(-rotate1 * PI / 180) + cos(datum.lat * PI / 180) * cos(-rotate1 * PI / 180) * cos((datum.lon + rotate0) * PI / 180), -1, 1)) * 180 / PI",
-                      "as": "transformed_lat"
-                    },
-                    {
-                      "filter": "datum.transformed_lat >= (PROJECTION === 'orthographic' ? 0 : (PROJECTION === 'gnomonic' ? 30 : (PROJECTION === 'stereographic' ? -52 : -90)))"
-                    },
-                    {
-                      "calculate": "isValid(datum[HIST1]) ? (datum[HIST1] - hist1Extent[0]) / hist1Span : NaN",
-                      "as": "hist1_norm"
-                    },
-                    {
-                      "calculate": "isValid(datum[HIST2]) ? (datum[HIST2] - hist2Extent[0]) / hist2Span : NaN",
-                      "as": "hist2_norm"
-                    },
-                    {
-                      "calculate": "isValid(datum[HIST3]) ? (datum[HIST3] - hist3Extent[0]) / hist3Span : NaN",
-                      "as": "hist3_norm"
-                    },
-                    {"filter": {"param": "BRUSH_MAP"}},
-                    {"filter": {"param": "BRUSH_HIST1"}},
-                    {"filter": {"param": "BRUSH_HIST2"}},
-                    {"filter": {"param": "BRUSH_HIST3"}},
-                    {"filter": "isValid(datum.hist1_norm)"},
-                    {
-                      "calculate": "min(floor(datum.hist1_norm * hist1_bins), hist1_bins - 1) / hist1_bins",
-                      "as": "bin_start"
-                    },
-                    {"calculate": "datum.bin_start + 1 / hist1_bins", "as": "bin_end"},
-                    {"calculate": "datum[COLOR_VAR]", "as": "color_value"}
-                  ],
-                  "mark": "bar",
-                  "encoding": {
-                    "x": {
-                      "field": "bin_start",
-                      "bin": {"binned": true},
-                      "scale": {"domain": [0, 1], "nice": false},
-                      "axis": {
-                        "title": {"expr": "VAR_LABEL[HIST1]"},
-                        "values": {"expr": "hist1Ticks"},
-                        "labelOverlap": true,
-                        "labelExpr": "HIST1 === 'time' ? utcFormat(hist1Extent[0] + datum.value * hist1Span, hist1Span > 3.2e10 ? '%b %Y' : hist1Span < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(hist1Extent[0] + datum.value * hist1Span, '.4~g')"
-                      }
-                    },
-                    "x2": {"field": "bin_end"},
-                    "y": {
-                      "aggregate": "count",
-                      "title": "count",
-                      "scale": {"type": "symlog", "constant": {"expr": "LOG_COUNTS ? 1 : 1e9"}},
-                      "axis": {"values": {"expr": "LOG_COUNTS ? [1, 10, 100, 1000, 10000] : null"}}
-                    },
-                    "color": {
-                      "field": "color_value",
-                      "type": "quantitative",
-                      "scale": {"type": "pow", "exponent": {"expr": "max(COLOR_EXP, 0.001)"}, "scheme": {"name": {"signal": "COLOR_SCHEME"}, "extent": [0.2, 1]}},
-                      "legend": {"title": {"signal": "VAR_LABEL[COLOR_VAR]"}}
-                    }
-                  }
+                  "calculate": "VAR_LABEL[HEAT_Y] + ': ' + (HEAT_Y === 'time' ? utcFormat(heatYExtent[0] + datum.heat_y0 * heatYSpan, '%Y-%m-%d %H:%M') + ' to ' + utcFormat(heatYExtent[0] + datum.heat_y1 * heatYSpan, '%Y-%m-%d %H:%M') : format(heatYExtent[0] + datum.heat_y0 * heatYSpan, '.4~g') + ' to ' + format(heatYExtent[0] + datum.heat_y1 * heatYSpan, '.4~g'))",
+                  "as": "tip_y"
                 }
-              ]
+              ],
+              "mark": "rect",
+              "encoding": {
+                "x": {
+                  "field": "heat_x0",
+                  "type": "quantitative",
+                  "scale": {"domain": [0, 1], "nice": false},
+                  "axis": {
+                    "title": {"expr": "VAR_LABEL[HEAT_X]"},
+                    "values": {"expr": "heatXTicks"},
+                    "labelOverlap": true,
+                    "labelExpr": "HEAT_X === 'time' ? utcFormat(heatXExtent[0] + datum.value * heatXSpan, heatXSpan > 3.2e10 ? '%b %Y' : heatXSpan < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(heatXExtent[0] + datum.value * heatXSpan, '.4~g')"
+                  }
+                },
+                "x2": {"field": "heat_x1"},
+                "y": {
+                  "field": "heat_y0",
+                  "type": "quantitative",
+                  "scale": {"domain": [0, 1], "nice": false},
+                  "axis": {
+                    "title": {"expr": "VAR_LABEL[HEAT_Y]"},
+                    "values": {"expr": "heatYTicks"},
+                    "labelExpr": "HEAT_Y === 'time' ? utcFormat(heatYExtent[0] + datum.value * heatYSpan, heatYSpan > 3.2e10 ? '%b %Y' : heatYSpan < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(heatYExtent[0] + datum.value * heatYSpan, '.4~g')"
+                  }
+                },
+                "y2": {"field": "heat_y1"},
+                "color": {"value": "grey"},
+                "opacity": {
+                  "field": "n",
+                  "type": "quantitative",
+                  "legend": {"title": "Quakes per cell"}
+                },
+                "tooltip": [
+                  {"field": "tip_x", "type": "nominal", "title": "X"},
+                  {"field": "tip_y", "type": "nominal", "title": "Y"},
+                  {"field": "n", "type": "quantitative", "title": "Quakes"}
+                ]
+              }
             },
             {
-              "description": "Histogram 2 View",
-              "name": "hist2_view",
-              "height": 50,
-              "width": 500,
-              "layer": [
+              "description": "heatmap filtered",
+              "name": "heat_filtered",
+              "data": {"name": "eq"},
+              "transform": [
                 {
-                  "description": "Histogram 2 Invisible",
-                  "name": "hist2_brush",
-                  "data": {"name": "eq"},
-                  "transform": [
-                    {
-                      "calculate": "isValid(datum[HIST2]) ? (datum[HIST2] - hist2Extent[0]) / hist2Span : NaN",
-                      "as": "hist2_norm"
-                    }
-                  ],
-                  "params": [
-                    {
-                      "name": "BRUSH_HIST2",
-                      "select": {
-                        "type": "interval",
-                        "encodings": ["x"],
-                        "fields": ["hist2_norm"]
-                      }
-                    }
-                  ],
-                  "mark": "bar",
-                  "encoding": {
-                    "x": {
-                      "field": "hist2_norm",
-                      "type": "quantitative",
-                      "scale": {"domain": [0, 1], "nice": false},
-                      "axis": {
-                        "title": {"expr": "VAR_LABEL[HIST2]"},
-                        "values": {"expr": "hist2Ticks"},
-                        "labelOverlap": true,
-                        "labelExpr": "HIST2 === 'time' ? utcFormat(hist2Extent[0] + datum.value * hist2Span, hist2Span > 3.2e10 ? '%b %Y' : hist2Span < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(hist2Extent[0] + datum.value * hist2Span, '.4~g')"
-                      }
-                    },
-                    "y": {
-                      "field": "*",
-                      "type": "quantitative",
-                      "aggregate": "count",
-                      "title": "count",
-                      "scale": {"type": "symlog", "constant": {"expr": "LOG_COUNTS ? 1 : 1e9"}},
-                      "axis": {"values": {"expr": "LOG_COUNTS ? [1, 10, 100, 1000, 10000] : null"}}
-                    },
-                    "color": {"value": "grey"},
-                    "opacity": {"value": 0}
-                  }
+                  "calculate": "asin(clamp(sin(datum.lat * PI / 180) * sin(-rotate1 * PI / 180) + cos(datum.lat * PI / 180) * cos(-rotate1 * PI / 180) * cos((datum.lon + rotate0) * PI / 180), -1, 1)) * 180 / PI",
+                  "as": "transformed_lat"
                 },
                 {
-                  "description": "Histogram 2 Static",
-                  "name": "hist2_all",
-                  "data": {"name": "eq"},
-                  "transform": [
-                    {
-                      "calculate": "isValid(datum[HIST2]) ? (datum[HIST2] - hist2Extent[0]) / hist2Span : NaN",
-                      "as": "hist2_norm"
-                    },
-                    {"filter": "isValid(datum.hist2_norm)"},
-                    {
-                      "calculate": "min(floor(datum.hist2_norm * hist2_bins), hist2_bins - 1) / hist2_bins",
-                      "as": "bin_start"
-                    },
-                    {"calculate": "datum.bin_start + 1 / hist2_bins", "as": "bin_end"}
-                  ],
-                  "mark": "bar",
-                  "encoding": {
-                    "x": {
-                      "field": "bin_start",
-                      "bin": {"binned": true},
-                      "scale": {"domain": [0, 1], "nice": false},
-                      "axis": {
-                        "title": {"expr": "VAR_LABEL[HIST2]"},
-                        "values": {"expr": "hist2Ticks"},
-                        "labelOverlap": true,
-                        "labelExpr": "HIST2 === 'time' ? utcFormat(hist2Extent[0] + datum.value * hist2Span, hist2Span > 3.2e10 ? '%b %Y' : hist2Span < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(hist2Extent[0] + datum.value * hist2Span, '.4~g')"
-                      }
-                    },
-                    "x2": {"field": "bin_end"},
-                    "y": {
-                      "aggregate": "count",
-                      "title": "count",
-                      "scale": {"type": "symlog", "constant": {"expr": "LOG_COUNTS ? 1 : 1e9"}},
-                      "axis": {"values": {"expr": "LOG_COUNTS ? [1, 10, 100, 1000, 10000] : null"}}
-                    },
-                    "color": {"value": "grey"}
-                  }
+                  "filter": "datum.transformed_lat >= (PROJECTION === 'orthographic' ? 0 : (PROJECTION === 'gnomonic' ? 30 : (PROJECTION === 'stereographic' ? -52 : -90)))"
                 },
                 {
-                  "description": "Histogram 2 Filtered",
-                  "name": "hist2_filtered",
-                  "data": {"name": "eq"},
-                  "transform": [
-                    {
-                      "calculate": "asin(clamp(sin(datum.lat * PI / 180) * sin(-rotate1 * PI / 180) + cos(datum.lat * PI / 180) * cos(-rotate1 * PI / 180) * cos((datum.lon + rotate0) * PI / 180), -1, 1)) * 180 / PI",
-                      "as": "transformed_lat"
-                    },
-                    {
-                      "filter": "datum.transformed_lat >= (PROJECTION === 'orthographic' ? 0 : (PROJECTION === 'gnomonic' ? 30 : (PROJECTION === 'stereographic' ? -52 : -90)))"
-                    },
-                    {
-                      "calculate": "isValid(datum[HIST1]) ? (datum[HIST1] - hist1Extent[0]) / hist1Span : NaN",
-                      "as": "hist1_norm"
-                    },
-                    {
-                      "calculate": "isValid(datum[HIST2]) ? (datum[HIST2] - hist2Extent[0]) / hist2Span : NaN",
-                      "as": "hist2_norm"
-                    },
-                    {
-                      "calculate": "isValid(datum[HIST3]) ? (datum[HIST3] - hist3Extent[0]) / hist3Span : NaN",
-                      "as": "hist3_norm"
-                    },
-                    {"filter": {"param": "BRUSH_MAP"}},
-                    {"filter": {"param": "BRUSH_HIST1"}},
-                    {"filter": {"param": "BRUSH_HIST2"}},
-                    {"filter": {"param": "BRUSH_HIST3"}},
-                    {"filter": "isValid(datum.hist2_norm)"},
-                    {
-                      "calculate": "min(floor(datum.hist2_norm * hist2_bins), hist2_bins - 1) / hist2_bins",
-                      "as": "bin_start"
-                    },
-                    {"calculate": "datum.bin_start + 1 / hist2_bins", "as": "bin_end"},
-                    {"calculate": "datum[COLOR_VAR]", "as": "color_value"}
+                  "calculate": "isValid(datum[HIST1]) ? (datum[HIST1] - hist1Extent[0]) / hist1Span : NaN",
+                  "as": "hist1_norm"
+                },
+                {
+                  "calculate": "isValid(datum[HIST2]) ? (datum[HIST2] - hist2Extent[0]) / hist2Span : NaN",
+                  "as": "hist2_norm"
+                },
+                {
+                  "calculate": "isValid(datum[HIST3]) ? (datum[HIST3] - hist3Extent[0]) / hist3Span : NaN",
+                  "as": "hist3_norm"
+                },
+                {"filter": {"param": "BRUSH_MAP"}},
+                {"filter": {"param": "BRUSH_HIST1"}},
+                {"filter": {"param": "BRUSH_HIST2"}},
+                {"filter": {"param": "BRUSH_HIST3"}},
+                {
+                  "calculate": "isValid(datum[HEAT_X]) ? (datum[HEAT_X] - heatXExtent[0]) / heatXSpan : NaN",
+                  "as": "heat_xn"
+                },
+                {
+                  "calculate": "isValid(datum[HEAT_Y]) ? (datum[HEAT_Y] - heatYExtent[0]) / heatYSpan : NaN",
+                  "as": "heat_yn"
+                },
+                {"filter": "isValid(datum.heat_xn) && isValid(datum.heat_yn)"},
+                {
+                  "calculate": "min(floor(datum.heat_xn * heat_x_bins), heat_x_bins - 1) / heat_x_bins",
+                  "as": "heat_x0"
+                },
+                {"calculate": "datum.heat_x0 + 1 / heat_x_bins", "as": "heat_x1"},
+                {
+                  "calculate": "min(floor(datum.heat_yn * heat_y_bins), heat_y_bins - 1) / heat_y_bins",
+                  "as": "heat_y0"
+                },
+                {"calculate": "datum.heat_y0 + 1 / heat_y_bins", "as": "heat_y1"},
+                {"calculate": "datum[COLOR_VAR]", "as": "color_value"},
+                {
+                  "aggregate": [
+                    {"op": "count", "as": "n"},
+                    {"op": "mean", "field": "color_value", "as": "mean"},
+                    {"op": "max", "field": "color_value", "as": "max"},
+                    {"op": "min", "field": "color_value", "as": "min"},
+                    {"op": "median", "field": "color_value", "as": "median"}
                   ],
-                  "mark": "bar",
-                  "encoding": {
-                    "x": {
-                      "field": "bin_start",
-                      "bin": {"binned": true},
-                      "scale": {"domain": [0, 1], "nice": false},
-                      "axis": {
-                        "title": {"expr": "VAR_LABEL[HIST2]"},
-                        "values": {"expr": "hist2Ticks"},
-                        "labelOverlap": true,
-                        "labelExpr": "HIST2 === 'time' ? utcFormat(hist2Extent[0] + datum.value * hist2Span, hist2Span > 3.2e10 ? '%b %Y' : hist2Span < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(hist2Extent[0] + datum.value * hist2Span, '.4~g')"
-                      }
-                    },
-                    "x2": {"field": "bin_end"},
-                    "y": {
-                      "aggregate": "count",
-                      "title": "count",
-                      "scale": {"type": "symlog", "constant": {"expr": "LOG_COUNTS ? 1 : 1e9"}},
-                      "axis": {"values": {"expr": "LOG_COUNTS ? [1, 10, 100, 1000, 10000] : null"}}
-                    },
-                    "color": {
-                      "field": "color_value",
-                      "type": "quantitative",
-                      "scale": {"type": "pow", "exponent": {"expr": "max(COLOR_EXP, 0.001)"}, "scheme": {"name": {"signal": "COLOR_SCHEME"}, "extent": [0.2, 1]}},
-                      "legend": {"title": {"signal": "VAR_LABEL[COLOR_VAR]"}}
-                    }
-                  }
+                  "groupby": ["heat_x0", "heat_x1", "heat_y0", "heat_y1"]
+                },
+                {"calculate": "datum[CELL_METRIC]", "as": "cell_value"},
+                {
+                  "calculate": "VAR_LABEL[HEAT_X] + ': ' + (HEAT_X === 'time' ? utcFormat(heatXExtent[0] + datum.heat_x0 * heatXSpan, '%Y-%m-%d %H:%M') + ' to ' + utcFormat(heatXExtent[0] + datum.heat_x1 * heatXSpan, '%Y-%m-%d %H:%M') : format(heatXExtent[0] + datum.heat_x0 * heatXSpan, '.4~g') + ' to ' + format(heatXExtent[0] + datum.heat_x1 * heatXSpan, '.4~g'))",
+                  "as": "tip_x"
+                },
+                {
+                  "calculate": "VAR_LABEL[HEAT_Y] + ': ' + (HEAT_Y === 'time' ? utcFormat(heatYExtent[0] + datum.heat_y0 * heatYSpan, '%Y-%m-%d %H:%M') + ' to ' + utcFormat(heatYExtent[0] + datum.heat_y1 * heatYSpan, '%Y-%m-%d %H:%M') : format(heatYExtent[0] + datum.heat_y0 * heatYSpan, '.4~g') + ' to ' + format(heatYExtent[0] + datum.heat_y1 * heatYSpan, '.4~g'))",
+                  "as": "tip_y"
+                },
+                {
+                  "calculate": "CELL_METRIC + ' ' + VAR_LABEL[COLOR_VAR] + ': ' + format(datum.cell_value, '.4~g')",
+                  "as": "tip_colour"
                 }
-              ]
-            },
-            {
-              "description": "Histogram 3 View",
-              "name": "hist3_view",
-              "height": 50,
-              "width": 500,
-              "layer": [
-                {
-                  "description": "Histogram 3 Invisible",
-                  "name": "hist3_brush",
-                  "data": {"name": "eq"},
-                  "transform": [
-                    {
-                      "calculate": "isValid(datum[HIST3]) ? (datum[HIST3] - hist3Extent[0]) / hist3Span : NaN",
-                      "as": "hist3_norm"
-                    }
-                  ],
-                  "params": [
-                    {
-                      "name": "BRUSH_HIST3",
-                      "select": {
-                        "type": "interval",
-                        "encodings": ["x"],
-                        "fields": ["hist3_norm"]
-                      }
-                    }
-                  ],
-                  "mark": "bar",
-                  "encoding": {
-                    "x": {
-                      "field": "hist3_norm",
-                      "type": "quantitative",
-                      "scale": {"domain": [0, 1], "nice": false},
-                      "axis": {
-                        "title": {"expr": "VAR_LABEL[HIST3]"},
-                        "values": {"expr": "hist3Ticks"},
-                        "labelOverlap": true,
-                        "labelExpr": "HIST3 === 'time' ? utcFormat(hist3Extent[0] + datum.value * hist3Span, hist3Span > 3.2e10 ? '%b %Y' : hist3Span < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(hist3Extent[0] + datum.value * hist3Span, '.4~g')"
-                      }
-                    },
-                    "y": {
-                      "field": "*",
-                      "type": "quantitative",
-                      "aggregate": "count",
-                      "title": "count",
-                      "scale": {"type": "symlog", "constant": {"expr": "LOG_COUNTS ? 1 : 1e9"}},
-                      "axis": {"values": {"expr": "LOG_COUNTS ? [1, 10, 100, 1000, 10000] : null"}}
-                    },
-                    "color": {"value": "grey"},
-                    "opacity": {"value": 0}
+              ],
+              "mark": "rect",
+              "encoding": {
+                "x": {
+                  "field": "heat_x0",
+                  "type": "quantitative",
+                  "scale": {"domain": [0, 1], "nice": false},
+                  "axis": {
+                    "title": {"expr": "VAR_LABEL[HEAT_X]"},
+                    "values": {"expr": "heatXTicks"},
+                    "labelOverlap": true,
+                    "labelExpr": "HEAT_X === 'time' ? utcFormat(heatXExtent[0] + datum.value * heatXSpan, heatXSpan > 3.2e10 ? '%b %Y' : heatXSpan < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(heatXExtent[0] + datum.value * heatXSpan, '.4~g')"
                   }
                 },
-                {
-                  "description": "Histogram 3 Static",
-                  "name": "hist3_all",
-                  "data": {"name": "eq"},
-                  "transform": [
-                    {
-                      "calculate": "isValid(datum[HIST3]) ? (datum[HIST3] - hist3Extent[0]) / hist3Span : NaN",
-                      "as": "hist3_norm"
-                    },
-                    {"filter": "isValid(datum.hist3_norm)"},
-                    {
-                      "calculate": "min(floor(datum.hist3_norm * hist3_bins), hist3_bins - 1) / hist3_bins",
-                      "as": "bin_start"
-                    },
-                    {"calculate": "datum.bin_start + 1 / hist3_bins", "as": "bin_end"}
-                  ],
-                  "mark": "bar",
-                  "encoding": {
-                    "x": {
-                      "field": "bin_start",
-                      "bin": {"binned": true},
-                      "scale": {"domain": [0, 1], "nice": false},
-                      "axis": {
-                        "title": {"expr": "VAR_LABEL[HIST3]"},
-                        "values": {"expr": "hist3Ticks"},
-                        "labelOverlap": true,
-                        "labelExpr": "HIST3 === 'time' ? utcFormat(hist3Extent[0] + datum.value * hist3Span, hist3Span > 3.2e10 ? '%b %Y' : hist3Span < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(hist3Extent[0] + datum.value * hist3Span, '.4~g')"
-                      }
-                    },
-                    "x2": {"field": "bin_end"},
-                    "y": {
-                      "aggregate": "count",
-                      "title": "count",
-                      "scale": {"type": "symlog", "constant": {"expr": "LOG_COUNTS ? 1 : 1e9"}},
-                      "axis": {"values": {"expr": "LOG_COUNTS ? [1, 10, 100, 1000, 10000] : null"}}
-                    },
-                    "color": {"value": "grey"}
+                "x2": {"field": "heat_x1"},
+                "y": {
+                  "field": "heat_y0",
+                  "type": "quantitative",
+                  "scale": {"domain": [0, 1], "nice": false},
+                  "axis": {
+                    "title": {"expr": "VAR_LABEL[HEAT_Y]"},
+                    "values": {"expr": "heatYTicks"},
+                    "labelExpr": "HEAT_Y === 'time' ? utcFormat(heatYExtent[0] + datum.value * heatYSpan, heatYSpan > 3.2e10 ? '%b %Y' : heatYSpan < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(heatYExtent[0] + datum.value * heatYSpan, '.4~g')"
                   }
                 },
-                {
-                  "description": "Histogram 3 Filtered",
-                  "name": "hist3_filtered",
-                  "data": {"name": "eq"},
-                  "transform": [
-                    {
-                      "calculate": "asin(clamp(sin(datum.lat * PI / 180) * sin(-rotate1 * PI / 180) + cos(datum.lat * PI / 180) * cos(-rotate1 * PI / 180) * cos((datum.lon + rotate0) * PI / 180), -1, 1)) * 180 / PI",
-                      "as": "transformed_lat"
-                    },
-                    {
-                      "filter": "datum.transformed_lat >= (PROJECTION === 'orthographic' ? 0 : (PROJECTION === 'gnomonic' ? 30 : (PROJECTION === 'stereographic' ? -52 : -90)))"
-                    },
-                    {
-                      "calculate": "isValid(datum[HIST1]) ? (datum[HIST1] - hist1Extent[0]) / hist1Span : NaN",
-                      "as": "hist1_norm"
-                    },
-                    {
-                      "calculate": "isValid(datum[HIST2]) ? (datum[HIST2] - hist2Extent[0]) / hist2Span : NaN",
-                      "as": "hist2_norm"
-                    },
-                    {
-                      "calculate": "isValid(datum[HIST3]) ? (datum[HIST3] - hist3Extent[0]) / hist3Span : NaN",
-                      "as": "hist3_norm"
-                    },
-                    {"filter": {"param": "BRUSH_MAP"}},
-                    {"filter": {"param": "BRUSH_HIST1"}},
-                    {"filter": {"param": "BRUSH_HIST2"}},
-                    {"filter": {"param": "BRUSH_HIST3"}},
-                    {"filter": "isValid(datum.hist3_norm)"},
-                    {
-                      "calculate": "min(floor(datum.hist3_norm * hist3_bins), hist3_bins - 1) / hist3_bins",
-                      "as": "bin_start"
-                    },
-                    {"calculate": "datum.bin_start + 1 / hist3_bins", "as": "bin_end"},
-                    {"calculate": "datum[COLOR_VAR]", "as": "color_value"}
-                  ],
-                  "mark": "bar",
-                  "encoding": {
-                    "x": {
-                      "field": "bin_start",
-                      "bin": {"binned": true},
-                      "scale": {"domain": [0, 1], "nice": false},
-                      "axis": {
-                        "title": {"expr": "VAR_LABEL[HIST3]"},
-                        "values": {"expr": "hist3Ticks"},
-                        "labelOverlap": true,
-                        "labelExpr": "HIST3 === 'time' ? utcFormat(hist3Extent[0] + datum.value * hist3Span, hist3Span > 3.2e10 ? '%b %Y' : hist3Span < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(hist3Extent[0] + datum.value * hist3Span, '.4~g')"
-                      }
-                    },
-                    "x2": {"field": "bin_end"},
-                    "y": {
-                      "aggregate": "count",
-                      "title": "count",
-                      "scale": {"type": "symlog", "constant": {"expr": "LOG_COUNTS ? 1 : 1e9"}},
-                      "axis": {"values": {"expr": "LOG_COUNTS ? [1, 10, 100, 1000, 10000] : null"}}
-                    },
-                    "color": {
-                      "field": "color_value",
-                      "type": "quantitative",
-                      "scale": {"type": "pow", "exponent": {"expr": "max(COLOR_EXP, 0.001)"}, "scheme": {"name": {"signal": "COLOR_SCHEME"}, "extent": [0.2, 1]}},
-                      "legend": {"title": {"signal": "VAR_LABEL[COLOR_VAR]"}}
-                    }
-                  }
-                }
-              ]
+                "y2": {"field": "heat_y1"},
+                "color": {
+                  "field": "cell_value",
+                  "type": "quantitative",
+                  "scale": {"type": "pow", "exponent": {"expr": "max(COLOR_EXP, 0.001)"}, "scheme": {"name": {"signal": "COLOR_SCHEME"}, "extent": [0.2, 1]}},
+                  "legend": null
+                },
+                "opacity": {
+                  "field": "n",
+                  "type": "quantitative",
+                  "legend": {"title": "Quakes per cell"}
+                },
+                "tooltip": [
+                  {"field": "tip_x", "type": "nominal", "title": "X"},
+                  {"field": "tip_y", "type": "nominal", "title": "Y"},
+                  {"field": "n", "type": "quantitative", "title": "Quakes in selection"},
+                  {"field": "tip_colour", "type": "nominal", "title": "Colour"}
+                ]
+              }
             }
           ]
         }
       ]
     },
     {
-      "description": "Heatmap",
-      "name": "heat_view",
-      "width": 200,
-      "height": 400,
-      "layer": [
+      "description": "Histograms",
+      "vconcat": [
         {
-          "description": "heatmap static",
-          "name": "heat_all",
-          "data": {"name": "eq"},
-          "transform": [
+          "description": "Histogram 1 View",
+          "name": "hist1_view",
+          "height": 50,
+          "width": 500,
+          "layer": [
             {
-              "calculate": "isValid(datum[HEAT_X]) ? (datum[HEAT_X] - heatXExtent[0]) / heatXSpan : NaN",
-              "as": "heat_xn"
+              "description": "Histogram 1 Invisible",
+              "name": "hist1_brush",
+              "data": {"name": "eq"},
+              "transform": [
+                {
+                  "calculate": "isValid(datum[HIST1]) ? (datum[HIST1] - hist1Extent[0]) / hist1Span : NaN",
+                  "as": "hist1_norm"
+                }
+              ],
+              "params": [
+                {
+                  "name": "BRUSH_HIST1",
+                  "select": {
+                    "type": "interval",
+                    "encodings": ["x"],
+                    "fields": ["hist1_norm"]
+                  }
+                }
+              ],
+              "mark": "bar",
+              "encoding": {
+                "x": {
+                  "field": "hist1_norm",
+                  "type": "quantitative",
+                  "scale": {"domain": [0, 1], "nice": false},
+                  "axis": {
+                    "title": {"expr": "VAR_LABEL[HIST1]"},
+                    "values": {"expr": "hist1Ticks"},
+                    "labelOverlap": true,
+                    "labelExpr": "HIST1 === 'time' ? utcFormat(hist1Extent[0] + datum.value * hist1Span, hist1Span > 3.2e10 ? '%b %Y' : hist1Span < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(hist1Extent[0] + datum.value * hist1Span, '.4~g')"
+                  }
+                },
+                "y": {
+                  "field": "*",
+                  "type": "quantitative",
+                  "aggregate": "count",
+                  "title": "count",
+                  "scale": {"type": "symlog", "constant": {"expr": "LOG_COUNTS ? 1 : 1e9"}},
+                  "axis": {"values": {"expr": "LOG_COUNTS ? [1, 10, 100, 1000, 10000] : null"}}
+                },
+                "color": {"value": "grey"},
+                "opacity": {"value": 0}
+              }
             },
             {
-              "calculate": "isValid(datum[HEAT_Y]) ? (datum[HEAT_Y] - heatYExtent[0]) / heatYSpan : NaN",
-              "as": "heat_yn"
+              "description": "Histogram 1 Static",
+              "name": "hist1_all",
+              "data": {"name": "eq"},
+              "transform": [
+                {
+                  "calculate": "isValid(datum[HIST1]) ? (datum[HIST1] - hist1Extent[0]) / hist1Span : NaN",
+                  "as": "hist1_norm"
+                },
+                {"filter": "isValid(datum.hist1_norm)"},
+                {
+                  "calculate": "min(floor(datum.hist1_norm * hist1_bins), hist1_bins - 1) / hist1_bins",
+                  "as": "bin_start"
+                },
+                {"calculate": "datum.bin_start + 1 / hist1_bins", "as": "bin_end"}
+              ],
+              "mark": "bar",
+              "encoding": {
+                "x": {
+                  "field": "bin_start",
+                  "bin": {"binned": true},
+                  "scale": {"domain": [0, 1], "nice": false},
+                  "axis": {
+                    "title": {"expr": "VAR_LABEL[HIST1]"},
+                    "values": {"expr": "hist1Ticks"},
+                    "labelOverlap": true,
+                    "labelExpr": "HIST1 === 'time' ? utcFormat(hist1Extent[0] + datum.value * hist1Span, hist1Span > 3.2e10 ? '%b %Y' : hist1Span < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(hist1Extent[0] + datum.value * hist1Span, '.4~g')"
+                  }
+                },
+                "x2": {"field": "bin_end"},
+                "y": {
+                  "aggregate": "count",
+                  "title": "count",
+                  "scale": {"type": "symlog", "constant": {"expr": "LOG_COUNTS ? 1 : 1e9"}},
+                  "axis": {"values": {"expr": "LOG_COUNTS ? [1, 10, 100, 1000, 10000] : null"}}
+                },
+                "color": {"value": "grey"}
+              }
             },
-            {"filter": "isValid(datum.heat_xn) && isValid(datum.heat_yn)"},
             {
-              "calculate": "min(floor(datum.heat_xn * heat_x_bins), heat_x_bins - 1) / heat_x_bins",
-              "as": "heat_x0"
-            },
-            {"calculate": "datum.heat_x0 + 1 / heat_x_bins", "as": "heat_x1"},
-            {
-              "calculate": "min(floor(datum.heat_yn * heat_y_bins), heat_y_bins - 1) / heat_y_bins",
-              "as": "heat_y0"
-            },
-            {"calculate": "datum.heat_y0 + 1 / heat_y_bins", "as": "heat_y1"},
-            {"aggregate": [{"op": "count", "as": "n"}], "groupby": ["heat_x0", "heat_x1", "heat_y0", "heat_y1"]},
-            {
-              "calculate": "VAR_LABEL[HEAT_X] + ': ' + (HEAT_X === 'time' ? utcFormat(heatXExtent[0] + datum.heat_x0 * heatXSpan, '%Y-%m-%d %H:%M') + ' to ' + utcFormat(heatXExtent[0] + datum.heat_x1 * heatXSpan, '%Y-%m-%d %H:%M') : format(heatXExtent[0] + datum.heat_x0 * heatXSpan, '.4~g') + ' to ' + format(heatXExtent[0] + datum.heat_x1 * heatXSpan, '.4~g'))",
-              "as": "tip_x"
-            },
-            {
-              "calculate": "VAR_LABEL[HEAT_Y] + ': ' + (HEAT_Y === 'time' ? utcFormat(heatYExtent[0] + datum.heat_y0 * heatYSpan, '%Y-%m-%d %H:%M') + ' to ' + utcFormat(heatYExtent[0] + datum.heat_y1 * heatYSpan, '%Y-%m-%d %H:%M') : format(heatYExtent[0] + datum.heat_y0 * heatYSpan, '.4~g') + ' to ' + format(heatYExtent[0] + datum.heat_y1 * heatYSpan, '.4~g'))",
-              "as": "tip_y"
+              "description": "Histogram 1 Filtered",
+              "name": "hist1_filtered",
+              "data": {"name": "eq"},
+              "transform": [
+                {
+                  "calculate": "asin(clamp(sin(datum.lat * PI / 180) * sin(-rotate1 * PI / 180) + cos(datum.lat * PI / 180) * cos(-rotate1 * PI / 180) * cos((datum.lon + rotate0) * PI / 180), -1, 1)) * 180 / PI",
+                  "as": "transformed_lat"
+                },
+                {
+                  "filter": "datum.transformed_lat >= (PROJECTION === 'orthographic' ? 0 : (PROJECTION === 'gnomonic' ? 30 : (PROJECTION === 'stereographic' ? -52 : -90)))"
+                },
+                {
+                  "calculate": "isValid(datum[HIST1]) ? (datum[HIST1] - hist1Extent[0]) / hist1Span : NaN",
+                  "as": "hist1_norm"
+                },
+                {
+                  "calculate": "isValid(datum[HIST2]) ? (datum[HIST2] - hist2Extent[0]) / hist2Span : NaN",
+                  "as": "hist2_norm"
+                },
+                {
+                  "calculate": "isValid(datum[HIST3]) ? (datum[HIST3] - hist3Extent[0]) / hist3Span : NaN",
+                  "as": "hist3_norm"
+                },
+                {"filter": {"param": "BRUSH_MAP"}},
+                {"filter": {"param": "BRUSH_HIST1"}},
+                {"filter": {"param": "BRUSH_HIST2"}},
+                {"filter": {"param": "BRUSH_HIST3"}},
+                {"filter": "isValid(datum.hist1_norm)"},
+                {
+                  "calculate": "min(floor(datum.hist1_norm * hist1_bins), hist1_bins - 1) / hist1_bins",
+                  "as": "bin_start"
+                },
+                {"calculate": "datum.bin_start + 1 / hist1_bins", "as": "bin_end"},
+                {"calculate": "datum[COLOR_VAR]", "as": "color_value"}
+              ],
+              "mark": "bar",
+              "encoding": {
+                "x": {
+                  "field": "bin_start",
+                  "bin": {"binned": true},
+                  "scale": {"domain": [0, 1], "nice": false},
+                  "axis": {
+                    "title": {"expr": "VAR_LABEL[HIST1]"},
+                    "values": {"expr": "hist1Ticks"},
+                    "labelOverlap": true,
+                    "labelExpr": "HIST1 === 'time' ? utcFormat(hist1Extent[0] + datum.value * hist1Span, hist1Span > 3.2e10 ? '%b %Y' : hist1Span < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(hist1Extent[0] + datum.value * hist1Span, '.4~g')"
+                  }
+                },
+                "x2": {"field": "bin_end"},
+                "y": {
+                  "aggregate": "count",
+                  "title": "count",
+                  "scale": {"type": "symlog", "constant": {"expr": "LOG_COUNTS ? 1 : 1e9"}},
+                  "axis": {"values": {"expr": "LOG_COUNTS ? [1, 10, 100, 1000, 10000] : null"}}
+                },
+                "color": {
+                  "field": "color_value",
+                  "type": "quantitative",
+                  "scale": {"type": "pow", "exponent": {"expr": "max(COLOR_EXP, 0.001)"}, "scheme": {"name": {"signal": "COLOR_SCHEME"}, "extent": [0.2, 1]}},
+                  "legend": null
+                }
+              }
             }
-          ],
-          "mark": "rect",
-          "encoding": {
-            "x": {
-              "field": "heat_x0",
-              "type": "quantitative",
-              "scale": {"domain": [0, 1], "nice": false},
-              "axis": {
-                "title": {"expr": "VAR_LABEL[HEAT_X]"},
-                "values": {"expr": "heatXTicks"},
-                "labelOverlap": true,
-                "labelExpr": "HEAT_X === 'time' ? utcFormat(heatXExtent[0] + datum.value * heatXSpan, heatXSpan > 3.2e10 ? '%b %Y' : heatXSpan < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(heatXExtent[0] + datum.value * heatXSpan, '.4~g')"
-              }
-            },
-            "x2": {"field": "heat_x1"},
-            "y": {
-              "field": "heat_y0",
-              "type": "quantitative",
-              "scale": {"domain": [0, 1], "nice": false},
-              "axis": {
-                "title": {"expr": "VAR_LABEL[HEAT_Y]"},
-                "values": {"expr": "heatYTicks"},
-                "labelExpr": "HEAT_Y === 'time' ? utcFormat(heatYExtent[0] + datum.value * heatYSpan, heatYSpan > 3.2e10 ? '%b %Y' : heatYSpan < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(heatYExtent[0] + datum.value * heatYSpan, '.4~g')"
-              }
-            },
-            "y2": {"field": "heat_y1"},
-            "color": {"value": "grey"},
-            "opacity": {
-              "field": "n",
-              "type": "quantitative",
-              "legend": {"title": "Quakes per cell"}
-            },
-            "tooltip": [
-              {"field": "tip_x", "type": "nominal", "title": "X"},
-              {"field": "tip_y", "type": "nominal", "title": "Y"},
-              {"field": "n", "type": "quantitative", "title": "Quakes"}
-            ]
-          }
+          ]
         },
         {
-          "description": "heatmap filtered",
-          "name": "heat_filtered",
-          "data": {"name": "eq"},
-          "transform": [
+          "description": "Histogram 2 View",
+          "name": "hist2_view",
+          "height": 50,
+          "width": 500,
+          "layer": [
             {
-              "calculate": "asin(clamp(sin(datum.lat * PI / 180) * sin(-rotate1 * PI / 180) + cos(datum.lat * PI / 180) * cos(-rotate1 * PI / 180) * cos((datum.lon + rotate0) * PI / 180), -1, 1)) * 180 / PI",
-              "as": "transformed_lat"
-            },
-            {
-              "filter": "datum.transformed_lat >= (PROJECTION === 'orthographic' ? 0 : (PROJECTION === 'gnomonic' ? 30 : (PROJECTION === 'stereographic' ? -52 : -90)))"
-            },
-            {
-              "calculate": "isValid(datum[HIST1]) ? (datum[HIST1] - hist1Extent[0]) / hist1Span : NaN",
-              "as": "hist1_norm"
-            },
-            {
-              "calculate": "isValid(datum[HIST2]) ? (datum[HIST2] - hist2Extent[0]) / hist2Span : NaN",
-              "as": "hist2_norm"
-            },
-            {
-              "calculate": "isValid(datum[HIST3]) ? (datum[HIST3] - hist3Extent[0]) / hist3Span : NaN",
-              "as": "hist3_norm"
-            },
-            {"filter": {"param": "BRUSH_MAP"}},
-            {"filter": {"param": "BRUSH_HIST1"}},
-            {"filter": {"param": "BRUSH_HIST2"}},
-            {"filter": {"param": "BRUSH_HIST3"}},
-            {
-              "calculate": "isValid(datum[HEAT_X]) ? (datum[HEAT_X] - heatXExtent[0]) / heatXSpan : NaN",
-              "as": "heat_xn"
-            },
-            {
-              "calculate": "isValid(datum[HEAT_Y]) ? (datum[HEAT_Y] - heatYExtent[0]) / heatYSpan : NaN",
-              "as": "heat_yn"
-            },
-            {"filter": "isValid(datum.heat_xn) && isValid(datum.heat_yn)"},
-            {
-              "calculate": "min(floor(datum.heat_xn * heat_x_bins), heat_x_bins - 1) / heat_x_bins",
-              "as": "heat_x0"
-            },
-            {"calculate": "datum.heat_x0 + 1 / heat_x_bins", "as": "heat_x1"},
-            {
-              "calculate": "min(floor(datum.heat_yn * heat_y_bins), heat_y_bins - 1) / heat_y_bins",
-              "as": "heat_y0"
-            },
-            {"calculate": "datum.heat_y0 + 1 / heat_y_bins", "as": "heat_y1"},
-            {"calculate": "datum[COLOR_VAR]", "as": "color_value"},
-            {
-              "aggregate": [
-                {"op": "count", "as": "n"},
-                {"op": "mean", "field": "color_value", "as": "mean"},
-                {"op": "max", "field": "color_value", "as": "max"},
-                {"op": "min", "field": "color_value", "as": "min"},
-                {"op": "median", "field": "color_value", "as": "median"}
+              "description": "Histogram 2 Invisible",
+              "name": "hist2_brush",
+              "data": {"name": "eq"},
+              "transform": [
+                {
+                  "calculate": "isValid(datum[HIST2]) ? (datum[HIST2] - hist2Extent[0]) / hist2Span : NaN",
+                  "as": "hist2_norm"
+                }
               ],
-              "groupby": ["heat_x0", "heat_x1", "heat_y0", "heat_y1"]
+              "params": [
+                {
+                  "name": "BRUSH_HIST2",
+                  "select": {
+                    "type": "interval",
+                    "encodings": ["x"],
+                    "fields": ["hist2_norm"]
+                  }
+                }
+              ],
+              "mark": "bar",
+              "encoding": {
+                "x": {
+                  "field": "hist2_norm",
+                  "type": "quantitative",
+                  "scale": {"domain": [0, 1], "nice": false},
+                  "axis": {
+                    "title": {"expr": "VAR_LABEL[HIST2]"},
+                    "values": {"expr": "hist2Ticks"},
+                    "labelOverlap": true,
+                    "labelExpr": "HIST2 === 'time' ? utcFormat(hist2Extent[0] + datum.value * hist2Span, hist2Span > 3.2e10 ? '%b %Y' : hist2Span < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(hist2Extent[0] + datum.value * hist2Span, '.4~g')"
+                  }
+                },
+                "y": {
+                  "field": "*",
+                  "type": "quantitative",
+                  "aggregate": "count",
+                  "title": "count",
+                  "scale": {"type": "symlog", "constant": {"expr": "LOG_COUNTS ? 1 : 1e9"}},
+                  "axis": {"values": {"expr": "LOG_COUNTS ? [1, 10, 100, 1000, 10000] : null"}}
+                },
+                "color": {"value": "grey"},
+                "opacity": {"value": 0}
+              }
             },
-            {"calculate": "datum[CELL_METRIC]", "as": "cell_value"},
             {
-              "calculate": "VAR_LABEL[HEAT_X] + ': ' + (HEAT_X === 'time' ? utcFormat(heatXExtent[0] + datum.heat_x0 * heatXSpan, '%Y-%m-%d %H:%M') + ' to ' + utcFormat(heatXExtent[0] + datum.heat_x1 * heatXSpan, '%Y-%m-%d %H:%M') : format(heatXExtent[0] + datum.heat_x0 * heatXSpan, '.4~g') + ' to ' + format(heatXExtent[0] + datum.heat_x1 * heatXSpan, '.4~g'))",
-              "as": "tip_x"
+              "description": "Histogram 2 Static",
+              "name": "hist2_all",
+              "data": {"name": "eq"},
+              "transform": [
+                {
+                  "calculate": "isValid(datum[HIST2]) ? (datum[HIST2] - hist2Extent[0]) / hist2Span : NaN",
+                  "as": "hist2_norm"
+                },
+                {"filter": "isValid(datum.hist2_norm)"},
+                {
+                  "calculate": "min(floor(datum.hist2_norm * hist2_bins), hist2_bins - 1) / hist2_bins",
+                  "as": "bin_start"
+                },
+                {"calculate": "datum.bin_start + 1 / hist2_bins", "as": "bin_end"}
+              ],
+              "mark": "bar",
+              "encoding": {
+                "x": {
+                  "field": "bin_start",
+                  "bin": {"binned": true},
+                  "scale": {"domain": [0, 1], "nice": false},
+                  "axis": {
+                    "title": {"expr": "VAR_LABEL[HIST2]"},
+                    "values": {"expr": "hist2Ticks"},
+                    "labelOverlap": true,
+                    "labelExpr": "HIST2 === 'time' ? utcFormat(hist2Extent[0] + datum.value * hist2Span, hist2Span > 3.2e10 ? '%b %Y' : hist2Span < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(hist2Extent[0] + datum.value * hist2Span, '.4~g')"
+                  }
+                },
+                "x2": {"field": "bin_end"},
+                "y": {
+                  "aggregate": "count",
+                  "title": "count",
+                  "scale": {"type": "symlog", "constant": {"expr": "LOG_COUNTS ? 1 : 1e9"}},
+                  "axis": {"values": {"expr": "LOG_COUNTS ? [1, 10, 100, 1000, 10000] : null"}}
+                },
+                "color": {"value": "grey"}
+              }
             },
             {
-              "calculate": "VAR_LABEL[HEAT_Y] + ': ' + (HEAT_Y === 'time' ? utcFormat(heatYExtent[0] + datum.heat_y0 * heatYSpan, '%Y-%m-%d %H:%M') + ' to ' + utcFormat(heatYExtent[0] + datum.heat_y1 * heatYSpan, '%Y-%m-%d %H:%M') : format(heatYExtent[0] + datum.heat_y0 * heatYSpan, '.4~g') + ' to ' + format(heatYExtent[0] + datum.heat_y1 * heatYSpan, '.4~g'))",
-              "as": "tip_y"
-            },
-            {
-              "calculate": "CELL_METRIC + ' ' + VAR_LABEL[COLOR_VAR] + ': ' + format(datum.cell_value, '.4~g')",
-              "as": "tip_colour"
+              "description": "Histogram 2 Filtered",
+              "name": "hist2_filtered",
+              "data": {"name": "eq"},
+              "transform": [
+                {
+                  "calculate": "asin(clamp(sin(datum.lat * PI / 180) * sin(-rotate1 * PI / 180) + cos(datum.lat * PI / 180) * cos(-rotate1 * PI / 180) * cos((datum.lon + rotate0) * PI / 180), -1, 1)) * 180 / PI",
+                  "as": "transformed_lat"
+                },
+                {
+                  "filter": "datum.transformed_lat >= (PROJECTION === 'orthographic' ? 0 : (PROJECTION === 'gnomonic' ? 30 : (PROJECTION === 'stereographic' ? -52 : -90)))"
+                },
+                {
+                  "calculate": "isValid(datum[HIST1]) ? (datum[HIST1] - hist1Extent[0]) / hist1Span : NaN",
+                  "as": "hist1_norm"
+                },
+                {
+                  "calculate": "isValid(datum[HIST2]) ? (datum[HIST2] - hist2Extent[0]) / hist2Span : NaN",
+                  "as": "hist2_norm"
+                },
+                {
+                  "calculate": "isValid(datum[HIST3]) ? (datum[HIST3] - hist3Extent[0]) / hist3Span : NaN",
+                  "as": "hist3_norm"
+                },
+                {"filter": {"param": "BRUSH_MAP"}},
+                {"filter": {"param": "BRUSH_HIST1"}},
+                {"filter": {"param": "BRUSH_HIST2"}},
+                {"filter": {"param": "BRUSH_HIST3"}},
+                {"filter": "isValid(datum.hist2_norm)"},
+                {
+                  "calculate": "min(floor(datum.hist2_norm * hist2_bins), hist2_bins - 1) / hist2_bins",
+                  "as": "bin_start"
+                },
+                {"calculate": "datum.bin_start + 1 / hist2_bins", "as": "bin_end"},
+                {"calculate": "datum[COLOR_VAR]", "as": "color_value"}
+              ],
+              "mark": "bar",
+              "encoding": {
+                "x": {
+                  "field": "bin_start",
+                  "bin": {"binned": true},
+                  "scale": {"domain": [0, 1], "nice": false},
+                  "axis": {
+                    "title": {"expr": "VAR_LABEL[HIST2]"},
+                    "values": {"expr": "hist2Ticks"},
+                    "labelOverlap": true,
+                    "labelExpr": "HIST2 === 'time' ? utcFormat(hist2Extent[0] + datum.value * hist2Span, hist2Span > 3.2e10 ? '%b %Y' : hist2Span < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(hist2Extent[0] + datum.value * hist2Span, '.4~g')"
+                  }
+                },
+                "x2": {"field": "bin_end"},
+                "y": {
+                  "aggregate": "count",
+                  "title": "count",
+                  "scale": {"type": "symlog", "constant": {"expr": "LOG_COUNTS ? 1 : 1e9"}},
+                  "axis": {"values": {"expr": "LOG_COUNTS ? [1, 10, 100, 1000, 10000] : null"}}
+                },
+                "color": {
+                  "field": "color_value",
+                  "type": "quantitative",
+                  "scale": {"type": "pow", "exponent": {"expr": "max(COLOR_EXP, 0.001)"}, "scheme": {"name": {"signal": "COLOR_SCHEME"}, "extent": [0.2, 1]}},
+                  "legend": null
+                }
+              }
             }
-          ],
-          "mark": "rect",
-          "encoding": {
-            "x": {
-              "field": "heat_x0",
-              "type": "quantitative",
-              "scale": {"domain": [0, 1], "nice": false},
-              "axis": {
-                "title": {"expr": "VAR_LABEL[HEAT_X]"},
-                "values": {"expr": "heatXTicks"},
-                "labelOverlap": true,
-                "labelExpr": "HEAT_X === 'time' ? utcFormat(heatXExtent[0] + datum.value * heatXSpan, heatXSpan > 3.2e10 ? '%b %Y' : heatXSpan < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(heatXExtent[0] + datum.value * heatXSpan, '.4~g')"
+          ]
+        },
+        {
+          "description": "Histogram 3 View",
+          "name": "hist3_view",
+          "height": 50,
+          "width": 500,
+          "layer": [
+            {
+              "description": "Histogram 3 Invisible",
+              "name": "hist3_brush",
+              "data": {"name": "eq"},
+              "transform": [
+                {
+                  "calculate": "isValid(datum[HIST3]) ? (datum[HIST3] - hist3Extent[0]) / hist3Span : NaN",
+                  "as": "hist3_norm"
+                }
+              ],
+              "params": [
+                {
+                  "name": "BRUSH_HIST3",
+                  "select": {
+                    "type": "interval",
+                    "encodings": ["x"],
+                    "fields": ["hist3_norm"]
+                  }
+                }
+              ],
+              "mark": "bar",
+              "encoding": {
+                "x": {
+                  "field": "hist3_norm",
+                  "type": "quantitative",
+                  "scale": {"domain": [0, 1], "nice": false},
+                  "axis": {
+                    "title": {"expr": "VAR_LABEL[HIST3]"},
+                    "values": {"expr": "hist3Ticks"},
+                    "labelOverlap": true,
+                    "labelExpr": "HIST3 === 'time' ? utcFormat(hist3Extent[0] + datum.value * hist3Span, hist3Span > 3.2e10 ? '%b %Y' : hist3Span < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(hist3Extent[0] + datum.value * hist3Span, '.4~g')"
+                  }
+                },
+                "y": {
+                  "field": "*",
+                  "type": "quantitative",
+                  "aggregate": "count",
+                  "title": "count",
+                  "scale": {"type": "symlog", "constant": {"expr": "LOG_COUNTS ? 1 : 1e9"}},
+                  "axis": {"values": {"expr": "LOG_COUNTS ? [1, 10, 100, 1000, 10000] : null"}}
+                },
+                "color": {"value": "grey"},
+                "opacity": {"value": 0}
               }
             },
-            "x2": {"field": "heat_x1"},
-            "y": {
-              "field": "heat_y0",
-              "type": "quantitative",
-              "scale": {"domain": [0, 1], "nice": false},
-              "axis": {
-                "title": {"expr": "VAR_LABEL[HEAT_Y]"},
-                "values": {"expr": "heatYTicks"},
-                "labelExpr": "HEAT_Y === 'time' ? utcFormat(heatYExtent[0] + datum.value * heatYSpan, heatYSpan > 3.2e10 ? '%b %Y' : heatYSpan < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(heatYExtent[0] + datum.value * heatYSpan, '.4~g')"
+            {
+              "description": "Histogram 3 Static",
+              "name": "hist3_all",
+              "data": {"name": "eq"},
+              "transform": [
+                {
+                  "calculate": "isValid(datum[HIST3]) ? (datum[HIST3] - hist3Extent[0]) / hist3Span : NaN",
+                  "as": "hist3_norm"
+                },
+                {"filter": "isValid(datum.hist3_norm)"},
+                {
+                  "calculate": "min(floor(datum.hist3_norm * hist3_bins), hist3_bins - 1) / hist3_bins",
+                  "as": "bin_start"
+                },
+                {"calculate": "datum.bin_start + 1 / hist3_bins", "as": "bin_end"}
+              ],
+              "mark": "bar",
+              "encoding": {
+                "x": {
+                  "field": "bin_start",
+                  "bin": {"binned": true},
+                  "scale": {"domain": [0, 1], "nice": false},
+                  "axis": {
+                    "title": {"expr": "VAR_LABEL[HIST3]"},
+                    "values": {"expr": "hist3Ticks"},
+                    "labelOverlap": true,
+                    "labelExpr": "HIST3 === 'time' ? utcFormat(hist3Extent[0] + datum.value * hist3Span, hist3Span > 3.2e10 ? '%b %Y' : hist3Span < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(hist3Extent[0] + datum.value * hist3Span, '.4~g')"
+                  }
+                },
+                "x2": {"field": "bin_end"},
+                "y": {
+                  "aggregate": "count",
+                  "title": "count",
+                  "scale": {"type": "symlog", "constant": {"expr": "LOG_COUNTS ? 1 : 1e9"}},
+                  "axis": {"values": {"expr": "LOG_COUNTS ? [1, 10, 100, 1000, 10000] : null"}}
+                },
+                "color": {"value": "grey"}
               }
             },
-            "y2": {"field": "heat_y1"},
-            "color": {
-              "field": "cell_value",
-              "type": "quantitative",
-              "scale": {"type": "pow", "exponent": {"expr": "max(COLOR_EXP, 0.001)"}, "scheme": {"name": {"signal": "COLOR_SCHEME"}, "extent": [0.2, 1]}},
-              "legend": null
-            },
-            "opacity": {
-              "field": "n",
-              "type": "quantitative",
-              "legend": {"title": "Quakes per cell"}
-            },
-            "tooltip": [
-              {"field": "tip_x", "type": "nominal", "title": "X"},
-              {"field": "tip_y", "type": "nominal", "title": "Y"},
-              {"field": "n", "type": "quantitative", "title": "Quakes in selection"},
-              {"field": "tip_colour", "type": "nominal", "title": "Colour"}
-            ]
-          }
+            {
+              "description": "Histogram 3 Filtered",
+              "name": "hist3_filtered",
+              "data": {"name": "eq"},
+              "transform": [
+                {
+                  "calculate": "asin(clamp(sin(datum.lat * PI / 180) * sin(-rotate1 * PI / 180) + cos(datum.lat * PI / 180) * cos(-rotate1 * PI / 180) * cos((datum.lon + rotate0) * PI / 180), -1, 1)) * 180 / PI",
+                  "as": "transformed_lat"
+                },
+                {
+                  "filter": "datum.transformed_lat >= (PROJECTION === 'orthographic' ? 0 : (PROJECTION === 'gnomonic' ? 30 : (PROJECTION === 'stereographic' ? -52 : -90)))"
+                },
+                {
+                  "calculate": "isValid(datum[HIST1]) ? (datum[HIST1] - hist1Extent[0]) / hist1Span : NaN",
+                  "as": "hist1_norm"
+                },
+                {
+                  "calculate": "isValid(datum[HIST2]) ? (datum[HIST2] - hist2Extent[0]) / hist2Span : NaN",
+                  "as": "hist2_norm"
+                },
+                {
+                  "calculate": "isValid(datum[HIST3]) ? (datum[HIST3] - hist3Extent[0]) / hist3Span : NaN",
+                  "as": "hist3_norm"
+                },
+                {"filter": {"param": "BRUSH_MAP"}},
+                {"filter": {"param": "BRUSH_HIST1"}},
+                {"filter": {"param": "BRUSH_HIST2"}},
+                {"filter": {"param": "BRUSH_HIST3"}},
+                {"filter": "isValid(datum.hist3_norm)"},
+                {
+                  "calculate": "min(floor(datum.hist3_norm * hist3_bins), hist3_bins - 1) / hist3_bins",
+                  "as": "bin_start"
+                },
+                {"calculate": "datum.bin_start + 1 / hist3_bins", "as": "bin_end"},
+                {"calculate": "datum[COLOR_VAR]", "as": "color_value"}
+              ],
+              "mark": "bar",
+              "encoding": {
+                "x": {
+                  "field": "bin_start",
+                  "bin": {"binned": true},
+                  "scale": {"domain": [0, 1], "nice": false},
+                  "axis": {
+                    "title": {"expr": "VAR_LABEL[HIST3]"},
+                    "values": {"expr": "hist3Ticks"},
+                    "labelOverlap": true,
+                    "labelExpr": "HIST3 === 'time' ? utcFormat(hist3Extent[0] + datum.value * hist3Span, hist3Span > 3.2e10 ? '%b %Y' : hist3Span < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(hist3Extent[0] + datum.value * hist3Span, '.4~g')"
+                  }
+                },
+                "x2": {"field": "bin_end"},
+                "y": {
+                  "aggregate": "count",
+                  "title": "count",
+                  "scale": {"type": "symlog", "constant": {"expr": "LOG_COUNTS ? 1 : 1e9"}},
+                  "axis": {"values": {"expr": "LOG_COUNTS ? [1, 10, 100, 1000, 10000] : null"}}
+                },
+                "color": {
+                  "field": "color_value",
+                  "type": "quantitative",
+                  "scale": {"type": "pow", "exponent": {"expr": "max(COLOR_EXP, 0.001)"}, "scheme": {"name": {"signal": "COLOR_SCHEME"}, "extent": [0.2, 1]}},
+                  "legend": null
+                }
+              }
+            }
+          ]
         }
       ]
     }

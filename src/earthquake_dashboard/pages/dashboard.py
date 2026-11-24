@@ -328,8 +328,9 @@ def build_visualizer():
         # travels back up.
         dcc.Store(id='chart_rows_digest'),
         # assets/chart_fit.js keeps these: when the window last changed size,
-        # and the width the chart's plots should add up to so that it fills
-        # the well, as the table above it does.
+        # and the widths to draw the chart at so that it fills the well, as the
+        # table above it does -- what the map and heatmap should add up to, and
+        # how wide a histogram can be beside its controls.
         dcc.Store(id='chart_resize'),
         dcc.Store(id='chart_plot_width'),
     ]

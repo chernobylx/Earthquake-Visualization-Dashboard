@@ -24,6 +24,12 @@
     const SLACK = 2;        // a hair inside the well, so no scrollbar appears
     const TOLERANCE = 8;    // a difference this small is not worth a redraw
     const MOST_REFITS = 3;  // in a row, without settling
+    // Beside each histogram the stylesheet lays its controls and, at the far
+    // right, the colours: 18 px, 336 of controls, 18 px, 272 of colours. A
+    // histogram takes what is left of the row. Keep in step with styles.css.
+    const BESIDE_HIST = 18 + 336 + 18 + 272;
+    const GUTTER = 54;      // the histograms' count axis, until it is measured
+    const NARROWEST = 240;  // a histogram is never squeezed below this
 
     let overhead = null;      // measured when a spec was last drawn
     let measuredFor = null;   // the digest of that spec
@@ -80,7 +86,7 @@
                 return Date.now();
             },
 
-            /* The width the plots should add up to, or no_update when the
+            /* The widths the chart should be drawn at, or no_update when the
                chart on screen already fits or it is not this function's place
                to say. `signals` is the chart's own report, so PLOT_WIDTH is
                the width the drawn chart was built with, whatever has been
@@ -113,15 +119,19 @@
                     }
                 }
 
-                const want = Math.floor(space.inner - (overhead === null ? GUESS : overhead) - SLACK);
-                if (asked && Math.abs(want - asked) <= TOLERANCE) {
+                // Two widths: what the map and the heatmap should add up to,
+                // and how wide a histogram can be beside its controls.
+                const plots = Math.floor(space.inner - (overhead === null ? GUESS : overhead) - SLACK);
+                const gutter = parseFloat(space.well.style.getPropertyValue('--hist1-left')) || GUTTER;
+                const hist = Math.max(NARROWEST, Math.floor(space.inner - SLACK - gutter - BESIDE_HIST));
+                if (asked && Math.abs(plots - asked.plots) <= TOLERANCE && Math.abs(hist - asked.hist) <= TOLERANCE) {
                     refits = 0;
                     return no_update;
                 }
                 // Axis labels move a little with the width; if that ever kept
                 // two widths trading places, stop rather than redraw forever.
                 if (++refits > MOST_REFITS) return no_update;
-                return want;
+                return { plots, hist };
             },
         },
     });
