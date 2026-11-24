@@ -506,11 +506,12 @@ def test_the_cell_colour_is_the_picked_statistic_of_the_colour_variable():
 
 def test_colour_inputs_set_the_canvas_and_every_part_of_the_basemap():
     """Canvas, land and borders open on the colours the Altair chart on main
-    used; water and graticule keep the hand-written spec's own.
+    used. That chart drew no water, so its sea was the canvas showing through:
+    water opens on the canvas colour. The graticule keeps the spec's own black.
     """
     spec = load_template()
     params = {p['name']: p for p in spec['params']}
-    for name, default, label in (('CANVAS', '#16121d', 'Canvas'), ('WATER', '#00346b', 'Water'),
+    for name, default, label in (('CANVAS', '#16121d', 'Canvas'), ('WATER', '#16121d', 'Water'),
                                  ('LAND', '#3a2f4d', 'Land'), ('BORDER', '#b58ce8', 'Borders'),
                                  ('GRATICULE', '#000000', 'Graticule')):
         assert params[name]['value'] == default

@@ -232,8 +232,9 @@ above where they differ.
 2. **Count readout.** The map says how many earthquakes the filtered table holds.
 3. **Water colour.** A colour input for the sphere.
 4. **Colour defaults.** Canvas `#16121d`, land `#3a2f4d`, borders `#b58ce8`: the Altair
-   chart's on `main`. That chart drew no water and a default graticule, so those two keep
-   the hand-written spec's `#00346b` and black. *My call.*
+   chart's on `main`. That chart drew no water, so its sea was the canvas showing
+   through; Jonathan asked for the water to match, so it opens on `#16121d` too. The
+   graticule keeps the hand-written spec's black. *The graticule is my call.*
 5. **Log counts.** One checkbox for all three histograms. *My call: one, not three.* A
    scale's type cannot follow a param, so the count axis is `symlog` and the checkbox
    moves its constant.
