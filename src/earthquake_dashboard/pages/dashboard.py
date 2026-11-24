@@ -309,7 +309,9 @@ def build_visualizer():
                     opt={'renderer': 'svg', 'actions': False, 'bind': '#chart_controls'},
                 ),
                 html.Div(id='map_controls', className='map-controls'),
-                html.Div(control_group('Heatmap', 'heat_controls', 'paired-controls'),
+                # No title: each control already says "Heatmap", and the block
+                # has to fit above the histograms' rows.
+                html.Div(html.Div(id='heat_controls', className='paired-controls'),
                          className='under-heat'),
                 # One row per histogram, beside it and as tall: its variable and
                 # its bins, and beside the first the box that sets all three's

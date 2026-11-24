@@ -263,3 +263,23 @@ def test_each_group_of_controls_sits_by_the_view_it_changes():
     # All of it inside the well, so it scrolls sideways with the chart.
     for name in ('point_controls', *over_chart):
         assert any('dashboard-output' in c for c in parents[name]), name
+
+
+def test_the_heatmap_controls_carry_no_title():
+    """Each is already labelled "Heatmap X", "Heatmap Y" and so on, and the
+    block has to fit between the heatmap's axis and the histograms' rows.
+    """
+    titles = []
+
+    def collect(node):
+        if isinstance(node, (list, tuple)):
+            for child in node:
+                collect(child)
+        elif hasattr(node, 'to_plotly_json'):
+            if getattr(node, 'className', None) == 'group-name':
+                titles.append(node.children)
+            collect(getattr(node, 'children', None))
+
+    collect(dashboard.build_visualizer())
+    assert titles == ['Points', 'Colours']
+
