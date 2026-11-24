@@ -387,6 +387,8 @@ def test_two_histograms_each_pick_a_variable_and_a_bin_count():
         assert layer(spec, f'hist{n}_brush')['encoding']['x']['scale'] == {
             'domain': [0, 1], 'nice': False}
         assert layer(spec, f'hist{n}_all')['encoding']['color'] == {'value': 'grey'}
+        # The grey bars share the brush's axis, so their scale is fixed too.
+        assert layer(spec, f'hist{n}_all')['encoding']['x']['scale'] == {'domain': [0, 1], 'nice': False}
         coloured = layer(spec, f'hist{n}_filtered')['encoding']
         assert coloured['color']['field'] == 'color_value'
         assert coloured['x']['scale'] == {'domain': [0, 1], 'nice': False}

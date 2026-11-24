@@ -830,7 +830,7 @@
                 "title": {"expr": "VAR_LABEL[HEAT_X]"},
                 "values": {"expr": "heatXTicks"},
                 "labelOverlap": true,
-                "labelExpr": "HEAT_X === 'time' ? utcFormat(heatXExtent[0] + datum.value * heatXSpan, heatXSpan > 3.2e10 ? '%b %Y' : '%b %d') : format(heatXExtent[0] + datum.value * heatXSpan, '.4~g')"
+                "labelExpr": "HEAT_X === 'time' ? utcFormat(heatXExtent[0] + datum.value * heatXSpan, heatXSpan > 3.2e10 ? '%b %Y' : heatXSpan < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(heatXExtent[0] + datum.value * heatXSpan, '.4~g')"
               }
             },
             "x2": {"field": "heat_x1"},
@@ -841,7 +841,7 @@
               "axis": {
                 "title": {"expr": "VAR_LABEL[HEAT_Y]"},
                 "values": {"expr": "heatYTicks"},
-                "labelExpr": "HEAT_Y === 'time' ? utcFormat(heatYExtent[0] + datum.value * heatYSpan, heatYSpan > 3.2e10 ? '%b %Y' : '%b %d') : format(heatYExtent[0] + datum.value * heatYSpan, '.4~g')"
+                "labelExpr": "HEAT_Y === 'time' ? utcFormat(heatYExtent[0] + datum.value * heatYSpan, heatYSpan > 3.2e10 ? '%b %Y' : heatYSpan < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(heatYExtent[0] + datum.value * heatYSpan, '.4~g')"
               }
             },
             "y2": {"field": "heat_y1"},
@@ -919,7 +919,7 @@
                 "title": {"expr": "VAR_LABEL[HEAT_X]"},
                 "values": {"expr": "heatXTicks"},
                 "labelOverlap": true,
-                "labelExpr": "HEAT_X === 'time' ? utcFormat(heatXExtent[0] + datum.value * heatXSpan, heatXSpan > 3.2e10 ? '%b %Y' : '%b %d') : format(heatXExtent[0] + datum.value * heatXSpan, '.4~g')"
+                "labelExpr": "HEAT_X === 'time' ? utcFormat(heatXExtent[0] + datum.value * heatXSpan, heatXSpan > 3.2e10 ? '%b %Y' : heatXSpan < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(heatXExtent[0] + datum.value * heatXSpan, '.4~g')"
               }
             },
             "x2": {"field": "heat_x1"},
@@ -930,7 +930,7 @@
               "axis": {
                 "title": {"expr": "VAR_LABEL[HEAT_Y]"},
                 "values": {"expr": "heatYTicks"},
-                "labelExpr": "HEAT_Y === 'time' ? utcFormat(heatYExtent[0] + datum.value * heatYSpan, heatYSpan > 3.2e10 ? '%b %Y' : '%b %d') : format(heatYExtent[0] + datum.value * heatYSpan, '.4~g')"
+                "labelExpr": "HEAT_Y === 'time' ? utcFormat(heatYExtent[0] + datum.value * heatYSpan, heatYSpan > 3.2e10 ? '%b %Y' : heatYSpan < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(heatYExtent[0] + datum.value * heatYSpan, '.4~g')"
               }
             },
             "y2": {"field": "heat_y1"},

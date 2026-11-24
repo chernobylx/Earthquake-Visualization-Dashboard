@@ -27,11 +27,11 @@ others.
   totals in view.
 - **A chart that redraws as you move its controls** — fifteen projections with zoom,
   spin, tilt and roll; the variable behind each point's size, colour and opacity; the
-  variable and bin count of each histogram; the heatmap's two axes, its grid, and the
-  statistic that colours a cell; the canvas, land and border colours. These are the
-  chart's own controls rather than the app's, so moving one redraws at once with no
-  trip to the server. On the orthographic, gnomonic and stereographic projections the
-  far side of the globe is hidden rather than drawn through.
+  bin count of each histogram and the variable of two of them; the heatmap's two axes,
+  its grid, and the statistic that colours a cell; the canvas, land and border colours.
+  These are the chart's own controls rather than the app's, so moving one redraws at
+  once with no trip to the server. On the orthographic, gnomonic and stereographic
+  projections the far side of the globe is hidden rather than drawn through.
 - **Every point identifies its event** — hover an earthquake for its place, its instant
   to the second in UTC, magnitude, depth, significance and coordinates to four
   decimals; click it to open its record on earthquake.usgs.gov in a new tab.
@@ -95,10 +95,10 @@ with Dash's debug tooling enabled.
 ## The marimo front-end
 
 The same `DataLoader` also drives a [marimo](https://marimo.io) notebook under `apps/`.
-Its chart is a different one: the Altair figure built by `DataVisualizer`, with pickers for
-which columns drive point size, colour and opacity, which pair the heatmap aggregates over,
-and which columns become filter histograms, and time bins sized to the span of the loaded
-data. The Dash app draws the hand-written spec instead:
+Its chart is a different one: the Altair figure built by `DataVisualizer`. It has pickers
+of its own for the same things, and unlike the Dash chart it takes any number of filter
+histograms over any numeric column; moving one rebuilds the figure in Python. The Dash app
+draws the hand-written spec instead:
 
 ```bash
 pixi run -e alt marimo-app      # read-only app mode
@@ -195,6 +195,12 @@ The notebook now hands back one URL per distinct frame, so they share a source, 
 `test_the_heatmap_and_the_map_read_the_same_dataset` guards it. Either way the symptom of
 losing it is a silently empty view, not a bad spec.
 
+**A quake with no value for the colour variable is grey.** USGS occasionally lists a quake
+with no depth or no magnitude. Colour by that variable and the map draws the quake grey;
+the histograms count it in their grey totals but not in their coloured bars, so a coloured
+bar can stand shorter than its total with nothing brushed. A quake with no value for the
+size or opacity variable is drawn at the bottom of that scale.
+
 ## Architecture
 
 The code is a small installable package under `src/earthquake_dashboard/`, in three
@@ -203,7 +209,7 @@ layers:
 | Module | Responsibility |
 |---|---|
 | `data_loader.py` | `RequestParams`, a validated dataclass mirroring the USGS query parameters, and `DataLoader`, which counts, queries, and preprocesses against the live API and returns a typed GeoDataFrame |
-| `spec.py` + `specs/linked_views.vl.json` | The Dash app's chart: a hand-written Vega-Lite template, and `build_spec`, which inlines the table's rows as its `eq` dataset — times as UTC epoch milliseconds, which its own date expressions need — and carries the camera over from the last view |
+| `spec.py` + `specs/linked_views.vl.json` | The Dash app's chart: a hand-written Vega-Lite template, and `build_spec`, which inlines the table's rows as its `eq` dataset — times as UTC epoch milliseconds, which its own date expressions need — and carries every control's value over from the last view |
 | `visualizer.py` | `DataVisualizer` checks the input frame's columns and dtypes, then composes the marimo notebook's Altair chart: world map plus earthquake layer, per-variable histogram selectors, and a heatmap, all wired through shared selections |
 | `app.py` + `pages/` | The multi-page Dash app — layout, widgets, and the callbacks connecting the query and the table to the chart |
 

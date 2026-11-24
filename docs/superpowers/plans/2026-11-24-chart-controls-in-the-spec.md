@@ -143,7 +143,7 @@ Until Task 4 lands, the brushes are `BRUSH_TIME`, `BRUSH_MAP` and `BRUSH_MAG`, a
 ```
 
 Heatmap `labelExpr`, per axis:
-`HEAT_{A} === 'time' ? utcFormat(heat{A}Extent[0] + datum.value * heat{A}Span, heat{A}Span > 3.2e10 ? '%b %Y' : '%b %d') : format(heat{A}Extent[0] + datum.value * heat{A}Span, '.4~g')`
+`HEAT_{A} === 'time' ? utcFormat(heat{A}Extent[0] + datum.value * heat{A}Span, heat{A}Span > 3.2e10 ? '%b %Y' : heat{A}Span < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(heat{A}Extent[0] + datum.value * heat{A}Span, '.4~g')`
 
 **Legend titles.** Every data-driven colour encoding carries the identical `"legend": {"title": {"signal": "VAR_LABEL[COLOR_VAR]"}}`, so the shared legend keeps one title. It is `signal`, not `expr`: Vega-Lite 5.20.1 hands a legend title's `expr` to Vega untranslated and the title reads "null" (found in Task 3). Axis titles take `expr`. Size and opacity use `SIZE_VAR` and `OPACITY_VAR` the same way.
 
