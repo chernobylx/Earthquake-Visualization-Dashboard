@@ -187,10 +187,8 @@
     {"name": "opacityFloor", "expr": "extent(pluck(data('eq'), OPACITY_VAR))[0] || 0"},
     {"name": "colourFloor", "expr": "extent(pluck(data('eq'), COLOR_VAR))[0] || 0"},
     {"name": "timeRaw", "expr": "extent(pluck(data('eq'), 'time'))"},
-    {
-      "name": "timeExtent",
-      "expr": "[utcOffset('date', timeRaw[0], -1), utcOffset('date', timeRaw[1], 1)]"
-    },
+    {"name": "timePad", "expr": "max((timeRaw[1] - timeRaw[0]) * 0.01, 1000)"},
+    {"name": "timeExtent", "expr": "[timeRaw[0] - timePad, timeRaw[1] + timePad]"},
     {"name": "timeSpan", "expr": "[+timeExtent[0], +timeExtent[1]]"},
     {"name": "hist1Extent", "expr": "extent(pluck(data('eq'), HIST1))"},
     {"name": "hist1Span", "expr": "(hist1Extent[1] - hist1Extent[0]) || 1"},

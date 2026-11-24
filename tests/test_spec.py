@@ -169,6 +169,17 @@ def test_time_bars_are_equal_slices_set_by_a_slider():
     assert brush['scale'] == {'type': 'utc', 'domain': {'expr': 'timeExtent'}}
 
 
+def test_the_time_axis_spans_the_quakes_not_whole_days():
+    """It was padded a UTC day each side, so a three-hour query drew two bars
+    in a three-day axis. Now it hugs the data, with a sliver of room so the
+    first and last quake are not on the frame -- and never zero wide.
+    """
+    params = {p['name']: p for p in load_template()['params']}
+    assert params['timePad']['expr'] == 'max((timeRaw[1] - timeRaw[0]) * 0.01, 1000)'
+    assert params['timeExtent']['expr'] == '[timeRaw[0] - timePad, timeRaw[1] + timePad]'
+    assert 'utcOffset' not in json.dumps(load_template())
+
+
 def test_time_bins_never_parse_a_date():
     """Rows carry epoch milliseconds; time() and timeOffset() read local time."""
     text = json.dumps(load_template())

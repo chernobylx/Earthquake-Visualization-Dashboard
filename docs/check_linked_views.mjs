@@ -545,6 +545,12 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   const ticks = axes(view, 'heat_view').labels.filter(l => !numeric(l));
   say(`heatmap time ticks over one day: ${ticks.join(', ')}`);
   if (ticks.length < 2 || new Set(ticks).size !== ticks.length) fail(`a one-day heatmap repeats its time labels: ${ticks.join(', ')}`);
+  // The time histogram spans the quakes, not the whole days they fall in.
+  const [from, to] = view.signal('timeExtent').map(d => +d);
+  const bars = items(view, 'time_all').length;
+  say(`one-day query: time axis spans ${((to - from) / 3600e3).toFixed(1)} h, ${bars} of 32 bars drawn`);
+  if (to - from > 25 * 3600e3) fail(`a one-day query drew a time axis ${((to - from) / 3600e3).toFixed(0)} hours long`);
+  if (bars < 30) fail(`a one-day query filled ${bars} of 32 time bars`);
 }
 
 // A query of one quake: every variable has no range at all.
