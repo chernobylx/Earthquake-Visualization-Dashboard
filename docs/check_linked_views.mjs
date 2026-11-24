@@ -30,8 +30,6 @@ const REPO = fileURLToPath(new URL('..', import.meta.url));
 const VEGA = process.env.VEGA || '5.30.0';
 const VEGA_LITE = process.env.VEGA_LITE || '5.20.1';
 const ROWS = 300;
-// Rows the synthetic query leaves blank, by column. See GEN.
-const BLANK = { time: 2 };
 
 const GEN = `
 import json, sys
@@ -51,6 +49,8 @@ df = pd.DataFrame({
 # USGS rows can lack a value; the chart has to leave such a row out of the view
 # that needs it without dropping it from the others.
 df.loc[[7, 99], 'time'] = pd.NaT
+df.loc[::50, 'depth'] = np.nan
+df.loc[::60, 'mag'] = np.nan
 print(json.dumps(build_spec(df)))
 `;
 
@@ -64,6 +64,8 @@ function buildSpec(n = ROWS) {
 
 console.log('building the spec');
 const spec = buildSpec();
+/** How many of the query's quakes have a value in every one of `columns`. */
+const having = (...columns) => spec.datasets.eq.filter(r => columns.every(c => r[c] != null)).length;
 
 let modules = process.env.VEGA_MODULES;
 if (!modules) {
@@ -127,15 +129,23 @@ function items(view, name) {
 const rowsIn = (view, name) =>
   items(view, name).reduce((sum, i) => sum + (i.datum.__count ?? i.datum.n), 0);
 
-function texts(view, role) {
+/** Every text drawn in `role` under `node`. */
+function texts(node, role) {
   const out = [];
-  walk(view.scenegraph().root, n => {
+  walk(node, n => {
     if (n.marktype === 'text' && n.role === role) for (const i of n.items) out.push(String(i.text));
   });
   return out;
 }
-const axisTitles = view => texts(view, 'axis-title');
-const legendTitles = view => texts(view, 'legend-title');
+const legendTitles = view => texts(view.scenegraph().root, 'legend-title');
+
+/** The titles and tick labels of the axes of the view called `name`. */
+function axes(view, name) {
+  let group;
+  walk(view.scenegraph().root, n => { if (n.marktype === 'group' && n.name === `${name}_group`) group = n; });
+  if (!group) throw new Error(`no view named ${name}`);
+  return { titles: texts(group, 'axis-title'), labels: texts(group, 'axis-label') };
+}
 
 /** The compiled spec's layer names, and the dataset each one's marks read. */
 function layersOf(compiled) {
@@ -224,7 +234,7 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   const [chosen, of] = setMapBrush(view, compiled);
   await view.runAsync();
   const after = count();
-  say(`map brush on ${chosen} of ${of} points:`);
+  say(`map brush on ${chosen} of ${of} points, ${FILTERED.length} coloured layers:`);
   for (const name of [...FILTERED, ...ALL]) {
     const [b, a] = [before[name], after[name]];
     say(`  ${name.padEnd(15)} ${String(b).padStart(5)} -> ${String(a).padStart(5)}`);
@@ -241,10 +251,14 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   const [t0, t1] = view.signal('timeExtent').map(d => +d);
   setMapBrush(view, compiled);
   setBrush(view, 'BRUSH_TIME', 'time_brush', 'time', t0 + (t1 - t0) / 4, t1 - (t1 - t0) / 4);
+  setBrush(view, 'BRUSH_HIST1', 'hist1_brush', 'hist1_norm', 0.2, 0.7);
+  setBrush(view, 'BRUSH_HIST2', 'hist2_brush', 'hist2_norm', 0.1, 0.9);
   await view.runAsync();
   const stores = compiled.data.map(d => d.name).filter(n => n.endsWith('_store'));
   const held = () => JSON.stringify(stores.map(s => view.data(s).map(t => t._vgsid_ ?? t.values)));
   const before = held();
+  if (view.data(stores[0]).length === 0 || stores.some(s => view.data(s).length === 0))
+    fail('the brush-survival check left a brush unset');
   const bound = spec.params.filter(p => p.bind);
   const culprits = [];
   for (const param of bound) {
@@ -259,7 +273,7 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
 { // The time histogram: equal slices, as many as the slider says.
   const view = await open(compiled, FLAT);
   const bars = () => items(view, 'time_all');
-  const dated = ROWS - BLANK.time;
+  const dated = having('time');
   const seen = [];
   for (const bins of [32, 8, 1]) {
     await set(view, { time_bins: bins });
@@ -298,6 +312,75 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   await expect({ SIZE_EXP: 3 }, 'size', 'size');
   await expect({ OPACITY_VAR: 'depth' }, 'opacity', 'opacity');
   say(`point pickers: ${moved.join(', ')} each redrew ${points().length} points; legends ${retitled.join(' | ')}`);
+}
+
+{ // The two histograms: any variable, any bin count, each with its own brush.
+  const view = await open(compiled, FLAT);
+  const same = (got, want, what) => { if (got !== want) fail(`${what}: ${got}, expected ${want}`); };
+  // A quake missing a value is left out of the histogram of that value only.
+  same(rowsIn(view, 'hist1_all'), having('mag'), 'quakes in the magnitude histogram');
+  same(rowsIn(view, 'hist2_all'), having('depth'), 'quakes in the depth histogram');
+  same(rowsIn(view, 'time_all'), having('time'), 'quakes in the time histogram');
+
+  const seen = [];
+  for (const bins of [10, 5, 1]) {
+    await set(view, { hist1_bins: bins });
+    seen.push(items(view, 'hist1_all').length);
+    if (seen.at(-1) > bins) fail(`hist1_bins = ${bins} drew ${seen.at(-1)} bars`);
+    same(rowsIn(view, 'hist1_all'), having('mag'), `quakes in histogram 1 at ${bins} bins`);
+  }
+  const [only] = items(view, 'hist1_all');
+  // One bin spans the axis: the 500 px plot less Vega-Lite's 5 px of scale
+  // padding at each end and 1 px of bin spacing.
+  if (seen[2] !== 1 || Math.abs(only.width - 489) > 1) fail(`one bin drew ${seen[2]} bars, the first ${only.width} wide`);
+  await set(view, { hist1_bins: 10 });
+
+  const before = axes(view, 'hist1_view');
+  await set(view, { HIST1: 'depth' });
+  const after = axes(view, 'hist1_view');
+  if (!before.titles.includes('Magnitude') || !after.titles.includes('Depth (km)'))
+    fail(`histogram 1 was titled ${before.titles} then ${after.titles}`);
+  if (JSON.stringify(before.labels) === JSON.stringify(after.labels)) fail('switching histogram 1 left its tick labels as they were');
+  same(rowsIn(view, 'hist1_all'), having('depth'), 'quakes in histogram 1 once it shows depth');
+  await set(view, { HIST1: 'mag' });
+  say(`histograms: ${seen.join(', ')} bars at 10, 5, 1 bins; titles ${before.titles[0]} -> ${after.titles[0]}; ` +
+      `ticks ${before.labels.filter(l => l !== '0').slice(0, 3).join(' ')} -> ${after.labels.filter(l => l !== '0').slice(0, 3).join(' ')}`);
+
+  // A brush on histogram 1 filters the other views.
+  const others = ['time_filtered', 'hist2_filtered', 'heat_filtered'];
+  const unbrushed = others.map(n => rowsIn(view, n));
+  setBrush(view, 'BRUSH_HIST1', 'hist1_brush', 'hist1_norm', 0, 0.5);
+  await view.runAsync();
+  others.forEach((name, i) => {
+    const now = rowsIn(view, name);
+    if (!(now < unbrushed[i]) || now === 0) fail(`a brush on histogram 1 took ${name} from ${unbrushed[i]} to ${now}`);
+  });
+  say(`brush on the lower half of histogram 1: ${others.map((n, i) => `${n} ${unbrushed[i]} -> ${rowsIn(view, n)}`).join(', ')}`);
+
+  // A blank value is never inside a brush, even one that starts at 0.
+  const whole = await open(compiled, FLAT);
+  setBrush(whole, 'BRUSH_HIST2', 'hist2_brush', 'hist2_norm', 0, 1);
+  await whole.runAsync();
+  same(rowsIn(whole, 'hist1_filtered'), having('mag', 'depth'), 'quakes in histogram 1 under a full-width depth brush');
+}
+
+// A query of one quake: every variable has no range at all.
+const lone = structuredClone(spec);
+lone.datasets.eq = [spec.datasets.eq.find(r => Object.values(r).every(v => v != null))];
+const loneCompiled = compile(lone);
+{
+  const logged = errors.length;
+  const view = await open(loneCompiled, FLAT);
+  for (const name of ['hist1_all', 'hist2_all']) {
+    const bars = items(view, name);
+    if (bars.length !== 1 || ![bars[0].x, bars[0].width].every(Number.isFinite) || !(bars[0].width > 0))
+      fail(`one quake drew ${bars.length} bars in ${name} (x ${bars[0]?.x}, width ${bars[0]?.width})`);
+  }
+  const labels = [...axes(view, 'hist1_view').labels, ...axes(view, 'hist2_view').labels];
+  const numeric = labels.filter(l => Number.isFinite(Number(l)));
+  if (numeric.length !== labels.length) fail(`one quake labelled a histogram axis ${labels.join(' ')}`);
+  if (errors.length > logged) fail('one quake made the dataflow log errors');
+  say(`one quake: one bar in each histogram, ${labels.length} finite tick labels`);
 }
 
 const noisy = warnings.filter(w => !/aggregate function|Cannot project a selection on encoding channel "y"/.test(w));

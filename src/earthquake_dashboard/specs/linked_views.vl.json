@@ -111,17 +111,63 @@
       "bind": {"input": "range", "name": "Time bins", "min": 1, "max": 100, "step": 1}
     },
     {
-      "name": "mag_bins",
-      "value": 10,
-      "bind": {"input": "range", "name": "Magnitude bins", "min": 1, "max": 20, "step": 1}
+      "name": "HIST1",
+      "value": "mag",
+      "bind": {
+        "input": "select",
+        "name": "Histogram 1",
+        "options": ["mag", "depth", "sig", "lat", "lon"],
+        "labels": ["Magnitude", "Depth", "Significance", "Latitude", "Longitude"]
+      }
     },
-    {"name": "magExtent", "expr": "extent(pluck(data('eq'), 'mag'))"},
+    {
+      "name": "hist1_bins",
+      "value": 10,
+      "bind": {"input": "range", "name": "Histogram 1 bins", "min": 1, "max": 20, "step": 1}
+    },
+    {
+      "name": "HIST2",
+      "value": "depth",
+      "bind": {
+        "input": "select",
+        "name": "Histogram 2",
+        "options": ["mag", "depth", "sig", "lat", "lon"],
+        "labels": ["Magnitude", "Depth", "Significance", "Latitude", "Longitude"]
+      }
+    },
+    {
+      "name": "hist2_bins",
+      "value": 10,
+      "bind": {"input": "range", "name": "Histogram 2 bins", "min": 1, "max": 20, "step": 1}
+    },
     {"name": "timeRaw", "expr": "extent(pluck(data('eq'), 'time'))"},
     {
       "name": "timeExtent",
       "expr": "[utcOffset('date', timeRaw[0], -1), utcOffset('date', timeRaw[1], 1)]"
     },
-    {"name": "timeSpan", "expr": "[+timeExtent[0], +timeExtent[1]]"}
+    {"name": "timeSpan", "expr": "[+timeExtent[0], +timeExtent[1]]"},
+    {"name": "hist1Extent", "expr": "extent(pluck(data('eq'), HIST1))"},
+    {"name": "hist1Span", "expr": "(hist1Extent[1] - hist1Extent[0]) || 1"},
+    {"name": "hist1TickBase", "expr": "pow(10, floor(log(hist1Span / 6) / LN10))"},
+    {
+      "name": "hist1TickStep",
+      "expr": "(hist1Span / 6 / hist1TickBase < 1.5 ? 1 : hist1Span / 6 / hist1TickBase < 3.5 ? 2 : hist1Span / 6 / hist1TickBase < 7.5 ? 5 : 10) * hist1TickBase"
+    },
+    {
+      "name": "hist1Ticks",
+      "expr": "sequence((ceil(hist1Extent[0] / hist1TickStep - 1e-9) * hist1TickStep - hist1Extent[0]) / hist1Span, 1 + 1e-9, hist1TickStep / hist1Span)"
+    },
+    {"name": "hist2Extent", "expr": "extent(pluck(data('eq'), HIST2))"},
+    {"name": "hist2Span", "expr": "(hist2Extent[1] - hist2Extent[0]) || 1"},
+    {"name": "hist2TickBase", "expr": "pow(10, floor(log(hist2Span / 6) / LN10))"},
+    {
+      "name": "hist2TickStep",
+      "expr": "(hist2Span / 6 / hist2TickBase < 1.5 ? 1 : hist2Span / 6 / hist2TickBase < 3.5 ? 2 : hist2Span / 6 / hist2TickBase < 7.5 ? 5 : 10) * hist2TickBase"
+    },
+    {
+      "name": "hist2Ticks",
+      "expr": "sequence((ceil(hist2Extent[0] / hist2TickStep - 1e-9) * hist2TickStep - hist2Extent[0]) / hist2Span, 1 + 1e-9, hist2TickStep / hist2Span)"
+    }
   ],
   "hconcat": [
     {
@@ -191,6 +237,14 @@
                   "calculate": "utcFormat(toDate(datum.time), '%Y-%m-%d %H:%M:%S') + ' UTC'",
                   "as": "_utc_time"
                 },
+                {
+                  "calculate": "isValid(datum[HIST1]) ? (datum[HIST1] - hist1Extent[0]) / hist1Span : NaN",
+                  "as": "hist1_norm"
+                },
+                {
+                  "calculate": "isValid(datum[HIST2]) ? (datum[HIST2] - hist2Extent[0]) / hist2Span : NaN",
+                  "as": "hist2_norm"
+                },
                 {"calculate": "datum[SIZE_VAR]", "as": "size_value"},
                 {"calculate": "datum[OPACITY_VAR]", "as": "opacity_value"},
                 {"calculate": "datum[COLOR_VAR]", "as": "color_value"}
@@ -222,8 +276,9 @@
                     "test": {
                       "and": [
                         {"param": "BRUSH_MAP"},
-                        {"param": "BRUSH_MAG"},
-                        {"param": "BRUSH_TIME"}
+                        {"param": "BRUSH_TIME"},
+                        {"param": "BRUSH_HIST1"},
+                        {"param": "BRUSH_HIST2"}
                       ]
                     },
                     "field": "color_value",
@@ -253,6 +308,7 @@
           "vconcat": [
             {
               "description": "Time View",
+              "name": "time_view",
               "height": 50,
               "width": 500,
               "layer": [
@@ -328,9 +384,18 @@
                     {
                       "filter": "datum.transformed_lat >= (PROJECTION === 'orthographic' ? 0 : (PROJECTION === 'gnomonic' ? 30 : (PROJECTION === 'stereographic' ? -52 : -90)))"
                     },
+                    {
+                      "calculate": "isValid(datum[HIST1]) ? (datum[HIST1] - hist1Extent[0]) / hist1Span : NaN",
+                      "as": "hist1_norm"
+                    },
+                    {
+                      "calculate": "isValid(datum[HIST2]) ? (datum[HIST2] - hist2Extent[0]) / hist2Span : NaN",
+                      "as": "hist2_norm"
+                    },
                     {"filter": {"param": "BRUSH_TIME"}},
                     {"filter": {"param": "BRUSH_MAP"}},
-                    {"filter": {"param": "BRUSH_MAG"}},
+                    {"filter": {"param": "BRUSH_HIST1"}},
+                    {"filter": {"param": "BRUSH_HIST2"}},
                     {"filter": "isValid(datum.time)"},
                     {
                       "calculate": "(timeSpan[1] - timeSpan[0]) / time_bins",
@@ -368,31 +433,42 @@
               ]
             },
             {
-              "description": "Mag View",
+              "description": "Histogram 1 View",
+              "name": "hist1_view",
               "height": 50,
               "width": 500,
               "layer": [
                 {
-                  "description": "Mag Hist Invisible",
-                  "name": "mag_brush",
+                  "description": "Histogram 1 Invisible",
+                  "name": "hist1_brush",
                   "data": {"name": "eq"},
+                  "transform": [
+                    {
+                      "calculate": "isValid(datum[HIST1]) ? (datum[HIST1] - hist1Extent[0]) / hist1Span : NaN",
+                      "as": "hist1_norm"
+                    }
+                  ],
                   "params": [
                     {
-                      "name": "BRUSH_MAG",
+                      "name": "BRUSH_HIST1",
                       "select": {
                         "type": "interval",
                         "encodings": ["x"],
-                        "fields": ["mag"]
+                        "fields": ["hist1_norm"]
                       }
                     }
                   ],
                   "mark": "bar",
                   "encoding": {
                     "x": {
-                      "field": "mag",
+                      "field": "hist1_norm",
                       "type": "quantitative",
-                      "title": "mag (binned)",
-                      "scale": {"domain": {"expr": "magExtent"}}
+                      "scale": {"domain": [0, 1], "nice": false},
+                      "axis": {
+                        "title": {"expr": "VAR_LABEL[HIST1]"},
+                        "values": {"expr": "hist1Ticks"},
+                        "labelExpr": "format(hist1Extent[0] + datum.value * hist1Span, '.4~g')"
+                      }
                     },
                     "y": {
                       "field": "*",
@@ -405,56 +481,43 @@
                   }
                 },
                 {
-                  "description": "Mag Hist Static",
-                  "name": "mag_all",
+                  "description": "Histogram 1 Static",
+                  "name": "hist1_all",
                   "data": {"name": "eq"},
                   "transform": [
-                    {"filter": "isValid(datum.mag)"},
                     {
-                      "calculate": "(magExtent[1] - magExtent[0]) / mag_bins",
-                      "as": "mag_step"
+                      "calculate": "isValid(datum[HIST1]) ? (datum[HIST1] - hist1Extent[0]) / hist1Span : NaN",
+                      "as": "hist1_norm"
                     },
+                    {"filter": "isValid(datum.hist1_norm)"},
                     {
-                      "calculate": "magExtent[0] + min(floor((datum.mag - magExtent[0]) / datum.mag_step), mag_bins - 1) * datum.mag_step",
-                      "as": "mag_bin_start"
+                      "calculate": "min(floor(datum.hist1_norm * hist1_bins), hist1_bins - 1) / hist1_bins",
+                      "as": "bin_start"
                     },
-                    {
-                      "calculate": "datum.mag_bin_start + datum.mag_step",
-                      "as": "mag_bin_end"
-                    }
+                    {"calculate": "datum.bin_start + 1 / hist1_bins", "as": "bin_end"}
                   ],
                   "mark": "bar",
                   "encoding": {
                     "x": {
-                      "field": "mag_bin_start",
+                      "field": "bin_start",
                       "bin": {"binned": true},
-                      "title": "mag (binned)",
-                      "scale": {"domain": {"expr": "magExtent"}}
+                      "scale": {"domain": [0, 1], "nice": false},
+                      "axis": {
+                        "title": {"expr": "VAR_LABEL[HIST1]"},
+                        "values": {"expr": "hist1Ticks"},
+                        "labelExpr": "format(hist1Extent[0] + datum.value * hist1Span, '.4~g')"
+                      }
                     },
-                    "x2": {"field": "mag_bin_end"},
+                    "x2": {"field": "bin_end"},
                     "y": {"aggregate": "count", "title": "count"},
-                    "color": {"value": "grey"},
-                    "opacity": {"value": 1}
+                    "color": {"value": "grey"}
                   }
                 },
                 {
-                  "description": "Mag Hist Filtered",
-                  "name": "mag_filtered",
+                  "description": "Histogram 1 Filtered",
+                  "name": "hist1_filtered",
                   "data": {"name": "eq"},
                   "transform": [
-                    {"filter": "isValid(datum.mag)"},
-                    {
-                      "calculate": "(magExtent[1] - magExtent[0]) / mag_bins",
-                      "as": "mag_step"
-                    },
-                    {
-                      "calculate": "magExtent[0] + min(floor((datum.mag - magExtent[0]) / datum.mag_step), mag_bins - 1) * datum.mag_step",
-                      "as": "mag_bin_start"
-                    },
-                    {
-                      "calculate": "datum.mag_bin_start + datum.mag_step",
-                      "as": "mag_bin_end"
-                    },
                     {
                       "calculate": "asin(clamp(sin(datum.lat * PI / 180) * sin(-rotate1 * PI / 180) + cos(datum.lat * PI / 180) * cos(-rotate1 * PI / 180) * cos((datum.lon + rotate0) * PI / 180), -1, 1)) * 180 / PI",
                       "as": "transformed_lat"
@@ -462,20 +525,176 @@
                     {
                       "filter": "datum.transformed_lat >= (PROJECTION === 'orthographic' ? 0 : (PROJECTION === 'gnomonic' ? 30 : (PROJECTION === 'stereographic' ? -52 : -90)))"
                     },
+                    {
+                      "calculate": "isValid(datum[HIST1]) ? (datum[HIST1] - hist1Extent[0]) / hist1Span : NaN",
+                      "as": "hist1_norm"
+                    },
+                    {
+                      "calculate": "isValid(datum[HIST2]) ? (datum[HIST2] - hist2Extent[0]) / hist2Span : NaN",
+                      "as": "hist2_norm"
+                    },
                     {"filter": {"param": "BRUSH_TIME"}},
                     {"filter": {"param": "BRUSH_MAP"}},
-                    {"filter": {"param": "BRUSH_MAG"}},
+                    {"filter": {"param": "BRUSH_HIST1"}},
+                    {"filter": {"param": "BRUSH_HIST2"}},
+                    {"filter": "isValid(datum.hist1_norm)"},
+                    {
+                      "calculate": "min(floor(datum.hist1_norm * hist1_bins), hist1_bins - 1) / hist1_bins",
+                      "as": "bin_start"
+                    },
+                    {"calculate": "datum.bin_start + 1 / hist1_bins", "as": "bin_end"},
                     {"calculate": "datum[COLOR_VAR]", "as": "color_value"}
                   ],
                   "mark": "bar",
                   "encoding": {
                     "x": {
-                      "field": "mag_bin_start",
+                      "field": "bin_start",
                       "bin": {"binned": true},
-                      "title": "mag (binned)",
-                      "scale": {"domain": {"expr": "magExtent"}}
+                      "scale": {"domain": [0, 1], "nice": false},
+                      "axis": {
+                        "title": {"expr": "VAR_LABEL[HIST1]"},
+                        "values": {"expr": "hist1Ticks"},
+                        "labelExpr": "format(hist1Extent[0] + datum.value * hist1Span, '.4~g')"
+                      }
                     },
-                    "x2": {"field": "mag_bin_end"},
+                    "x2": {"field": "bin_end"},
+                    "y": {"aggregate": "count", "title": "count"},
+                    "color": {
+                      "field": "color_value",
+                      "type": "quantitative",
+                      "scale": {"scheme": {"name": "magma", "extent": [0.2, 1]}},
+                      "legend": {"title": {"signal": "VAR_LABEL[COLOR_VAR]"}}
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "description": "Histogram 2 View",
+              "name": "hist2_view",
+              "height": 50,
+              "width": 500,
+              "layer": [
+                {
+                  "description": "Histogram 2 Invisible",
+                  "name": "hist2_brush",
+                  "data": {"name": "eq"},
+                  "transform": [
+                    {
+                      "calculate": "isValid(datum[HIST2]) ? (datum[HIST2] - hist2Extent[0]) / hist2Span : NaN",
+                      "as": "hist2_norm"
+                    }
+                  ],
+                  "params": [
+                    {
+                      "name": "BRUSH_HIST2",
+                      "select": {
+                        "type": "interval",
+                        "encodings": ["x"],
+                        "fields": ["hist2_norm"]
+                      }
+                    }
+                  ],
+                  "mark": "bar",
+                  "encoding": {
+                    "x": {
+                      "field": "hist2_norm",
+                      "type": "quantitative",
+                      "scale": {"domain": [0, 1], "nice": false},
+                      "axis": {
+                        "title": {"expr": "VAR_LABEL[HIST2]"},
+                        "values": {"expr": "hist2Ticks"},
+                        "labelExpr": "format(hist2Extent[0] + datum.value * hist2Span, '.4~g')"
+                      }
+                    },
+                    "y": {
+                      "field": "*",
+                      "type": "quantitative",
+                      "aggregate": "count",
+                      "title": "count"
+                    },
+                    "color": {"value": "grey"},
+                    "opacity": {"value": 0}
+                  }
+                },
+                {
+                  "description": "Histogram 2 Static",
+                  "name": "hist2_all",
+                  "data": {"name": "eq"},
+                  "transform": [
+                    {
+                      "calculate": "isValid(datum[HIST2]) ? (datum[HIST2] - hist2Extent[0]) / hist2Span : NaN",
+                      "as": "hist2_norm"
+                    },
+                    {"filter": "isValid(datum.hist2_norm)"},
+                    {
+                      "calculate": "min(floor(datum.hist2_norm * hist2_bins), hist2_bins - 1) / hist2_bins",
+                      "as": "bin_start"
+                    },
+                    {"calculate": "datum.bin_start + 1 / hist2_bins", "as": "bin_end"}
+                  ],
+                  "mark": "bar",
+                  "encoding": {
+                    "x": {
+                      "field": "bin_start",
+                      "bin": {"binned": true},
+                      "scale": {"domain": [0, 1], "nice": false},
+                      "axis": {
+                        "title": {"expr": "VAR_LABEL[HIST2]"},
+                        "values": {"expr": "hist2Ticks"},
+                        "labelExpr": "format(hist2Extent[0] + datum.value * hist2Span, '.4~g')"
+                      }
+                    },
+                    "x2": {"field": "bin_end"},
+                    "y": {"aggregate": "count", "title": "count"},
+                    "color": {"value": "grey"}
+                  }
+                },
+                {
+                  "description": "Histogram 2 Filtered",
+                  "name": "hist2_filtered",
+                  "data": {"name": "eq"},
+                  "transform": [
+                    {
+                      "calculate": "asin(clamp(sin(datum.lat * PI / 180) * sin(-rotate1 * PI / 180) + cos(datum.lat * PI / 180) * cos(-rotate1 * PI / 180) * cos((datum.lon + rotate0) * PI / 180), -1, 1)) * 180 / PI",
+                      "as": "transformed_lat"
+                    },
+                    {
+                      "filter": "datum.transformed_lat >= (PROJECTION === 'orthographic' ? 0 : (PROJECTION === 'gnomonic' ? 30 : (PROJECTION === 'stereographic' ? -52 : -90)))"
+                    },
+                    {
+                      "calculate": "isValid(datum[HIST1]) ? (datum[HIST1] - hist1Extent[0]) / hist1Span : NaN",
+                      "as": "hist1_norm"
+                    },
+                    {
+                      "calculate": "isValid(datum[HIST2]) ? (datum[HIST2] - hist2Extent[0]) / hist2Span : NaN",
+                      "as": "hist2_norm"
+                    },
+                    {"filter": {"param": "BRUSH_TIME"}},
+                    {"filter": {"param": "BRUSH_MAP"}},
+                    {"filter": {"param": "BRUSH_HIST1"}},
+                    {"filter": {"param": "BRUSH_HIST2"}},
+                    {"filter": "isValid(datum.hist2_norm)"},
+                    {
+                      "calculate": "min(floor(datum.hist2_norm * hist2_bins), hist2_bins - 1) / hist2_bins",
+                      "as": "bin_start"
+                    },
+                    {"calculate": "datum.bin_start + 1 / hist2_bins", "as": "bin_end"},
+                    {"calculate": "datum[COLOR_VAR]", "as": "color_value"}
+                  ],
+                  "mark": "bar",
+                  "encoding": {
+                    "x": {
+                      "field": "bin_start",
+                      "bin": {"binned": true},
+                      "scale": {"domain": [0, 1], "nice": false},
+                      "axis": {
+                        "title": {"expr": "VAR_LABEL[HIST2]"},
+                        "values": {"expr": "hist2Ticks"},
+                        "labelExpr": "format(hist2Extent[0] + datum.value * hist2Span, '.4~g')"
+                      }
+                    },
+                    "x2": {"field": "bin_end"},
                     "y": {"aggregate": "count", "title": "count"},
                     "color": {
                       "field": "color_value",
@@ -493,6 +712,7 @@
     },
     {
       "description": "Heatmap",
+      "name": "heat_view",
       "layer": [
         {
           "description": "heatmap static",
@@ -531,9 +751,18 @@
             {
               "filter": "datum.transformed_lat >= (PROJECTION === 'orthographic' ? 0 : (PROJECTION === 'gnomonic' ? 30 : (PROJECTION === 'stereographic' ? -52 : -90)))"
             },
+            {
+              "calculate": "isValid(datum[HIST1]) ? (datum[HIST1] - hist1Extent[0]) / hist1Span : NaN",
+              "as": "hist1_norm"
+            },
+            {
+              "calculate": "isValid(datum[HIST2]) ? (datum[HIST2] - hist2Extent[0]) / hist2Span : NaN",
+              "as": "hist2_norm"
+            },
             {"filter": {"param": "BRUSH_TIME"}},
             {"filter": {"param": "BRUSH_MAP"}},
-            {"filter": {"param": "BRUSH_MAG"}},
+            {"filter": {"param": "BRUSH_HIST1"}},
+            {"filter": {"param": "BRUSH_HIST2"}},
             {"calculate": "datum[COLOR_VAR]", "as": "color_value"}
           ],
           "mark": {"type": "rect"},

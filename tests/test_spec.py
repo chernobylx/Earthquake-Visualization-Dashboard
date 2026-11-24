@@ -322,7 +322,7 @@ def test_every_data_colour_uses_trimmed_magma_on_the_picked_variable():
         for definition in (colour, colour.get('condition', {})):
             if 'field' in definition:
                 colours.append((node.get('name'), definition))
-    assert len(colours) == 4, [d for d, _ in colours]
+    assert len(colours) == 5, [d for d, _ in colours]
     for name, definition in colours:
         assert definition['field'] == 'color_value', name
         assert definition.get('scale', {}).get('scheme') == MAGMA, name
@@ -361,3 +361,57 @@ def test_the_point_keeps_its_link_and_tooltip():
     enc = layer(load_template(), 'map_points')['encoding']
     assert enc['href'] == {'field': 'url', 'type': 'nominal'}
     assert [t['title'] for t in enc['tooltip']][:2] == ['Location', 'Time (UTC)']
+
+
+HIST_VARS = ['mag', 'depth', 'sig', 'lat', 'lon']
+BRUSHES = ['BRUSH_TIME', 'BRUSH_MAP', 'BRUSH_HIST1', 'BRUSH_HIST2']
+VISIBLE = 'datum.transformed_lat >= (PROJECTION'
+
+
+def position(transforms, predicate):
+    return next(i for i, t in enumerate(transforms) if predicate(t))
+
+
+def test_two_histograms_each_pick_a_variable_and_a_bin_count():
+    spec = load_template()
+    params = {p['name']: p for p in spec['params']}
+    for n, default in ((1, 'mag'), (2, 'depth')):
+        assert params[f'HIST{n}']['value'] == default
+        assert params[f'HIST{n}']['bind']['options'] == HIST_VARS
+        assert params[f'hist{n}_bins']['value'] == 10
+        brush = layer(spec, f'hist{n}_brush')['params'][0]
+        assert brush == {'name': f'BRUSH_HIST{n}', 'select': {
+            'type': 'interval', 'encodings': ['x'], 'fields': [f'hist{n}_norm']}}
+        # A fixed domain: switching the variable or the bins cannot move the brush.
+        assert layer(spec, f'hist{n}_brush')['encoding']['x']['scale'] == {
+            'domain': [0, 1], 'nice': False}
+        assert layer(spec, f'hist{n}_all')['encoding']['color'] == {'value': 'grey'}
+        coloured = layer(spec, f'hist{n}_filtered')['encoding']
+        assert coloured['color']['field'] == 'color_value'
+        assert coloured['x']['scale'] == {'domain': [0, 1], 'nice': False}
+
+
+def test_the_magnitude_only_histogram_is_gone():
+    text = json.dumps(load_template())
+    for gone in ('mag_bins', 'magExtent', 'BRUSH_MAG'):
+        assert gone not in text
+
+
+def test_every_coloured_layer_filters_by_visibility_then_all_four_brushes():
+    """In this order, and before any aggregate: the map brush matches rows by
+    Vega's internal id, which an aggregate throws away.
+    """
+    spec = load_template()
+    for name in ('time_filtered', 'hist1_filtered', 'hist2_filtered', 'heat_filtered'):
+        ts = layer(spec, name)['transform']
+        visible = position(ts, lambda t: str(t.get('filter', '')).startswith(VISIBLE))
+        norms = [position(ts, lambda t, f=f: t.get('as') == f) for f in ('hist1_norm', 'hist2_norm')]
+        brushes = [position(ts, lambda t, b=b: t.get('filter') == {'param': b}) for b in BRUSHES]
+        assert visible < min(norms) and max(norms) < min(brushes), name
+        aggregates = [i for i, t in enumerate(ts) if 'aggregate' in t]
+        assert all(i > max(brushes) for i in aggregates), name
+
+
+def test_a_point_is_coloured_only_inside_all_four_brushes():
+    test = layer(load_template(), 'map_points')['encoding']['color']['condition']['test']
+    assert sorted(p['param'] for p in test['and']) == sorted(BRUSHES)
