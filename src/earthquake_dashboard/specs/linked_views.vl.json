@@ -16,7 +16,7 @@
   "params": [
     {
       "name": "PROJECTION",
-      "value": "gnomonic",
+      "value": "orthographic",
       "bind": {
         "input": "select",
         "name": "Projection",
@@ -41,7 +41,7 @@
     },
     {
       "name": "zoom",
-      "value": 200,
+      "value": 150,
       "bind": {"input": "range", "name": "Zoom", "min": 10, "max": 1000, "step": 1}
     },
     {
@@ -69,12 +69,7 @@
     {
       "name": "timeExtent",
       "expr": "[utcOffset('date', timeRaw[0], -1), utcOffset('date', timeRaw[1], 1)]"
-    },
-    {
-      "name": "VAR",
-      "value": "mag"
-    },
-    {"name": "varExtent", "expr": "extent(pluck(data('eq'), VAR))"}
+    }
   ],
   "hconcat": [
     {
@@ -97,6 +92,7 @@
             },
             {
               "description": "Geoshape",
+              "name": "land",
               "data": {
                 "url": "https://cdn.jsdelivr.net/npm/vega-datasets@v1.29.0/data/world-110m.json",
                 "format": {"type": "topojson", "feature": "countries"}
@@ -129,6 +125,7 @@
             },
             {
               "description": "Scatterplot",
+              "name": "map_points",
               "data": {"name": "eq"},
               "transform": [
                 {
@@ -194,6 +191,7 @@
               "layer": [
                 {
                   "description": "Time Hist Invisible",
+                  "name": "time_brush",
                   "data": {"name": "eq"},
                   "params": [
                     {
@@ -220,6 +218,7 @@
                 },
                 {
                   "description": "Time Hist Static",
+                  "name": "time_all",
                   "data": {"name": "eq"},
                   "mark": "bar",
                   "encoding": {
@@ -235,6 +234,7 @@
                 },
                 {
                   "description": "Time Hist Filtered",
+                  "name": "time_filtered",
                   "data": {"name": "eq"},
                   "transform": [
                     {
@@ -269,6 +269,7 @@
               "layer": [
                 {
                   "description": "Mag Hist Invisible",
+                  "name": "mag_brush",
                   "data": {"name": "eq"},
                   "params": [
                     {
@@ -300,6 +301,7 @@
                 },
                 {
                   "description": "Mag Hist Static",
+                  "name": "mag_all",
                   "data": {"name": "eq"},
                   "transform": [
                     {"filter": "isValid(datum.mag)"},
@@ -332,6 +334,7 @@
                 },
                 {
                   "description": "Mag Hist Filtered",
+                  "name": "mag_filtered",
                   "data": {"name": "eq"},
                   "transform": [
                     {"filter": "isValid(datum.mag)"},
@@ -382,6 +385,7 @@
       "layer": [
         {
           "description": "heatmap static",
+          "name": "heat_all",
           "data": {"name": "eq"},
           "height": 600,
           "mark": "rect",
@@ -406,6 +410,7 @@
         },
         {
           "description": "heatmap filtered",
+          "name": "heat_filtered",
           "data": {"name": "eq"},
           "transform": [
             {

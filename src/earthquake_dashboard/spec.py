@@ -8,8 +8,8 @@ one thing Python still has to do is put the query's rows into it.
 Dash sends the result to dash-vega-components, which tears the whole view
 down and builds a new one whenever its spec differs at all. A new spec is
 therefore expensive -- it clears every brush -- so refresh() sends one only
-when the *rows* change. Comparing specs would not do: the camera the user has
-just moved is written into each new spec, so two specs over identical rows
+when the *rows* change. Comparing specs would not do: the controls the user
+has just moved are written into each new spec, so two specs over identical rows
 differ the moment a slider has been touched, and a table sort would rebuild.
 """
 import copy
@@ -25,10 +25,6 @@ import pandas as pd
 # the flattened Plotly Cloud bundle, where this file sits at the bundle root.
 TEMPLATE_PATH = Path(__file__).parent / 'specs' / 'linked_views.vl.json'
 
-# Bound params whose current value survives a data refresh. dash-vega-components
-# reports them back through signalData when they are listed in signalsToObserve.
-CAMERA_PARAMS = ('PROJECTION', 'zoom', 'rotate0', 'rotate1', 'rotate2', 'mag_bins', 'VAR')
-
 # The columns the template reads. Every table filter re-sends the rows, so the
 # rest -- tsunami, cdi, alert -- would only be payload.
 KEPT_COLUMNS = ('time', 'place', 'lat', 'lon', 'mag', 'depth', 'sig', 'url')
@@ -42,6 +38,14 @@ def _template_text() -> str:
 def load_template() -> dict:
     """A fresh copy of the template, safe to modify."""
     return json.loads(_template_text())
+
+
+# Every param the template binds to an input: the chart's controls. Their
+# current values survive a data refresh -- dash-vega-components reports them
+# back through signalData when they are listed in signalsToObserve. Read from
+# the template, so a control added there cannot be left off this list.
+BOUND_PARAMS: tuple[str, ...] = tuple(
+    p['name'] for p in load_template()['params'] if 'bind' in p)
 
 
 def chart_rows(df: pd.DataFrame | None) -> list[dict] | None:
@@ -71,27 +75,27 @@ def chart_rows(df: pd.DataFrame | None) -> list[dict] | None:
     return df.to_dict('records')
 
 
-def spec_from_rows(rows: list[dict], camera: dict | None = None) -> dict:
+def spec_from_rows(rows: list[dict], controls: dict | None = None) -> dict:
     """The template with `rows` inlined as the `eq` dataset.
 
-    `camera` is dash-vega-components' signalData: any CAMERA_PARAMS value in it
-    becomes that param's starting value, so a rebuilt view opens where the old
-    one was left.
+    `controls` is dash-vega-components' signalData: any BOUND_PARAMS value in
+    it becomes that param's starting value, so a rebuilt view opens with every
+    control where the user left it.
     """
     spec = load_template()
     spec['datasets'] = {'eq': rows}
-    camera = camera if isinstance(camera, dict) else {}
+    controls = controls if isinstance(controls, dict) else {}
     for param in spec['params']:
-        value = camera.get(param['name'])
-        if param['name'] in CAMERA_PARAMS and value is not None:
+        value = controls.get(param['name'])
+        if param['name'] in BOUND_PARAMS and value is not None:
             param['value'] = copy.deepcopy(value)
     return spec
 
 
-def build_spec(df: pd.DataFrame | None, camera: dict | None = None) -> dict | None:
+def build_spec(df: pd.DataFrame | None, controls: dict | None = None) -> dict | None:
     """The template filled with `df`'s rows, or None when there are none."""
     rows = chart_rows(df)
-    return None if rows is None else spec_from_rows(rows, camera)
+    return None if rows is None else spec_from_rows(rows, controls)
 
 
 def rows_digest(rows: list[dict]) -> str:
@@ -104,13 +108,13 @@ class Refresh(NamedTuple):
     empty: bool         # no rows: hide the chart
 
 
-def refresh(data: list[dict] | None, camera: dict | None,
+def refresh(data: list[dict] | None, controls: dict | None,
             last_digest: str | None) -> Refresh:
     """What the chart callback should send for the table's current rows.
 
     The digest is of the rows alone, so a sort -- or any other update that
-    leaves the rows as they were -- sends nothing, however far the camera has
-    moved since the last spec.
+    leaves the rows as they were -- sends nothing, however far the controls
+    have moved since the last spec.
     """
     rows = chart_rows(pd.DataFrame(data or []))
     if rows is None:
@@ -118,4 +122,4 @@ def refresh(data: list[dict] | None, camera: dict | None,
     digest = rows_digest(rows)
     if digest == last_digest:
         return Refresh(None, digest, False)
-    return Refresh(spec_from_rows(rows, camera), digest, False)
+    return Refresh(spec_from_rows(rows, controls), digest, False)

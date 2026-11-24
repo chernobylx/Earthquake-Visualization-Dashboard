@@ -14,7 +14,7 @@ import pandas as pd
 import pytest
 
 from earthquake_dashboard.spec import (
-    CAMERA_PARAMS,
+    BOUND_PARAMS,
     KEPT_COLUMNS,
     build_spec,
     load_template,
@@ -58,6 +58,11 @@ def nodes(node):
         for key in ('hconcat', 'vconcat', 'concat', 'layer'):
             for child in node.get(key, []):
                 yield from nodes(child)
+
+
+def layer(spec, name):
+    """The view called `name`."""
+    return next(n for n in nodes(spec) if n.get('name') == name)
 
 
 def rows_of(spec):
@@ -105,20 +110,45 @@ def test_points_link_to_usgs_in_a_new_tab():
     assert spec['usermeta']['embedOptions']['loader']['target'] == '_blank'
 
 
-def test_the_variable_param_stays_unbound_until_something_reads_it():
-    """VAR feeds only varExtent, which no encoding reads, so a bound VAR drew a
-    dropdown that changed nothing. Re-bind it when an encoding uses it.
+def another_value(param):
+    """A legal value for a bound param that is not its default."""
+    bind = param['bind']
+    if bind['input'] == 'select':
+        return next(o for o in bind['options'] if o != param['value'])
+    if bind['input'] == 'range':
+        return bind['min'] if param['value'] != bind['min'] else bind['max']
+    return '#123456'  # a colour input
+
+
+def test_every_bound_param_survives_a_refresh():
+    """A control that is not carried over snaps back to its default whenever
+    the table's rows change. The list is read from the template, so a new
+    control cannot be left off it.
     """
-    template = load_template()
-    var = next(p for p in template['params'] if p['name'] == 'VAR')
-    assert 'bind' not in var
-    text = json.dumps({k: v for k, v in template.items() if k != 'params'})
-    assert 'varExtent' not in text, 'varExtent is read now -- give VAR its bind back'
+    bound = [p for p in load_template()['params'] if 'bind' in p]
+    assert set(BOUND_PARAMS) == {p['name'] for p in bound}
+    controls = {p['name']: another_value(p) for p in bound}
+    built = {p['name']: p for p in build_spec(make_frame(), controls=controls)['params']}
+    for name, value in controls.items():
+        assert built[name]['value'] == value, name
 
 
-def test_every_camera_param_exists_in_the_template():
-    names = {p['name'] for p in load_template()['params']}
-    assert set(CAMERA_PARAMS) <= names
+def test_the_unused_variable_param_is_gone():
+    text = json.dumps(load_template())
+    assert '"VAR"' not in text and 'varExtent' not in text
+
+
+def test_the_chart_opens_on_the_orthographic_globe():
+    params = {p['name']: p for p in load_template()['params']}
+    assert params['PROJECTION']['value'] == 'orthographic'
+    assert params['zoom']['value'] == 150
+
+
+def test_every_quake_layer_has_its_own_name():
+    """The headless check finds each layer's marks by this name."""
+    quake = [u for u in units(load_template()) if u.get('data') == {'name': 'eq'}]
+    names = [u.get('name') for u in quake]
+    assert all(names) and len(set(names)) == len(names), names
 
 
 # --- build_spec -------------------------------------------------------------
@@ -173,7 +203,7 @@ def test_only_the_columns_the_template_reads_are_sent():
 
 
 def test_a_non_dict_camera_is_ignored():
-    assert build_spec(make_frame(), camera=['zoom', 3]) == build_spec(make_frame())
+    assert build_spec(make_frame(), controls=['zoom', 3]) == build_spec(make_frame())
 
 
 def test_row_order_does_not_change_the_spec():
@@ -185,22 +215,22 @@ def test_row_order_does_not_change_the_spec():
 
 
 def test_the_camera_carries_over():
-    camera = {'PROJECTION': 'orthographic', 'zoom': 340, 'rotate0': -75}
-    params = {p['name']: p for p in build_spec(make_frame(), camera=camera)['params']}
-    assert params['PROJECTION']['value'] == 'orthographic'
+    camera = {'PROJECTION': 'mercator', 'zoom': 340, 'rotate0': -75}
+    params = {p['name']: p for p in build_spec(make_frame(), controls=camera)['params']}
+    assert params['PROJECTION']['value'] == 'mercator'
     assert params['zoom']['value'] == 340
     assert params['rotate0']['value'] == -75
 
 
 def test_unknown_and_missing_camera_values_are_ignored():
     default = build_spec(make_frame())
-    spec = build_spec(make_frame(), camera={'zoom': None, 'BRUSH_MAP': {'x': 1}, 'nope': 3})
+    spec = build_spec(make_frame(), controls={'zoom': None, 'BRUSH_MAP': {'x': 1}, 'nope': 3})
     assert spec == default
 
 
 def test_the_template_itself_is_never_modified():
     before = copy.deepcopy(load_template())
-    build_spec(make_frame(), camera={'zoom': 999})
+    build_spec(make_frame(), controls={'zoom': 999})
     assert load_template() == before
 
 
@@ -219,7 +249,7 @@ def records(df):
 
 
 def test_new_rows_send_a_spec_and_a_digest():
-    r = refresh(records(make_frame()), camera=None, last_digest=None)
+    r = refresh(records(make_frame()), controls=None, last_digest=None)
     assert r.spec is not None and r.digest and not r.empty
 
 
@@ -228,24 +258,24 @@ def test_a_sort_after_moving_the_camera_sends_nothing():
     moved makes the new spec differ from the one on screen, even though not
     one row changed.
     """
-    first = refresh(records(make_frame()), camera=None, last_digest=None)
+    first = refresh(records(make_frame()), controls=None, last_digest=None)
     sorted_rows = records(make_frame().iloc[::-1].reset_index(drop=True))
-    again = refresh(sorted_rows, camera={'rotate0': -75}, last_digest=first.digest)
+    again = refresh(sorted_rows, controls={'rotate0': -75}, last_digest=first.digest)
     assert again.spec is None and not again.empty
     assert again.digest == first.digest
 
 
 def test_different_rows_rebuild_and_carry_the_camera():
-    first = refresh(records(make_frame()), camera=None, last_digest=None)
+    first = refresh(records(make_frame()), controls=None, last_digest=None)
     fewer = records(make_frame().iloc[:2])
-    r = refresh(fewer, camera={'rotate0': -75}, last_digest=first.digest)
+    r = refresh(fewer, controls={'rotate0': -75}, last_digest=first.digest)
     assert r.spec is not None and r.digest != first.digest
     assert {p['name']: p for p in r.spec['params']}['rotate0']['value'] == -75
 
 
 @pytest.mark.parametrize('data', [None, []])
 def test_no_rows_is_empty(data):
-    r = refresh(data, camera=None, last_digest='abc')
+    r = refresh(data, controls=None, last_digest='abc')
     assert r.empty and r.spec is None and r.digest is None
 
 

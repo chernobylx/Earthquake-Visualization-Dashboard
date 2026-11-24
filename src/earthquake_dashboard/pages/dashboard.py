@@ -14,7 +14,7 @@ from earthquake_dashboard.data_loader import (
     RequestParams,
     utc_today,
 )
-from earthquake_dashboard.spec import CAMERA_PARAMS, refresh
+from earthquake_dashboard.spec import BOUND_PARAMS, refresh
 
 dash.register_page(__name__)
 
@@ -272,8 +272,8 @@ def build_visualizer():
                 className='linked-views',
                 # Reported back on every change, so a data refresh -- which makes
                 # dash-vega-components rebuild the view from scratch -- can reopen
-                # it where the user left the camera.
-                signalsToObserve=list(CAMERA_PARAMS),
+                # it with every control where the user left it.
+                signalsToObserve=list(BOUND_PARAMS),
                 # Every slider tick otherwise reaches Dash 10 ms later, and each one
                 # makes the component JSON-compare its whole spec -- megabytes at
                 # the 20,000-row cap. Only the value a slider stops at matters.
@@ -424,7 +424,7 @@ def count_earthquakes(start_date,
     State('map', 'signalData'),
     State('chart_rows_digest', 'data'),
 )
-def update_visualizer(data, camera, last_digest):
+def update_visualizer(data, controls, last_digest):
     """Send the table's current rows to the chart, if they changed.
 
     derived_virtual_data is the table after its filter row and sort, so this
@@ -432,7 +432,7 @@ def update_visualizer(data, camera, last_digest):
     makes dash-vega-components rebuild the view and drop the brushes, so a sort
     -- same rows, new order -- must send nothing; see spec.refresh.
     """
-    r = refresh(data, camera, last_digest)
+    r = refresh(data, controls, last_digest)
     if r.empty:
         # dash-vega-components ignores an empty spec rather than clearing the
         # old view, so an emptied table hides the chart instead.

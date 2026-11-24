@@ -4,33 +4,38 @@
 //
 // tests/test_spec.py checks the spec's shape. This runs it: build_spec() fills
 // the template with a synthetic query, Vega-Lite compiles it, and the dataflow
-// executes headlessly. It fails on the three things that broke silently while
-// the chart was being moved here:
+// executes headlessly. Each section below opens a view of its own, so none
+// inherits a control or a brush another one moved. Together they fail on the
+// things that break silently in a hand-written spec:
 //
 //   - a time domain of NaN -> NaN, which is what ISO-string times produce;
-//   - camera params that compile but do not move the map;
+//   - controls that compile but change nothing on screen;
 //   - a map brush that empties a view instead of filtering it, which is what
-//     happens when a layer reads its own copy of the data.
+//     happens when a layer reads its own copy of the data;
+//   - a control that rewrites a brush's stored selection.
 //
 // Versions are pinned to what dash-vega-components 0.11 bundles, since that is
 // the renderer this spec ships to. They install into a temporary directory so
-// the repo keeps its zero-npm-dependency setup. The basemap is fetched from
+// the repo keeps its zero-npm-dependency setup; set VEGA_MODULES to a directory
+// that already holds them to skip the install. The basemap is fetched from
 // jsdelivr, so this needs network access.
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 const VEGA = process.env.VEGA || '5.30.0';
 const VEGA_LITE = process.env.VEGA_LITE || '5.20.1';
+const ROWS = 300;
 
 const GEN = `
-import json
+import json, sys
 import numpy as np, pandas as pd
 from earthquake_dashboard.spec import build_spec
-n = 300
+n = int(sys.argv[1])
 rng = np.random.default_rng(0)
 df = pd.DataFrame({
     'place': [f'{i} km SE of Somewhere' for i in range(n)],
@@ -44,93 +49,211 @@ df = pd.DataFrame({
 print(json.dumps(build_spec(df)))
 `;
 
-console.log('building the spec');
-const specJson = execFileSync('pixi', ['run', '--manifest-path', join(REPO, 'pixi.toml'), 'python', '-c', GEN],
-  { cwd: REPO, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
-  .split('\n').filter(l => l.startsWith('{')).pop();
-
-const dir = mkdtempSync(join(tmpdir(), 'vl-linked-'));
-writeFileSync(join(dir, 'spec.json'), specJson);
-
-const PROBE = `
-import * as vl from 'vega-lite';
-import * as vega from 'vega';
-import fs from 'node:fs';
-const spec = JSON.parse(fs.readFileSync('./spec.json', 'utf8'));
-const warnings = [], errors = [];
-const compiled = vl.compile(spec, { logger: {
-  warn: m => warnings.push(String(m)), info() {}, debug() {}, error: m => errors.push(String(m)), level() { return this; } } }).spec;
-const view = new vega.View(vega.parse(compiled), { renderer: 'svg', logger: {
-  error: m => errors.push(String(m)), warn() {}, info() {}, debug() {}, level() { return this; } } });
-await view.runAsync();
-
-const out = { version: vl.version, warnings, errors };
-out.timeExtent = view.signal('timeExtent').map(d => +d);
-
-const paths = async () => [...(await view.toSVG()).matchAll(/<path[^>]*\\bd="([^"]*)"/g)].map(m => m[1]);
-const changed = (a, b) => a.reduce((n, p, i) => n + (p !== b[i] ? 1 : 0), 0);
-const base = await paths();
-out.camera = {};
-for (const [name, value] of [['rotate0', 60], ['zoom', 400], ['PROJECTION', 'orthographic']]) {
-  view.signal(name, value); await view.runAsync();
-  out.camera[name] = changed(base, await paths());
+/** The template filled by build_spec() with `n` synthetic quakes. */
+function buildSpec(n = ROWS) {
+  const out = execFileSync('pixi',
+    ['run', '--manifest-path', join(REPO, 'pixi.toml'), 'python', '-c', GEN, String(n)],
+    { cwd: REPO, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+  return JSON.parse(out.split('\n').filter(l => l.startsWith('{')).pop());
 }
-// Show every point, so the brush has the whole frame to choose from.
-view.signal('rotate0', 0); view.signal('zoom', 200); view.signal('PROJECTION', 'equirectangular');
-await view.runAsync();
 
-const marks = [];
-(function walk(g) { for (const m of g.marks || []) {
-  if (m.from && m.from.data) marks.push({ type: m.type, data: m.from.data });
-  if (m.type === 'group') walk(m); } })(compiled);
-const points = view.data(marks.find(m => m.type === 'symbol').data);
-const lons = points.map(r => r.lon).sort((a, b) => a - b);
-const cut = lons[Math.floor(lons.length / 2)];
-const store = points.filter(r => r.lon <= cut).sort((a, b) => a._vgsid_ - b._vgsid_);
-const rects = marks.filter(m => m.type === 'rect');
-const before = rects.map(m => view.data(m.data).length);
-view.data('BRUSH_MAP_store', store); await view.runAsync();
-const after = rects.map(m => view.data(m.data).length);
-out.brush = { selected: store.length, of: points.length, before, after };
-console.log(JSON.stringify(out));
-`;
-writeFileSync(join(dir, 'probe.mjs'), PROBE);
+console.log('building the spec');
+const spec = buildSpec();
 
-console.log(`installing vega@${VEGA} vega-lite@${VEGA_LITE}`);
-execFileSync('npm', ['install', '--silent', '--no-audit', '--no-fund', `vega@${VEGA}`, `vega-lite@${VEGA_LITE}`],
-  { cwd: dir, stdio: 'ignore' });
-const raw = execFileSync('node', ['probe.mjs'], { cwd: dir, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-const r = JSON.parse(raw.split('\n').filter(l => l.startsWith('{')).pop());
+let modules = process.env.VEGA_MODULES;
+if (!modules) {
+  modules = mkdtempSync(join(tmpdir(), 'vl-linked-'));
+  console.log(`installing vega@${VEGA} vega-lite@${VEGA_LITE}`);
+  execFileSync('npm', ['install', '--silent', '--no-audit', '--no-fund', `vega@${VEGA}`, `vega-lite@${VEGA_LITE}`],
+    { cwd: modules, stdio: 'ignore' });
+}
+const resolve = createRequire(join(modules, 'x.js')).resolve;
+const vega = await import(pathToFileURL(resolve('vega')).href);
+const vl = await import(pathToFileURL(resolve('vega-lite')).href);
+
+// ---- running the spec ------------------------------------------------------
+
+const warnings = [], errors = [];
+const logger = {
+  level() { return this; }, info() {}, debug() {},
+  warn(m) { warnings.push(String(m)); }, error(m) { errors.push(String(m)); },
+};
+const compile = s => vl.compile(s, { logger }).spec;
+
+// One download of the basemap, however many views open.
+const loader = vega.loader();
+const fetched = new Map();
+const load = loader.load.bind(loader);
+loader.load = (uri, options) => {
+  if (!fetched.has(uri)) fetched.set(uri, load(uri, options));
+  return fetched.get(uri);
+};
+
+/** A fresh view of `compiled`, run once with `signals` set. */
+async function open(compiled, signals = {}) {
+  const quiet = { ...logger, warn() {} };
+  const view = new vega.View(vega.parse(compiled), { renderer: 'none', loader, logger: quiet });
+  for (const [name, value] of Object.entries(signals)) view.signal(name, value);
+  await view.runAsync();
+  return view;
+}
+
+const set = async (view, signals) => {
+  for (const [name, value] of Object.entries(signals)) view.signal(name, value);
+  await view.runAsync();
+};
+
+// ---- reading a view --------------------------------------------------------
+
+function walk(node, visit) {
+  visit(node);
+  for (const child of node.items || []) walk(child, visit);
+}
+
+/** The drawn items of the layer called `name` in the spec. */
+function items(view, name) {
+  let hit;
+  walk(view.scenegraph().root, n => { if (n.marktype && n.name === `${name}_marks`) hit = n; });
+  if (!hit) throw new Error(`no layer named ${name}`);
+  return hit.items;
+}
+
+/** How many quakes the bars or cells of layer `name` stand for. */
+const rowsIn = (view, name) =>
+  items(view, name).reduce((sum, i) => sum + (i.datum.__count ?? i.datum.n), 0);
+
+function texts(view, role) {
+  const out = [];
+  walk(view.scenegraph().root, n => {
+    if (n.marktype === 'text' && n.role === role) for (const i of n.items) out.push(String(i.text));
+  });
+  return out;
+}
+const axisTitles = view => texts(view, 'axis-title');
+const legendTitles = view => texts(view, 'legend-title');
+
+/** The compiled spec's layer names, and the dataset each one's marks read. */
+function layersOf(compiled) {
+  const found = {};
+  (function scan(group) {
+    for (const m of group.marks || []) {
+      if (m.name?.endsWith('_marks') && m.from?.data) found[m.name.slice(0, -'_marks'.length)] = m.from.data;
+      if (m.type === 'group') scan(m);
+    }
+  })(compiled);
+  return found;
+}
+
+// ---- brushing --------------------------------------------------------------
+// A brush's own signals live inside its view and cannot be reached from here,
+// so these write the selection store the brush would have written.
+
+/** An interval brush from `lo` to `hi` on `field`. */
+const setBrush = (view, param, unit, field, lo, hi) =>
+  view.data(`${param}_store`, [{ unit, fields: [{ field, channel: 'x', type: 'R' }], values: [[lo, hi]] }]);
+
+/** A map brush over the western half of the points on screen. */
+function setMapBrush(view, compiled) {
+  const points = view.data(layersOf(compiled).map_points);
+  const lons = points.map(r => r.lon).sort((a, b) => a - b);
+  const cut = lons[Math.floor(lons.length / 2)];
+  const chosen = points.filter(r => r.lon <= cut).sort((a, b) => a._vgsid_ - b._vgsid_);
+  view.data('BRUSH_MAP_store', chosen);
+  return [chosen.length, points.length];
+}
+
+/** A legal value for a bound param that is not the one it has. */
+function anotherValue(param) {
+  const { bind, value } = param;
+  if (bind.input === 'select') return bind.options.find(o => o !== value);
+  if (bind.input === 'range') return value !== bind.min ? bind.min : bind.max;
+  return '#123456'; // a colour input
+}
+
+// ---- the checks ------------------------------------------------------------
 
 const failures = [];
-console.log(`\nvega-lite ${r.version}`);
+const say = line => console.log(`  ${line}`);
+const fail = line => { failures.push(line); };
+const compiled = compile(spec);
+const layers = layersOf(compiled);
+const FILTERED = Object.keys(layers).filter(n => n.endsWith('_filtered'));
+const ALL = Object.keys(layers).filter(n => n.endsWith('_all'));
+// Every point on screen, so a count of rows is a count of the whole query.
+const FLAT = { PROJECTION: 'equirectangular', rotate0: 0, rotate1: 0, rotate2: 0 };
 
-const [t0, t1] = r.timeExtent;
-console.log(`  time domain: ${Number.isFinite(t0) ? new Date(t0).toISOString() : t0} -> ${Number.isFinite(t1) ? new Date(t1).toISOString() : t1}`);
-if (!Number.isFinite(t0) || !Number.isFinite(t1)) failures.push('the time domain is not a finite range');
+console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
 
-for (const [name, n] of Object.entries(r.camera)) {
-  console.log(`  ${name}: ${n} paths redrawn`);
-  if (n < 100) failures.push(`${name} did not move the map`);
+{ // The time domain is a real range.
+  const view = await open(compiled);
+  const [t0, t1] = view.signal('timeExtent').map(d => +d);
+  const iso = t => (Number.isFinite(t) ? new Date(t).toISOString() : t);
+  say(`time domain: ${iso(t0)} -> ${iso(t1)}`);
+  if (!Number.isFinite(t0) || !Number.isFinite(t1)) fail('the time domain is not a finite range');
 }
 
-const { selected, of, before, after } = r.brush;
-console.log(`  map brush on ${selected} of ${of} points:`);
-let filtered = 0;
-before.forEach((b, i) => {
-  const a = after[i];
-  const verdict = b > 0 && a === 0 ? 'EMPTIED' : a !== b ? 'filtered' : 'unchanged';
-  if (verdict === 'filtered') filtered++;
-  if (verdict === 'EMPTIED') failures.push(`a view emptied under the map brush (${b} -> 0)`);
-  console.log(`    rect view ${i}: ${String(b).padStart(4)} -> ${String(a).padStart(4)}  ${verdict}`);
-});
-// The time histogram, the magnitude histogram and the heatmap each have a
-// filtered layer; the grey static layers behind them should not move.
-if (filtered !== 3) failures.push(`expected 3 views to filter under the map brush, got ${filtered}`);
+{ // Each camera control moves the map. Bars and points are SVG paths too, so
+  // this reads the land layer's alone.
+  const view = await open(compiled);
+  const land = async () => {
+    const group = (await view.toSVG()).match(/<g class="[^"]*\bland_marks\b[^"]*"[^>]*>(.*?)<\/g>/s);
+    return group ? [...group[1].matchAll(/<path[^>]*\bd="([^"]*)"/g)].map(m => m[1]) : [];
+  };
+  let last = await land();
+  for (const [name, value] of [['rotate0', 60], ['zoom', 400], ['PROJECTION', 'mercator']]) {
+    await set(view, { [name]: value });
+    const now = await land();
+    // Countries on the far side are empty paths before and after.
+    const drawn = now.filter((p, i) => p || last[i]).length;
+    const redrawn = now.reduce((n, p, i) => n + (p !== last[i] ? 1 : 0), 0);
+    say(`${name}: ${redrawn} of ${drawn} countries redrawn`);
+    if (!drawn || redrawn < drawn / 2) fail(`${name} did not move the map`);
+    last = now;
+  }
+}
 
-const noisy = r.warnings.filter(w => !/aggregate function|Cannot project a selection on encoding channel "y"/.test(w));
-if (noisy.length) console.log(`  compile warnings:\n    ${[...new Set(noisy)].join('\n    ')}`);
-if (r.errors.length) { console.log(`  runtime errors: ${r.errors.join('; ')}`); failures.push('the dataflow logged errors'); }
+{ // A map brush filters every coloured layer and empties none.
+  const view = await open(compiled, FLAT);
+  const count = () => Object.fromEntries([...FILTERED, ...ALL].map(n => [n, rowsIn(view, n)]));
+  const before = count();
+  const [chosen, of] = setMapBrush(view, compiled);
+  await view.runAsync();
+  const after = count();
+  say(`map brush on ${chosen} of ${of} points:`);
+  for (const name of [...FILTERED, ...ALL]) {
+    const [b, a] = [before[name], after[name]];
+    say(`  ${name.padEnd(15)} ${String(b).padStart(5)} -> ${String(a).padStart(5)}`);
+    if (b > 0 && a === 0) fail(`${name} emptied under the map brush (${b} -> 0)`);
+    else if (FILTERED.includes(name) && !(a < b)) fail(`${name} did not filter under the map brush`);
+    else if (ALL.includes(name) && a !== b) fail(`${name} is a grey total, yet the map brush changed it`);
+  }
+}
+
+{ // No control rewrites a brush's stored selection. This cannot see a drawn
+  // brush shift because its axis rescaled; the fixed domain under each brush,
+  // pinned in tests/test_spec.py, and a look in a browser cover that.
+  const view = await open(compiled, FLAT);
+  const [t0, t1] = view.signal('timeExtent').map(d => +d);
+  setMapBrush(view, compiled);
+  setBrush(view, 'BRUSH_TIME', 'time_brush', 'time', t0 + (t1 - t0) / 4, t1 - (t1 - t0) / 4);
+  await view.runAsync();
+  const stores = compiled.data.map(d => d.name).filter(n => n.endsWith('_store'));
+  const held = () => JSON.stringify(stores.map(s => view.data(s).map(t => t._vgsid_ ?? t.values)));
+  const before = held();
+  const bound = spec.params.filter(p => p.bind);
+  const culprits = [];
+  for (const param of bound) {
+    await set(view, { [param.name]: anotherValue(param) });
+    if (held() !== before) culprits.push(param.name);
+  }
+  say(`${bound.length} controls moved with ${stores.length} brushes set: ` +
+      (culprits.length ? `${culprits.join(', ')} changed a brush` : 'every brush kept its selection'));
+  for (const name of culprits) fail(`moving ${name} changed a brush's selection`);
+}
+
+const noisy = warnings.filter(w => !/aggregate function|Cannot project a selection on encoding channel "y"/.test(w));
+if (noisy.length) say(`compile warnings:\n    ${[...new Set(noisy)].join('\n    ')}`);
+if (errors.length) { say(`runtime errors: ${[...new Set(errors)].join('; ')}`); fail('the dataflow logged errors'); }
 
 console.log(failures.length ? `\nFAILED\n  ${failures.join('\n  ')}` : '\nOK');
 process.exit(failures.length ? 1 : 0);
