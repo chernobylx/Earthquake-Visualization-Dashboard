@@ -321,6 +321,8 @@ def test_no_rows_is_empty(data):
 # `signal`, not `expr`: Vega-Lite 5.20 rejects an expr for a scheme's name and
 # passes a signal through to Vega, which takes one.
 MAGMA = {'name': {'signal': 'COLOR_SCHEME'}, 'extent': [0.2, 1]}
+# A legend's ticks are labelled in the variable's own units; see the shifts.
+REAL_UNITS = "{0} ? format(datum.value + {0}, '.4~g') : datum.label"
 
 
 def test_every_data_colour_uses_trimmed_magma_on_the_picked_variable():
@@ -348,10 +350,12 @@ def test_every_data_colour_uses_trimmed_magma_on_the_picked_variable():
         # `signal`, not `expr`: Vega-Lite 5.20 hands a legend title's expr to
         # Vega untranslated, and the legend then reads "null".
         # One colour scale, and one legend for it: the map's, beside the map.
-        wanted = {'title': {'signal': 'VAR_LABEL[COLOR_VAR]'}} if name == 'map_points' else None
+        wanted = {'title': {'signal': 'VAR_LABEL[COLOR_VAR]'},
+                  'labelExpr': REAL_UNITS.format('colourShift')} if name == 'map_points' else None
         assert definition.get('legend', 'unset') == wanted, name
         calculated = {t.get('as'): t.get('calculate') for t in layer(load_template(), name)['transform']}
         assert 'datum[COLOR_VAR]' in calculated.get('color_value', ''), name
+        assert 'colourShift' in calculated['color_value'], name
 
 
 POINT_VARS = ['mag', 'depth', 'sig']
@@ -486,6 +490,37 @@ def test_a_point_is_coloured_only_inside_all_four_brushes():
     assert sorted(p['param'] for p in test['and'] if isinstance(p, dict)) == sorted(BRUSHES)
 
 
+def test_contrast_is_measured_from_the_bottom_of_a_range_below_zero():
+    """A pow scale works outward from zero. Depth reaches the chart as a
+    negative, so for depth alone the contrast sliders ran backwards. Each
+    channel's values are therefore counted from the bottom of the variable's
+    range when that is below zero -- magnitudes and significances are left as
+    they are -- and its legend adds the offset back.
+    """
+    spec = load_template()
+    params = {p['name']: p for p in spec['params']}
+    enc = layer(spec, 'map_points')['encoding']
+    # The offset is the range's bottom rounded down to its leading digit --
+    # -697 to -700 -- so that the legend's round ticks stay round in real units.
+    def rounded_down(floor):
+        step = f'pow(10, floor(log(abs({floor})) / LN10))'
+        return f'{floor} < 0 ? floor({floor} / {step}) * {step} : 0'
+
+    for channel, floor, shift in (('size', 'sizeFloor', 'sizeShift'),
+                                  ('opacity', 'opacityFloor', 'opacityShift')):
+        assert params[shift]['expr'] == rounded_down(floor)
+        assert enc[channel]['legend']['labelExpr'] == REAL_UNITS.format(shift)
+    assert params['colourShift']['expr'] == rounded_down('colourFloor')
+    # The coloured bars and cells are on the same scale, so the same offset;
+    # a quake with no value still has none.
+    for name in ('hist1_filtered', 'hist2_filtered', 'hist3_filtered', 'heat_filtered'):
+        calculated = {t.get('as'): t.get('calculate') for t in layer(spec, name)['transform']}
+        assert calculated['color_value'] == 'isValid(datum[COLOR_VAR]) ? datum[COLOR_VAR] - colourShift : null'
+    # ...and the heatmap's tooltip reports the statistic in real units.
+    tips = {t.get('as'): t.get('calculate') for t in layer(spec, 'heat_filtered')['transform']}
+    assert 'datum.cell_value + colourShift' in tips['tip_colour']
+
+
 def test_a_point_outside_a_brush_is_half_as_opaque():
     """Greyed out and faded: its fill opacity halves, on top of whatever
     opacity the picked variable gives it.
@@ -505,10 +540,10 @@ def test_a_quake_with_a_blank_value_stays_on_the_map():
     params = {p['name']: p for p in spec['params']}
     unit = layer(spec, 'map_points')
     calculated = {t.get('as'): t.get('calculate') for t in unit['transform']}
-    for field, var, floor in (('size_value', 'SIZE_VAR', 'sizeFloor'),
-                              ('opacity_value', 'OPACITY_VAR', 'opacityFloor'),
-                              ('color_value', 'COLOR_VAR', 'colourFloor')):
-        assert calculated[field] == f'isValid(datum[{var}]) ? datum[{var}] : {floor}'
+    for field, var, floor, shift in (('size_value', 'SIZE_VAR', 'sizeFloor', 'sizeShift'),
+                                     ('opacity_value', 'OPACITY_VAR', 'opacityFloor', 'opacityShift'),
+                                     ('color_value', 'COLOR_VAR', 'colourFloor', 'colourShift')):
+        assert calculated[field] == f'(isValid(datum[{var}]) ? datum[{var}] : {floor}) - {shift}'
         assert params[floor]['expr'] == f"extent(pluck(data('eq'), {var}))[0] || 0"
     assert calculated['has_colour'] == 'isValid(datum[COLOR_VAR])'
     assert 'datum.has_colour' in unit['encoding']['color']['condition']['test']['and']

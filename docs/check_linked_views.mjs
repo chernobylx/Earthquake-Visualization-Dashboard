@@ -370,6 +370,35 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   }
   await set(view, { COLOR_EXP: 0 });
   if (points().some(i => !i.fill)) fail('a colour contrast of zero left a point without a colour');
+  // Contrast means the same thing whatever drives the channel: as it falls,
+  // the middling quake gains size, brightness and opacity, down to zero. A pow
+  // scale works outward from zero, and depth is handed over as a negative, so
+  // for depth alone the slider ran backwards and ended with every point but
+  // one at the minimum.
+  const brightness = fill => { const m = /rgb\((\d+), (\d+), (\d+)\)/.exec(fill); return m ? 0.2126 * m[1] + 0.7152 * m[2] + 0.0722 * m[3] : NaN; };
+  for (const [exp, picker, read, what] of [['SIZE_EXP', 'SIZE_VAR', i => i.size, 'size'], ['COLOR_EXP', 'COLOR_VAR', i => brightness(i.fill), 'brightness'], ['OPACITY_EXP', 'OPACITY_VAR', i => i.opacity, 'opacity']]) {
+    for (const variable of ['mag', 'sig', 'depth']) {
+      await set(view, { [picker]: variable });
+      const ranked = points().map((p, i) => [p.datum[variable], i]).filter(r => r[0] != null).sort((a, b) => a[0] - b[0]);
+      const middle = ranked[Math.floor(ranked.length / 2)][1];
+      const seen = [];
+      for (const contrast of [1, 0.3, 0.1, 0]) { await set(view, { [exp]: contrast }); seen.push(read(points()[middle])); }
+      if (!(seen[0] < seen[1] && seen[1] < seen[2] && seen[2] <= seen[3]))
+        fail(`${exp} by ${variable}: the middling quake's ${what} goes ${seen.map(v => v.toFixed(2)).join(' -> ')} as contrast falls from 1 to 0`);
+      await set(view, { [exp]: 1 });
+    }
+  }
+  // A legend still reads in the variable's own units: depths, not offsets.
+  await set(view, { SIZE_VAR: 'depth', COLOR_VAR: 'depth', OPACITY_VAR: 'depth' });
+  const depths = [];
+  walk(view.scenegraph().root, n => {
+    if (n.role === 'legend') for (const legend of n.items)
+      if (texts(legend, 'legend-title')[0] === 'Depth (km)') depths.push(...texts(legend, 'legend-label').map(asNumber));
+  });
+  const deepest = Math.min(...spec.datasets.eq.map(r => r.depth).filter(d => d != null));
+  if (depths.some(d => d > 0.5) || !depths.some(d => d < deepest / 2))
+    fail(`legends for depth, which runs from ${deepest.toFixed(0)} to 0, read ${[...new Set(depths)].join(' ')}`);
+  await set(view, { SIZE_VAR: 'sig', COLOR_VAR: 'depth', OPACITY_VAR: 'depth' });
   // The points' three legends stand in one column beside the chart.
   const legends = [];
   (function down(mark, ox) {

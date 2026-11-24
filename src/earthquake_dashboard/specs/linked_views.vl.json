@@ -252,6 +252,18 @@
     {"name": "sizeFloor", "expr": "extent(pluck(data('eq'), SIZE_VAR))[0] || 0"},
     {"name": "opacityFloor", "expr": "extent(pluck(data('eq'), OPACITY_VAR))[0] || 0"},
     {"name": "colourFloor", "expr": "extent(pluck(data('eq'), COLOR_VAR))[0] || 0"},
+    {
+      "name": "sizeShift",
+      "expr": "sizeFloor < 0 ? floor(sizeFloor / pow(10, floor(log(abs(sizeFloor)) / LN10))) * pow(10, floor(log(abs(sizeFloor)) / LN10)) : 0"
+    },
+    {
+      "name": "opacityShift",
+      "expr": "opacityFloor < 0 ? floor(opacityFloor / pow(10, floor(log(abs(opacityFloor)) / LN10))) * pow(10, floor(log(abs(opacityFloor)) / LN10)) : 0"
+    },
+    {
+      "name": "colourShift",
+      "expr": "colourFloor < 0 ? floor(colourFloor / pow(10, floor(log(abs(colourFloor)) / LN10))) * pow(10, floor(log(abs(colourFloor)) / LN10)) : 0"
+    },
     {"name": "hist1Extent", "expr": "extent(pluck(data('eq'), HIST1))"},
     {"name": "hist1Span", "expr": "(hist1Extent[1] - hist1Extent[0]) || 1"},
     {"name": "hist1TickBase", "expr": "pow(10, floor(log(hist1Span / 6) / LN10))"},
@@ -412,15 +424,15 @@
                   "as": "hist3_norm"
                 },
                 {
-                  "calculate": "isValid(datum[SIZE_VAR]) ? datum[SIZE_VAR] : sizeFloor",
+                  "calculate": "(isValid(datum[SIZE_VAR]) ? datum[SIZE_VAR] : sizeFloor) - sizeShift",
                   "as": "size_value"
                 },
                 {
-                  "calculate": "isValid(datum[OPACITY_VAR]) ? datum[OPACITY_VAR] : opacityFloor",
+                  "calculate": "(isValid(datum[OPACITY_VAR]) ? datum[OPACITY_VAR] : opacityFloor) - opacityShift",
                   "as": "opacity_value"
                 },
                 {
-                  "calculate": "isValid(datum[COLOR_VAR]) ? datum[COLOR_VAR] : colourFloor",
+                  "calculate": "(isValid(datum[COLOR_VAR]) ? datum[COLOR_VAR] : colourFloor) - colourShift",
                   "as": "color_value"
                 },
                 {"calculate": "isValid(datum[COLOR_VAR])", "as": "has_colour"}
@@ -439,13 +451,13 @@
                   "field": "size_value",
                   "type": "quantitative",
                   "scale": {"type": "pow", "exponent": {"expr": "max(SIZE_EXP, 0.001)"}},
-                  "legend": {"title": {"signal": "VAR_LABEL[SIZE_VAR]"}}
+                  "legend": {"title": {"signal": "VAR_LABEL[SIZE_VAR]"}, "labelExpr": "sizeShift ? format(datum.value + sizeShift, '.4~g') : datum.label"}
                 },
                 "opacity": {
                   "field": "opacity_value",
                   "type": "quantitative",
                   "scale": {"type": "pow", "exponent": {"expr": "max(OPACITY_EXP, 0.001)"}, "range": [0.01, 1]},
-                  "legend": {"title": {"signal": "VAR_LABEL[OPACITY_VAR]"}}
+                  "legend": {"title": {"signal": "VAR_LABEL[OPACITY_VAR]"}, "labelExpr": "opacityShift ? format(datum.value + opacityShift, '.4~g') : datum.label"}
                 },
                 "color": {
                   "condition": {
@@ -461,7 +473,7 @@
                     "field": "color_value",
                     "type": "quantitative",
                     "scale": {"type": "pow", "exponent": {"expr": "max(COLOR_EXP, 0.001)"}, "scheme": {"name": {"signal": "COLOR_SCHEME"}, "extent": [0.2, 1]}},
-                    "legend": {"title": {"signal": "VAR_LABEL[COLOR_VAR]"}}
+                    "legend": {"title": {"signal": "VAR_LABEL[COLOR_VAR]"}, "labelExpr": "colourShift ? format(datum.value + colourShift, '.4~g') : datum.label"}
                   },
                   "value": "grey"
                 },
@@ -619,7 +631,7 @@
                   "as": "heat_y0"
                 },
                 {"calculate": "datum.heat_y0 + 1 / heat_y_bins", "as": "heat_y1"},
-                {"calculate": "datum[COLOR_VAR]", "as": "color_value"},
+                {"calculate": "isValid(datum[COLOR_VAR]) ? datum[COLOR_VAR] - colourShift : null", "as": "color_value"},
                 {
                   "aggregate": [
                     {"op": "count", "as": "n"},
@@ -640,7 +652,7 @@
                   "as": "tip_y"
                 },
                 {
-                  "calculate": "CELL_METRIC + ' ' + VAR_LABEL[COLOR_VAR] + ': ' + format(datum.cell_value, '.4~g')",
+                  "calculate": "CELL_METRIC + ' ' + VAR_LABEL[COLOR_VAR] + ': ' + format(datum.cell_value + colourShift, '.4~g')",
                   "as": "tip_colour"
                 }
               ],
@@ -819,7 +831,7 @@
                   "as": "bin_start"
                 },
                 {"calculate": "datum.bin_start + 1 / hist1_bins", "as": "bin_end"},
-                {"calculate": "datum[COLOR_VAR]", "as": "color_value"}
+                {"calculate": "isValid(datum[COLOR_VAR]) ? datum[COLOR_VAR] - colourShift : null", "as": "color_value"}
               ],
               "mark": "bar",
               "encoding": {
@@ -975,7 +987,7 @@
                   "as": "bin_start"
                 },
                 {"calculate": "datum.bin_start + 1 / hist2_bins", "as": "bin_end"},
-                {"calculate": "datum[COLOR_VAR]", "as": "color_value"}
+                {"calculate": "isValid(datum[COLOR_VAR]) ? datum[COLOR_VAR] - colourShift : null", "as": "color_value"}
               ],
               "mark": "bar",
               "encoding": {
@@ -1131,7 +1143,7 @@
                   "as": "bin_start"
                 },
                 {"calculate": "datum.bin_start + 1 / hist3_bins", "as": "bin_end"},
-                {"calculate": "datum[COLOR_VAR]", "as": "color_value"}
+                {"calculate": "isValid(datum[COLOR_VAR]) ? datum[COLOR_VAR] - colourShift : null", "as": "color_value"}
               ],
               "mark": "bar",
               "encoding": {

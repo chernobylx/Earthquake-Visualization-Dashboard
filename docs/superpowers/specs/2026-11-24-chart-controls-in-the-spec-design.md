@@ -301,6 +301,12 @@ above where they differ.
    **Depth is drawn downwards.** The rows handed to the chart carry the negative of
    USGS's depth, so a deeper quake is lower on an axis, smaller as a point and darker
    on the colour scale. The table keeps USGS's figure.
+   A pow scale works outward from zero, so for a variable below zero the contrast
+   sliders ran backwards. Each channel's values are therefore counted from the bottom
+   of the variable's range when that is below zero, rounded down to its leading digit
+   so legend ticks stay round, and each legend adds the offset back. Positive
+   variables are untouched. The exponent also stops a thousandth above zero, where a
+   pow scale would otherwise collapse to the middle of its range.
 8. **Chart as wide as the table.** The page measures its well and the server writes plot
    widths into the spec; `assets/chart_fit.js` learns how much room the axes and legends
    take from the first chart drawn and asks for one redraw to fit. A window resize
