@@ -60,6 +60,11 @@
       "bind": {"input": "range", "name": "Roll", "min": -180, "max": 180, "step": 1}
     },
     {
+      "name": "time_bins",
+      "value": 32,
+      "bind": {"input": "range", "name": "Time bins", "min": 1, "max": 100, "step": 1}
+    },
+    {
       "name": "mag_bins",
       "value": 10,
       "bind": {"input": "range", "name": "Magnitude bins", "min": 1, "max": 20, "step": 1}
@@ -69,7 +74,8 @@
     {
       "name": "timeExtent",
       "expr": "[utcOffset('date', timeRaw[0], -1), utcOffset('date', timeRaw[1], 1)]"
-    }
+    },
+    {"name": "timeSpan", "expr": "[+timeExtent[0], +timeExtent[1]]"}
   ],
   "hconcat": [
     {
@@ -220,15 +226,32 @@
                   "description": "Time Hist Static",
                   "name": "time_all",
                   "data": {"name": "eq"},
+                  "transform": [
+                    {"filter": "isValid(datum.time)"},
+                    {
+                      "calculate": "(timeSpan[1] - timeSpan[0]) / time_bins",
+                      "as": "time_step"
+                    },
+                    {
+                      "calculate": "timeSpan[0] + min(floor((datum.time - timeSpan[0]) / datum.time_step), time_bins - 1) * datum.time_step",
+                      "as": "time_bin_start"
+                    },
+                    {
+                      "calculate": "datum.time_bin_start + datum.time_step",
+                      "as": "time_bin_end"
+                    }
+                  ],
                   "mark": "bar",
                   "encoding": {
                     "x": {
-                      "field": "time",
+                      "field": "time_bin_start",
                       "type": "temporal",
-                      "timeUnit": {"unit": "utcyearmonthdate"},
+                      "bin": {"binned": true},
+                      "title": "date (UTC)",
                       "scale": {"type": "utc", "domain": {"expr": "timeExtent"}}
                     },
-                    "y": {"field": "*", "aggregate": "count"},
+                    "x2": {"field": "time_bin_end"},
+                    "y": {"aggregate": "count", "title": "count"},
                     "color": {"value": "grey"}
                   }
                 },
@@ -246,17 +269,32 @@
                     },
                     {"filter": {"param": "BRUSH_TIME"}},
                     {"filter": {"param": "BRUSH_MAP"}},
-                    {"filter": {"param": "BRUSH_MAG"}}
+                    {"filter": {"param": "BRUSH_MAG"}},
+                    {"filter": "isValid(datum.time)"},
+                    {
+                      "calculate": "(timeSpan[1] - timeSpan[0]) / time_bins",
+                      "as": "time_step"
+                    },
+                    {
+                      "calculate": "timeSpan[0] + min(floor((datum.time - timeSpan[0]) / datum.time_step), time_bins - 1) * datum.time_step",
+                      "as": "time_bin_start"
+                    },
+                    {
+                      "calculate": "datum.time_bin_start + datum.time_step",
+                      "as": "time_bin_end"
+                    }
                   ],
                   "mark": "bar",
                   "encoding": {
                     "x": {
-                      "field": "time",
+                      "field": "time_bin_start",
                       "type": "temporal",
-                      "timeUnit": {"unit": "utcyearmonthdate"},
+                      "bin": {"binned": true},
+                      "title": "date (UTC)",
                       "scale": {"type": "utc", "domain": {"expr": "timeExtent"}}
                     },
-                    "y": {"field": "*", "aggregate": "count"},
+                    "x2": {"field": "time_bin_end"},
+                    "y": {"aggregate": "count", "title": "count"},
                     "color": {"field": "sig", "type": "quantitative", "scale": {"scheme": {"name": "magma", "extent": [0.2, 1]}}}
                   }
                 }

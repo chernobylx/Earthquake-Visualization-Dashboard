@@ -30,6 +30,8 @@ const REPO = fileURLToPath(new URL('..', import.meta.url));
 const VEGA = process.env.VEGA || '5.30.0';
 const VEGA_LITE = process.env.VEGA_LITE || '5.20.1';
 const ROWS = 300;
+// Rows the synthetic query leaves blank, by column. See GEN.
+const BLANK = { time: 2 };
 
 const GEN = `
 import json, sys
@@ -46,6 +48,9 @@ df = pd.DataFrame({
     'cdi': rng.uniform(0, 9, n), 'alert': rng.choice(['green', 'yellow'], n),
     'url': [f'https://earthquake.usgs.gov/earthquakes/eventpage/x{i}' for i in range(n)],
 }).astype({'sig': 'int64'})
+# USGS rows can lack a value; the chart has to leave such a row out of the view
+# that needs it without dropping it from the others.
+df.loc[[7, 99], 'time'] = pd.NaT
 print(json.dumps(build_spec(df)))
 `;
 
@@ -249,6 +254,25 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   say(`${bound.length} controls moved with ${stores.length} brushes set: ` +
       (culprits.length ? `${culprits.join(', ')} changed a brush` : 'every brush kept its selection'));
   for (const name of culprits) fail(`moving ${name} changed a brush's selection`);
+}
+
+{ // The time histogram: equal slices, as many as the slider says.
+  const view = await open(compiled, FLAT);
+  const bars = () => items(view, 'time_all');
+  const dated = ROWS - BLANK.time;
+  const seen = [];
+  for (const bins of [32, 8, 1]) {
+    await set(view, { time_bins: bins });
+    seen.push(bars().length);
+    if (bars().length > bins) fail(`time_bins = ${bins} drew ${bars().length} bars`);
+    if (rowsIn(view, 'time_all') !== dated)
+      fail(`time_bins = ${bins}: the bars hold ${rowsIn(view, 'time_all')} quakes, not the ${dated} that have a time`);
+    // A quake with no time is left out, not drawn before the axis starts.
+    if (bars().some(b => !(b.x >= 0))) fail(`time_bins = ${bins}: a bar starts left of the axis`);
+  }
+  say(`time bins 32, 8, 1: ${seen.join(', ')} bars over ${dated} dated quakes`);
+  if (!(seen[1] < seen[0])) fail('fewer time bins did not draw fewer bars');
+  if (seen[2] !== 1) fail(`one time bin drew ${seen[2]} bars`);
 }
 
 const noisy = warnings.filter(w => !/aggregate function|Cannot project a selection on encoding channel "y"/.test(w));

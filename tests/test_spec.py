@@ -151,6 +151,30 @@ def test_every_quake_layer_has_its_own_name():
     assert all(names) and len(set(names)) == len(names), names
 
 
+def test_time_bars_are_equal_slices_set_by_a_slider():
+    spec = load_template()
+    params = {p['name']: p for p in spec['params']}
+    assert params['time_bins']['value'] == 32
+    assert params['time_bins']['bind'] == {
+        'input': 'range', 'name': 'Time bins', 'min': 1, 'max': 100, 'step': 1}
+    for name in ('time_all', 'time_filtered'):
+        enc = layer(spec, name)['encoding']
+        assert enc['x']['field'] == 'time_bin_start' and enc['x']['bin'] == {'binned': True}
+        assert enc['x']['scale'] == {'type': 'utc', 'domain': {'expr': 'timeExtent'}}
+        assert enc['x2'] == {'field': 'time_bin_end'}
+        assert 'timeUnit' not in enc['x']
+    brush = layer(spec, 'time_brush')['encoding']['x']
+    assert brush['field'] == 'time'
+    # No control moves this domain, so no control can shift or clear the brush.
+    assert brush['scale'] == {'type': 'utc', 'domain': {'expr': 'timeExtent'}}
+
+
+def test_time_bins_never_parse_a_date():
+    """Rows carry epoch milliseconds; time() and timeOffset() read local time."""
+    text = json.dumps(load_template())
+    assert 'time(datum' not in text and 'timeOffset(' not in text
+
+
 # --- build_spec -------------------------------------------------------------
 
 def test_rows_go_inline_under_eq():
