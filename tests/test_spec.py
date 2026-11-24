@@ -345,7 +345,8 @@ def test_every_data_colour_uses_trimmed_magma_on_the_picked_variable():
     for name, definition in colours:
         # The heatmap colours a cell by a statistic of the picked variable.
         assert definition['field'] == ('cell_value' if name == 'heat_filtered' else 'color_value'), name
-        assert definition.get('scale', {}).get('scheme') == MAGMA, name
+        assert definition.get('scale') == {
+            'type': 'pow', 'exponent': {'expr': 'COLOR_EXP'}, 'scheme': MAGMA}, name
         # `signal`, not `expr`: Vega-Lite 5.20 hands a legend title's expr to
         # Vega untranslated, and the legend then reads "null".
         wanted = None if name == 'heat_filtered' else {'title': {'signal': 'VAR_LABEL[COLOR_VAR]'}}
@@ -363,14 +364,19 @@ def test_pickers_choose_what_drives_each_point():
     for name, default in (('SIZE_VAR', 'mag'), ('COLOR_VAR', 'sig'), ('OPACITY_VAR', 'mag')):
         assert params[name]['value'] == default
         assert params[name]['bind']['options'] == POINT_VARS
-    assert params['SIZE_EXP']['bind'] == {
-        'input': 'range', 'name': 'Size contrast', 'min': 0.5, 'max': 10, 'step': 0.5,
-        'element': '#point_controls'}
+    # Under each picker, a slider for its scale's exponent: past 1 it spreads
+    # the top of the range apart, which is where the big quakes are.
+    for name, label in (('SIZE_EXP', 'Size'), ('COLOR_EXP', 'Colour'), ('OPACITY_EXP', 'Opacity')):
+        assert params[name]['value'] == 1
+        assert params[name]['bind'] == {
+            'input': 'range', 'name': f'{label} contrast', 'min': 0.5, 'max': 10, 'step': 0.5,
+            'element': '#point_controls'}
     enc = layer(spec, 'map_points')['encoding']
     assert enc['size']['field'] == 'size_value'
     assert enc['size']['scale'] == {'type': 'pow', 'exponent': {'expr': 'SIZE_EXP'}}
     assert enc['opacity']['field'] == 'opacity_value'
-    assert enc['opacity']['scale'] == {'range': [0.3, 1]}
+    assert enc['opacity']['scale'] == {
+        'type': 'pow', 'exponent': {'expr': 'OPACITY_EXP'}, 'range': [0.3, 1]}
     assert enc['color']['condition']['field'] == 'color_value'
 
 
@@ -655,7 +661,7 @@ CONTAINERS = {
                       'rotate1_deg', 'rotate1_min', 'rotate2_deg'],
     '#hist_controls': ['time_bins', 'LOG_COUNTS', 'HIST1', 'hist1_bins', 'HIST2', 'hist2_bins'],
     '#heat_controls': ['HEAT_X', 'heat_x_bins', 'HEAT_Y', 'heat_y_bins', 'CELL_METRIC'],
-    '#point_controls': ['SIZE_VAR', 'SIZE_EXP', 'COLOR_VAR', 'OPACITY_VAR'],
+    '#point_controls': ['SIZE_VAR', 'SIZE_EXP', 'COLOR_VAR', 'COLOR_EXP', 'OPACITY_VAR', 'OPACITY_EXP'],
     '#colour_controls': ['CANVAS', 'WATER', 'LAND', 'BORDER', 'GRATICULE'],
 }
 VIEW_WIDTHS = ('map_view', 'time_view', 'hist1_view', 'hist2_view', 'heat_view')

@@ -40,8 +40,9 @@ GROUPS = [
         ('Colours', 'Canvas, water, land, borders and graticule'),
     ]),
     ('The views', [
-        ('Map', 'Pick what sets each point’s size, colour and opacity; a point '
-                'outside a brush turns grey and fades by half'),
+        ('Map', 'Pick what sets each point’s size, colour and opacity, and how '
+                'much contrast each gets; a point outside a brush turns grey and '
+                'fades by half'),
         ('Histograms', 'Time, and two over variables you pick, each with its own '
                        'bin count; grey bars are the totals, and one box puts '
                        'the counts on a log scale'),

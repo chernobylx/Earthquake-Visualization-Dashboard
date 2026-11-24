@@ -506,20 +506,20 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
     min-width: 0;
 }
 .chart-controls .vega-bind:hover { background: #1d1826; }
-:is(.chart-controls, .paired-controls, .row-controls, .map-controls) .vega-bind label {
+:is(.chart-controls, .paired-controls, .map-controls) .vega-bind label {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 9px 10px;
 }
-:is(.chart-controls, .paired-controls, .row-controls, .map-controls) .vega-bind-name {
+:is(.chart-controls, .paired-controls, .map-controls) .vega-bind-name {
     grid-column: 1 / -1;
     font-size: 10px;
     letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--ink-4);
 }
-:is(.chart-controls, .paired-controls, .row-controls, .map-controls) input[type='range'] {
+:is(.chart-controls, .paired-controls, .map-controls) input[type='range'] {
     width: 100%;
     margin: 0;
     accent-color: var(--lilac-2);
@@ -528,13 +528,13 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
     padding: 0;
 }
 /* The live value vega-embed prints after each slider. */
-:is(.chart-controls, .paired-controls, .row-controls, .map-controls) input[type='range'] + span {
+:is(.chart-controls, .paired-controls, .map-controls) input[type='range'] + span {
     min-width: 4ch;
     text-align: right;
     font-size: 11px;
     color: var(--ink-2);
 }
-:is(.chart-controls, .paired-controls, .row-controls, .map-controls) select {
+:is(.chart-controls, .paired-controls, .map-controls) select {
     grid-column: 1 / -1;
     width: 100%;
     background: var(--field);
@@ -545,8 +545,8 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
     font-size: 12px;
     padding: 6px 9px;
 }
-:is(.chart-controls, .paired-controls, .row-controls, .map-controls) select:hover { border-color: #46395d; }
-:is(.chart-controls, .row-controls) input[type='color'] {
+:is(.chart-controls, .paired-controls, .map-controls) select:hover { border-color: #46395d; }
+:is(.chart-controls, .paired-controls) input[type='color'] {
     grid-column: 1 / -1;
     width: 100%;
     height: 28px;
@@ -556,7 +556,7 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
     padding: 2px;
     cursor: pointer;
 }
-:is(.chart-controls, .row-controls) input[type='color']:hover { border-color: #46395d; }
+:is(.chart-controls, .paired-controls) input[type='color']:hover { border-color: #46395d; }
 :is(.chart-controls, .paired-controls) input[type='checkbox'] {
     width: 16px;
     height: 16px;
@@ -583,13 +583,15 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
     color: var(--lilac);
 }
 
-/* Over the chart: the colours' row on the points' row, as wide as the map and
-   over it; the heatmap's block, as wide as the heatmap and over that. */
-/* Tall enough for the heatmap's block, which is taken out of the flow. */
+/* A group: its name over its controls. */
+.control-block { display: grid; gap: 6px; align-content: end; min-width: 0; }
+
+/* Over the chart, in one band: the colours' swatches and the points' controls
+   share the map's width, and the heatmap's block takes the heatmap's. */
 .chart-top {
     position: relative;
     margin-bottom: 10px;
-    min-height: 128px;
+    min-height: 122px;
     display: flex;
     align-items: flex-end;
 }
@@ -599,38 +601,22 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr);
     align-items: end;
-    gap: 10px 14px;
+    gap: 0 20px;
 }
+/* Taken out of the flow, so it can sit over the heatmap wherever that is. */
 .over-heat {
     position: absolute;
     bottom: 0;
     left: var(--heat-left);
     width: var(--heat-width);
-    display: grid;
-    gap: 6px;
 }
 /* Beneath the chart, under the histograms: their own controls. */
 .chart-bottom { margin-top: 10px; }
-.under-map {
-    margin-left: var(--map-left);
-    width: var(--map-width);
-    display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
-    align-items: start;
-    gap: 6px 14px;
-}
+.under-map { margin-left: var(--map-left); width: var(--map-width); }
 
-/* One row of controls, sharing the width equally. */
-.row-controls {
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr);
-    gap: 0 12px;
-    align-items: end;
-}
 /* Controls that come in pairs. The block fills column by column, two rows
-   deep. The template declares a selector and then its bin slider, so the
-   slider always lands directly under the selector, however wide the block. */
+   deep. The template declares a selector and then its slider, so the slider
+   always lands directly under the selector, however wide the block. */
 .paired-controls {
     display: grid;
     grid-auto-flow: column;
@@ -639,7 +625,9 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
     gap: 8px 12px;
     align-items: end;
 }
-:is(.row-controls, .paired-controls) .vega-bind { min-width: 0; padding: 0; }
+.paired-controls .vega-bind { min-width: 0; padding: 0; }
+/* Colour swatches need no more room than their names. */
+.swatch-controls { grid-auto-columns: 62px; gap: 8px 10px; }
 
 /* ---- the camera's controls, under the map --------------------------------
    The chart is one SVG, so nothing can be put between its map and its

@@ -125,6 +125,11 @@
       }
     },
     {
+      "name": "COLOR_EXP",
+      "value": 1,
+      "bind": {"input": "range", "name": "Colour contrast", "min": 0.5, "max": 10, "step": 0.5, "element": "#point_controls"}
+    },
+    {
       "name": "OPACITY_VAR",
       "value": "mag",
       "bind": {
@@ -134,6 +139,11 @@
         "options": ["mag", "depth", "sig"],
         "labels": ["Magnitude", "Depth", "Significance"]
       }
+    },
+    {
+      "name": "OPACITY_EXP",
+      "value": 1,
+      "bind": {"input": "range", "name": "Opacity contrast", "min": 0.5, "max": 10, "step": 0.5, "element": "#point_controls"}
     },
     {
       "name": "time_bins",
@@ -396,7 +406,7 @@
                 "opacity": {
                   "field": "opacity_value",
                   "type": "quantitative",
-                  "scale": {"range": [0.3, 1]},
+                  "scale": {"type": "pow", "exponent": {"expr": "OPACITY_EXP"}, "range": [0.3, 1]},
                   "legend": {"title": {"signal": "VAR_LABEL[OPACITY_VAR]"}}
                 },
                 "color": {
@@ -412,7 +422,7 @@
                     },
                     "field": "color_value",
                     "type": "quantitative",
-                    "scale": {"scheme": {"name": "magma", "extent": [0.2, 1]}},
+                    "scale": {"type": "pow", "exponent": {"expr": "COLOR_EXP"}, "scheme": {"name": "magma", "extent": [0.2, 1]}},
                     "legend": {"title": {"signal": "VAR_LABEL[COLOR_VAR]"}}
                   },
                   "value": "grey"
@@ -585,7 +595,7 @@
                     "color": {
                       "field": "color_value",
                       "type": "quantitative",
-                      "scale": {"scheme": {"name": "magma", "extent": [0.2, 1]}},
+                      "scale": {"type": "pow", "exponent": {"expr": "COLOR_EXP"}, "scheme": {"name": "magma", "extent": [0.2, 1]}},
                       "legend": {"title": {"signal": "VAR_LABEL[COLOR_VAR]"}}
                     }
                   }
@@ -734,7 +744,7 @@
                     "color": {
                       "field": "color_value",
                       "type": "quantitative",
-                      "scale": {"scheme": {"name": "magma", "extent": [0.2, 1]}},
+                      "scale": {"type": "pow", "exponent": {"expr": "COLOR_EXP"}, "scheme": {"name": "magma", "extent": [0.2, 1]}},
                       "legend": {"title": {"signal": "VAR_LABEL[COLOR_VAR]"}}
                     }
                   }
@@ -883,7 +893,7 @@
                     "color": {
                       "field": "color_value",
                       "type": "quantitative",
-                      "scale": {"scheme": {"name": "magma", "extent": [0.2, 1]}},
+                      "scale": {"type": "pow", "exponent": {"expr": "COLOR_EXP"}, "scheme": {"name": "magma", "extent": [0.2, 1]}},
                       "legend": {"title": {"signal": "VAR_LABEL[COLOR_VAR]"}}
                     }
                   }
@@ -1068,7 +1078,7 @@
             "color": {
               "field": "cell_value",
               "type": "quantitative",
-              "scale": {"scheme": {"name": "magma", "extent": [0.2, 1]}},
+              "scale": {"type": "pow", "exponent": {"expr": "COLOR_EXP"}, "scheme": {"name": "magma", "extent": [0.2, 1]}},
               "legend": null
             },
             "opacity": {

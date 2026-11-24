@@ -345,6 +345,8 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   await expect({ SIZE_VAR: 'sig' }, 'size', 'size');
   await expect({ SIZE_EXP: 3 }, 'size', 'size');
   await expect({ OPACITY_VAR: 'depth' }, 'opacity', 'opacity');
+  await expect({ COLOR_EXP: 3 }, 'fill', 'colour');
+  await expect({ OPACITY_EXP: 3 }, 'opacity', 'opacity');
   // Size is by significance and opacity by depth now, so no legend says Magnitude.
   const final = legendTitles(view);
   if (final.includes('Magnitude') || !final.includes('Significance'))

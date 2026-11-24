@@ -251,6 +251,22 @@ def test_each_group_of_controls_sits_by_the_view_it_changes():
     assert position('colour_controls') < position('point_controls') < position('map')
     assert position('heat_controls') < position('map') < position('hist_controls')
     assert 'over-map' in parents['colour_controls'] and 'over-map' in parents['point_controls']
+    # Two rows each, so the three groups over the chart stand in one band: the
+    # colours as swatches, the points and the heatmap as selector-over-slider.
+    layouts = {}
+
+    def classes(node):
+        if isinstance(node, (list, tuple)):
+            for child in node:
+                classes(child)
+        elif hasattr(node, 'to_plotly_json'):
+            if getattr(node, 'id', None):
+                layouts[node.id] = getattr(node, 'className', None)
+            classes(getattr(node, 'children', None))
+
+    classes(dashboard.build_visualizer())
+    assert layouts['colour_controls'] == 'paired-controls swatch-controls'
+    assert layouts['point_controls'] == layouts['heat_controls'] == 'paired-controls'
     assert 'over-heat' in parents['heat_controls']
     assert 'under-map' in parents['hist_controls']
     assert 'chart-stage' in parents['map'] and 'chart-stage' in parents['map_controls']

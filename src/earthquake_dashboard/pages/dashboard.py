@@ -282,9 +282,12 @@ def build_visualizer():
             html.Div('No rows to chart. Fetch Data, or loosen the table filter.',
                      className='chart-empty'),
             html.Div([
+                # One band: the colours and the points share the map's width,
+                # the heatmap's block takes the heatmap's.
                 html.Div([
-                    control_group('Colours', 'colour_controls', 'row-controls'),
-                    control_group('Points', 'point_controls', 'row-controls'),
+                    control_group('Colours', 'colour_controls',
+                                  'paired-controls swatch-controls'),
+                    control_group('Points', 'point_controls', 'paired-controls'),
                 ], className='over-map'),
                 html.Div(control_group('Heatmap', 'heat_controls', 'paired-controls'),
                          className='over-heat'),
@@ -331,16 +334,18 @@ def build_visualizer():
 
 
 def control_group(name, container_id, layout):
-    """A group's name and the container vega-embed fills with its controls.
+    """A group's name over the container vega-embed fills with its controls.
 
     The name is its own element because Vega empties a container before it
-    fills it. `layout` is 'row-controls', one row, or 'paired-controls', column
-    by column and two rows deep, so a bin slider lands under its selector.
+    fills it. A 'paired-controls' container fills column by column, two rows
+    deep, so the second control of each pair in the template lands under the
+    first: a bin slider under its selector, a contrast slider under its picker.
+    'swatch-controls' narrows the columns to a colour swatch.
     """
-    return [
+    return html.Div([
         html.Div(name, className='group-name'),
         html.Div(id=container_id, className=layout),
-    ]
+    ], className='control-block')
 
 
 def build_visualizer_control_panel():

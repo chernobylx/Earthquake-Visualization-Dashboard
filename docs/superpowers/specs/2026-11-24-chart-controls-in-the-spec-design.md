@@ -271,8 +271,13 @@ above where they differ.
    stylesheet lines the groups up with. Roll lost its minutes slider and moved to the
    strip's bottom row; spin is twice as wide as tilt. *My reading: "place the heatmap
    controls beneath the chart" meant the histograms', since the heatmap's go over the
-   heatmap. My call: roll sits between the two minutes sliders, so that tilt's minutes
-   stay under tilt.*
+   heatmap (confirmed). My call: roll sits between the two minutes sliders, so that
+   tilt's minutes stay under tilt.*
+   Colour and opacity each gained a contrast slider like size's: the exponent of a
+   `pow` scale, 0.5 to 10. The colours and the points then became two-row blocks side
+   by side over the map, in one band with the heatmap's. *My call: five colour inputs
+   do not fit the 2 × 2 Jonathan asked for, so they are two rows of three with one
+   cell empty.*
 8. **Chart as wide as the table.** The page measures its well and the server writes plot
    widths into the spec; `assets/chart_fit.js` learns how much room the axes and legends
    take from the first chart drawn and asks for one redraw to fit. A window resize
