@@ -449,6 +449,26 @@ const loneCompiled = compile(lone);
   say(`one quake: one bar in each histogram, one heatmap cell, ${labels.length} finite tick labels`);
 }
 
+// What one slider tick costs: the dataflow alone, with no drawing. Printed for
+// the record, not checked -- the chart is meant to feel live at a few thousand
+// rows, and the 20,000-row cap is known to be slower.
+const median = xs => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
+for (const n of [2000, 20000]) {
+  const view = await open(compile(buildSpec(n)));
+  const cost = async (name, values) => {
+    const took = [];
+    for (const value of values) {
+      const start = performance.now();
+      await set(view, { [name]: value });
+      took.push(performance.now() - start);
+    }
+    return median(took).toFixed(0);
+  };
+  const camera = await cost('rotate0', Array.from({ length: 10 }, (_, i) => 10 + i));
+  const bins = await cost('hist1_bins', Array.from({ length: 10 }, (_, i) => 11 + (i % 2)));
+  say(`${String(n).padStart(6)} rows: one camera step ${camera} ms, one bin step ${bins} ms`);
+}
+
 const noisy = warnings.filter(w => !/aggregate function|Cannot project a selection on encoding channel "y"/.test(w));
 if (noisy.length) say(`compile warnings:\n    ${[...new Set(noisy)].join('\n    ')}`);
 if (errors.length) { say(`runtime errors: ${[...new Set(errors)].join('; ')}`); fail('the dataflow logged errors'); }
