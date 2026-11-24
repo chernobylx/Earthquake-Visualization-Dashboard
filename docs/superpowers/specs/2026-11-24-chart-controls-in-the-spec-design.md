@@ -231,10 +231,12 @@ above where they differ.
    padded a UTC day each side. A query of a few hours no longer draws a three-day axis.
 2. **Count readout.** The map says how many earthquakes the filtered table holds.
 3. **Water colour.** A colour input for the sphere.
-4. **Colour defaults.** Canvas `#16121d`, land `#3a2f4d`, borders `#b58ce8`: the Altair
-   chart's on `main`. That chart drew no water, so its sea was the canvas showing
-   through; Jonathan asked for the water to match, so it opens on `#16121d` too. The
-   graticule keeps the hand-written spec's black. *The graticule is my call.*
+4. **Colour defaults.** Land `#3a2f4d`, borders `#b58ce8` and graticule `#4c78a8`: the
+   Altair chart's on `main`, whose graticule was Vega-Lite's default mark colour. That
+   chart drew no water, so its sea was the `#16121d` canvas showing through. Jonathan
+   asked for the two pulled apart until the water is twice as luminous as the canvas:
+   water `#1c1724`, canvas `#110e17`. *My call: relative luminance, with the hue kept
+   by scaling linear-light channels up and down by the square root of two.*
 5. **Log counts.** One checkbox for all three histograms. *My call: one, not three.* A
    scale's type cannot follow a param, so the count axis is `symlog` and the checkbox
    moves its constant.

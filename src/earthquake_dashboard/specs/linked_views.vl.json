@@ -61,11 +61,11 @@
       "value": 0,
       "bind": {"input": "range", "name": "Roll", "min": -180, "max": 180, "step": 1, "element": "#map_controls"}
     },
-    {"name": "CANVAS", "value": "#16121d", "bind": {"input": "color", "name": "Canvas"}},
-    {"name": "WATER", "value": "#16121d", "bind": {"input": "color", "name": "Water"}},
+    {"name": "CANVAS", "value": "#110e17", "bind": {"input": "color", "name": "Canvas"}},
+    {"name": "WATER", "value": "#1c1724", "bind": {"input": "color", "name": "Water"}},
     {"name": "LAND", "value": "#3a2f4d", "bind": {"input": "color", "name": "Land"}},
     {"name": "BORDER", "value": "#b58ce8", "bind": {"input": "color", "name": "Borders"}},
-    {"name": "GRATICULE", "value": "#000000", "bind": {"input": "color", "name": "Graticule"}},
+    {"name": "GRATICULE", "value": "#4c78a8", "bind": {"input": "color", "name": "Graticule"}},
     {
       "name": "VAR_LABEL",
       "value": {

@@ -505,15 +505,16 @@ def test_the_cell_colour_is_the_picked_statistic_of_the_colour_variable():
 
 
 def test_colour_inputs_set_the_canvas_and_every_part_of_the_basemap():
-    """Canvas, land and borders open on the colours the Altair chart on main
-    used. That chart drew no water, so its sea was the canvas showing through:
-    water opens on the canvas colour. The graticule keeps the spec's own black.
+    """Land, borders and graticule open on the colours the Altair chart on
+    main used; its graticule was Vega-Lite's default mark colour. That chart
+    drew no water, so its sea was the #16121d canvas showing through. Here
+    the two are that colour pulled apart; see the luminance test below.
     """
     spec = load_template()
     params = {p['name']: p for p in spec['params']}
-    for name, default, label in (('CANVAS', '#16121d', 'Canvas'), ('WATER', '#16121d', 'Water'),
+    for name, default, label in (('CANVAS', '#110e17', 'Canvas'), ('WATER', '#1c1724', 'Water'),
                                  ('LAND', '#3a2f4d', 'Land'), ('BORDER', '#b58ce8', 'Borders'),
-                                 ('GRATICULE', '#000000', 'Graticule')):
+                                 ('GRATICULE', '#4c78a8', 'Graticule')):
         assert params[name]['value'] == default
         assert params[name]['bind'] == {'input': 'color', 'name': label}
     assert spec['background'] == {'expr': 'CANVAS'}
@@ -523,6 +524,26 @@ def test_colour_inputs_set_the_canvas_and_every_part_of_the_basemap():
     assert marks['Geoshape']['fill'] == {'expr': 'LAND'}
     assert marks['Geoshape']['stroke'] == {'expr': 'BORDER'}
     assert marks['graticule']['stroke'] == {'expr': 'GRATICULE'}
+
+
+def luminance(colour):
+    """Relative luminance of an sRGB hex colour, as WCAG defines it."""
+    def linear(c):
+        c /= 255
+        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+    r, g, b = (linear(int(colour[i:i + 2], 16)) for i in (1, 3, 5))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def test_the_water_is_twice_as_luminous_as_the_canvas():
+    """So the globe's edge shows against the background. Both are main's
+    #16121d with its linear-light channels scaled, up and down by the square
+    root of two, which keeps the hue; eight-bit rounding leaves 1.99.
+    """
+    params = {p['name']: p for p in load_template()['params']}
+    water, canvas = luminance(params['WATER']['value']), luminance(params['CANVAS']['value'])
+    assert water / canvas == pytest.approx(2, abs=0.02)
+    assert canvas < luminance('#16121d') < water
 
 
 def test_the_map_says_how_many_quakes_the_table_holds():
