@@ -34,11 +34,12 @@ GROUPS = [
     ('Map controls', [
         ('Projection', 'Fifteen, from orthographic and gnomonic to Mercator'),
         ('Spin / Tilt / Roll', 'Rotate the globe about each of its three axes'),
-        ('Zoom', 'Scales the geography from 10 to 1000'),
+        ('Zoom', 'Each step of 1 doubles the scale; 0 is a zoom of 100'),
         ('Colours', 'Canvas, water, land, borders and graticule'),
     ]),
     ('The views', [
-        ('Map', 'Pick what sets each point’s size, colour and opacity'),
+        ('Map', 'Pick what sets each point’s size, colour and opacity; a point '
+                'outside a brush turns grey and fades by half'),
         ('Histograms', 'Time, and two over variables you pick, each with its own '
                        'bin count; grey bars are the totals, and one box puts '
                        'the counts on a log scale'),

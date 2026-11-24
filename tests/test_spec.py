@@ -147,7 +147,7 @@ def test_the_unused_variable_param_is_gone():
 def test_the_chart_opens_on_the_orthographic_globe():
     params = {p['name']: p for p in load_template()['params']}
     assert params['PROJECTION']['value'] == 'orthographic'
-    assert params['zoom_log']['value'] == 2.18  # 10 ** 2.18 is a zoom of 151
+    assert params['zoom_log']['value'] == 0.6  # 100 * 2 ** 0.6 is a zoom of 152
 
 
 def test_every_quake_layer_has_its_own_name():
@@ -437,6 +437,15 @@ def test_a_point_is_coloured_only_inside_all_four_brushes():
     assert sorted(p['param'] for p in test['and'] if isinstance(p, dict)) == sorted(BRUSHES)
 
 
+def test_a_point_outside_a_brush_is_half_as_opaque():
+    """Greyed out and faded: its fill opacity halves, on top of whatever
+    opacity the picked variable gives it.
+    """
+    fade = layer(load_template(), 'map_points')['encoding']['fillOpacity']
+    assert sorted(p['param'] for p in fade['condition']['test']['and']) == sorted(BRUSHES)
+    assert (fade['condition']['value'], fade['value']) == (1, 0.5)
+
+
 def test_a_quake_with_a_blank_value_stays_on_the_map():
     """Vega-Lite drops a mark whose size, opacity or colour field is null, so a
     quake USGS lists with no depth vanished whenever depth drove one of them.
@@ -512,7 +521,7 @@ def test_colour_inputs_set_the_canvas_and_every_part_of_the_basemap():
     """
     spec = load_template()
     params = {p['name']: p for p in spec['params']}
-    for name, default, label in (('CANVAS', '#110e17', 'Canvas'), ('WATER', '#1c1724', 'Water'),
+    for name, default, label in (('CANVAS', '#09070e', 'Canvas'), ('WATER', '#2a2334', 'Water'),
                                  ('LAND', '#3a2f4d', 'Land'), ('BORDER', '#b58ce8', 'Borders'),
                                  ('GRATICULE', '#4c78a8', 'Graticule')):
         assert params[name]['value'] == default
@@ -535,15 +544,36 @@ def luminance(colour):
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
 
 
-def test_the_water_is_twice_as_luminous_as_the_canvas():
-    """So the globe's edge shows against the background. Both are main's
-    #16121d with its linear-light channels scaled, up and down by the square
-    root of two, which keeps the hue; eight-bit rounding leaves 1.99.
+def test_the_water_is_eight_times_as_luminous_as_the_canvas():
+    """So the globe stands clear of the background. Both are main's #16121d
+    with its linear-light channels scaled, up and down by the square root of
+    eight, which keeps the hue; eight-bit rounding leaves 8.03.
     """
     params = {p['name']: p for p in load_template()['params']}
     water, canvas = luminance(params['WATER']['value']), luminance(params['CANVAS']['value'])
-    assert water / canvas == pytest.approx(2, abs=0.02)
+    assert water / canvas == pytest.approx(8, abs=0.05)
     assert canvas < luminance('#16121d') < water
+
+
+def test_axes_follow_the_graticule_and_text_follows_the_borders():
+    """Two pickers colour the chart's furniture: every axis line, tick, grid
+    line and view frame is the graticule's colour, and every label, title and
+    the readout is the borders'.
+    """
+    spec = load_template()
+    config = spec['config']
+    lines, text = {'expr': 'GRATICULE'}, {'expr': 'BORDER'}
+    assert [config['axis'][k] for k in ('domainColor', 'gridColor', 'tickColor')] == [lines] * 3
+    assert config['view']['stroke'] == lines
+    assert config['style'] == {'guide-label': {'fill': text}, 'guide-title': {'fill': text}}
+    assert config['title'] == {'color': text, 'subtitleColor': text}
+    assert layer(spec, 'map_readout')['mark']['fill'] == text
+
+
+def test_the_globe_sits_in_the_middle_of_the_map():
+    spec = load_template()
+    view = layer(spec, 'map_view')
+    assert spec['config']['projection']['translate'] == [view['width'] / 2, view['height'] / 2]
 
 
 def test_the_map_says_how_many_quakes_the_table_holds():
@@ -554,14 +584,14 @@ def test_the_map_says_how_many_quakes_the_table_holds():
 
 
 def test_the_zoom_slider_is_logarithmic():
-    """A linear slider from 10 to 1000 spends nine tenths of its travel on
-    zooms past 100. The slider sets the exponent; the camera reads `zoom`.
+    """Each step of one doubles the map's scale, and zero is a zoom of 100.
+    The slider sets the exponent; the camera reads `zoom`.
     """
     params = {p['name']: p for p in load_template()['params']}
     assert params['zoom_log']['bind'] == {
-        'input': 'range', 'name': 'Zoom', 'min': 1, 'max': 3, 'step': 0.01,
+        'input': 'range', 'name': 'Zoom', 'min': -2, 'max': 8, 'step': 0.01,
         'element': '#map_controls'}
-    assert params['zoom'] == {'name': 'zoom', 'expr': 'pow(10, zoom_log)'}
+    assert params['zoom'] == {'name': 'zoom', 'expr': '100 * pow(2, zoom_log)'}
 
 
 COUNT_SCALE = {'type': 'symlog', 'constant': {'expr': 'LOG_COUNTS ? 1 : 1e9'}}
@@ -621,7 +651,7 @@ def test_the_plots_widen_to_the_width_they_are_given():
     assert {n: layer(spec, n)['width'] for n in VIEW_WIDTHS} == {
         'map_view': 682, 'time_view': 682, 'hist1_view': 682, 'hist2_view': 682, 'heat_view': 418}
     # The globe stays centred in the wider map.
-    assert spec['config']['projection']['translate'] == [341, 250]
+    assert spec['config']['projection']['translate'] == [341, 200]
     assert {p['name']: p for p in spec['params']}['PLOT_WIDTH']['value'] == 1100
 
 

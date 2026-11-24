@@ -4,14 +4,21 @@
   "usermeta": {"embedOptions": {"loader": {"target": "_blank"}}},
   "background": {"expr": "CANVAS"},
   "config": {
-    "view": {"stroke": "#888"},
-    "title": {"color": "#fff", "subtitleColor": "#fff"},
-    "style": {"guide-label": {"fill": "#fff"}, "guide-title": {"fill": "#fff"}},
-    "axis": {"domainColor": "#fff", "gridColor": "#888", "tickColor": "#fff"},
+    "view": {"stroke": {"expr": "GRATICULE"}},
+    "title": {"color": {"expr": "BORDER"}, "subtitleColor": {"expr": "BORDER"}},
+    "style": {
+      "guide-label": {"fill": {"expr": "BORDER"}},
+      "guide-title": {"fill": {"expr": "BORDER"}}
+    },
+    "axis": {
+      "domainColor": {"expr": "GRATICULE"},
+      "gridColor": {"expr": "GRATICULE"},
+      "tickColor": {"expr": "GRATICULE"}
+    },
     "padding": 10,
     "font": "monospace",
     "autosize": "pad",
-    "projection": {"translate": [250, 250]}
+    "projection": {"translate": [250, 200]}
   },
   "params": [
     {
@@ -42,10 +49,10 @@
     },
     {
       "name": "zoom_log",
-      "value": 2.18,
-      "bind": {"input": "range", "name": "Zoom", "min": 1, "max": 3, "step": 0.01, "element": "#map_controls"}
+      "value": 0.6,
+      "bind": {"input": "range", "name": "Zoom", "min": -2, "max": 8, "step": 0.01, "element": "#map_controls"}
     },
-    {"name": "zoom", "expr": "pow(10, zoom_log)"},
+    {"name": "zoom", "expr": "100 * pow(2, zoom_log)"},
     {
       "name": "rotate0",
       "value": 0,
@@ -61,8 +68,8 @@
       "value": 0,
       "bind": {"input": "range", "name": "Roll", "min": -180, "max": 180, "step": 1, "element": "#map_controls"}
     },
-    {"name": "CANVAS", "value": "#110e17", "bind": {"input": "color", "name": "Canvas"}},
-    {"name": "WATER", "value": "#1c1724", "bind": {"input": "color", "name": "Water"}},
+    {"name": "CANVAS", "value": "#09070e", "bind": {"input": "color", "name": "Canvas"}},
+    {"name": "WATER", "value": "#2a2334", "bind": {"input": "color", "name": "Water"}},
     {"name": "LAND", "value": "#3a2f4d", "bind": {"input": "color", "name": "Land"}},
     {"name": "BORDER", "value": "#b58ce8", "bind": {"input": "color", "name": "Borders"}},
     {"name": "GRATICULE", "value": "#4c78a8", "bind": {"input": "color", "name": "Graticule"}},
@@ -307,7 +314,7 @@
                 "align": "left",
                 "baseline": "middle",
                 "fontSize": 12,
-                "fill": "#fff",
+                "fill": {"expr": "BORDER"},
                 "text": {"expr": "format(length(data('eq')), ',') + ' earthquakes'"}
               }
             },
@@ -388,6 +395,20 @@
                     "legend": {"title": {"signal": "VAR_LABEL[COLOR_VAR]"}}
                   },
                   "value": "grey"
+                },
+                "fillOpacity": {
+                  "condition": {
+                    "test": {
+                      "and": [
+                        {"param": "BRUSH_MAP"},
+                        {"param": "BRUSH_TIME"},
+                        {"param": "BRUSH_HIST1"},
+                        {"param": "BRUSH_HIST2"}
+                      ]
+                    },
+                    "value": 1
+                  },
+                  "value": 0.5
                 },
                 "href": {"field": "url", "type": "nominal"},
                 "tooltip": [

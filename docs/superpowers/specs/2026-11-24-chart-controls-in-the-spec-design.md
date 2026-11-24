@@ -234,14 +234,17 @@ above where they differ.
 4. **Colour defaults.** Land `#3a2f4d`, borders `#b58ce8` and graticule `#4c78a8`: the
    Altair chart's on `main`, whose graticule was Vega-Lite's default mark colour. That
    chart drew no water, so its sea was the `#16121d` canvas showing through. Jonathan
-   asked for the two pulled apart until the water is twice as luminous as the canvas:
-   water `#1c1724`, canvas `#110e17`. *My call: relative luminance, with the hue kept
-   by scaling linear-light channels up and down by the square root of two.*
+   asked for the two pulled apart until the water is eight times as luminous as the
+   canvas: water `#2a2334`, canvas `#09070e`. *My call: relative luminance, with the hue
+   kept by scaling linear-light channels up and down by the square root of eight.*
+   Axis lines, ticks, grid lines and view frames follow the graticule's colour; labels,
+   titles and the readout follow the borders'. Both move with their pickers.
 5. **Log counts.** One checkbox for all three histograms. *My call: one, not three.* A
    scale's type cannot follow a param, so the count axis is `symlog` and the checkbox
    moves its constant.
-6. **Log zoom.** The slider sets the exponent, 1 to 3, of a zoom from 10 to 1000. The
-   number beside it is therefore the exponent. *My call.*
+6. **Log zoom.** The slider runs from -2 to 8 and the zoom is 100 × 2 to that power, so
+   0 is a zoom of 100 and each step of 1 doubles it. The globe is centred in the map,
+   and a point outside a brush is drawn grey at half its opacity.
 7. **Map controls under the map.** Projection, zoom, spin, tilt and roll are bound to a
    strip the page lays over a gap the chart leaves between the map and the histograms.
    The chart is one SVG, so nothing can be placed inside it; the gap and the strip's

@@ -436,7 +436,10 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
     report.push(`${name} ${linear.toFixed(1)}x -> ${log.toFixed(1)}x`);
   }
   say(`log counts, tallest bar over shortest: ${report.join(', ')}`);
-  if (Math.abs(view.signal('zoom') - Math.pow(10, view.signal('zoom_log'))) > 1e-6) fail('zoom is not ten to the power of its slider');
+  await set(view, { zoom_log: 0 });
+  if (view.signal('zoom') !== 100) fail(`a zoom slider at 0 gives a zoom of ${view.signal('zoom')}, not 100`);
+  await set(view, { zoom_log: 3 });
+  if (view.signal('zoom') !== 800) fail(`a zoom slider at 3 gives a zoom of ${view.signal('zoom')}, not 800`);
 }
 
 { // A time brush colours exactly the quakes inside it.
@@ -449,6 +452,11 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   const coloured = items(view, 'map_points').filter(i => i.fill !== 'grey').length;
   say(`time brush over the middle third: ${coloured} of ${ROWS} map points coloured`);
   if (coloured !== inside) fail(`a time brush holding ${inside} quakes coloured ${coloured} map points`);
+  // A point outside the brush is grey and half as opaque; one inside is neither.
+  const faded = items(view, 'map_points').filter(i => i.fillOpacity === 0.5);
+  if (faded.length !== ROWS - inside || faded.some(i => i.fill !== 'grey'))
+    fail(`${faded.length} points are at half opacity; ${ROWS - inside} are outside the brush`);
+  if (items(view, 'map_points').some(i => i.fill !== 'grey' && i.fillOpacity !== 1)) fail('a point inside the brush is faded');
 }
 
 { // With nothing brushed and every quake in view, each coloured layer holds
@@ -587,6 +595,21 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   await set(view, { WATER: '#0000ff', GRATICULE: '#ffff00' });
   if (items(view, 'water')[0].fill !== '#0000ff') fail(`the water is filled ${items(view, 'water')[0].fill} after setting WATER to #0000ff`);
   if (items(view, 'graticule')[0].stroke !== '#ffff00') fail('GRATICULE did not change the graticule');
+  // Axes are drawn in the graticule's colour and text in the borders'.
+  const painted = (role, key) => {
+    const found = new Set();
+    walk(view.scenegraph().root, n => { if (n.marktype && n.role === role) for (const i of n.items) found.add(i[key]); });
+    return [...found].join(' ');
+  };
+  for (const role of ['axis-domain', 'axis-tick', 'axis-grid'])
+    if (painted(role, 'stroke') !== '#ffff00') fail(`${role} is drawn ${painted(role, 'stroke')} with the graticule set to #ffff00`);
+  for (const role of ['axis-label', 'axis-title', 'legend-label', 'legend-title'])
+    if (painted(role, 'fill') !== '#00ff00') fail(`${role} is drawn ${painted(role, 'fill')} with the borders set to #00ff00`);
+  if (items(view, 'map_readout')[0].fill !== '#00ff00') fail('the readout does not follow the borders colour');
+  // The globe sits in the middle of the 500 x 400 map.
+  const globe = items(view, 'water')[0].bounds;
+  const centre = [(globe.x1 + globe.x2) / 2, (globe.y1 + globe.y2) / 2];
+  if (Math.abs(centre[0] - 250) > 1 || Math.abs(centre[1] - 200) > 1) fail(`the globe is centred at ${centre.map(c => c.toFixed(0))}, not 250, 200`);
   // The readout counts the rows the table handed over.
   const readout = items(view, 'map_readout')[0].text;
   say(`readout: ${readout}`);
