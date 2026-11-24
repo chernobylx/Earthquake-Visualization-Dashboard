@@ -1,0 +1,223 @@
+# Chart controls in the spec
+
+Design, 2026-11-24. Status: awaiting approval.
+
+## Intent
+
+The Dash app's chart should respond the moment a control moves. On `main` the chart is
+built by Altair on the server: its sliders fire on release and every change sends a whole
+new chart. Pull request 47 (the branch this work sits on) replaced that with a hand-written
+Vega-Lite spec whose camera sliders are the spec's own bound params, so they redraw in the
+browser. It got there partly by dropping the chart dropdowns `main` had, not by moving them.
+
+Jonathan has since prototyped a richer spec in the Vega editor. This work brings the parts
+of that prototype they named into the branch's spec, and restores the dropped dropdowns as
+spec params, so that every chart control lives in the spec and none needs a new one.
+
+The rule they gave: whenever possible a change shows immediately, without regenerating the
+spec. Any Dash component that Vega can implement belongs in the spec.
+
+## What exists today
+
+`src/earthquake_dashboard/specs/linked_views.vl.json` (450 lines) is the chart. Dash sends
+it rows and nothing else:
+
+- `spec.py` inlines the table's rows as the `eq` dataset and sends a new spec only when the
+  rows change, because dash-vega-components 0.11 rebuilds the whole view, clearing every
+  brush, on any spec difference.
+- Dash cannot set a param in a running view. `CAMERA_PARAMS` lists the params whose values
+  are read back (`signalsToObserve`) and written into the next spec, so a rebuild reopens
+  where the user left off.
+- vega-embed draws the bound params into `#chart_controls` (`opt.bind`).
+
+Already on the branch, and confirmed by Jonathan in a browser on 2026-11-23: live
+projection, zoom, spin, tilt and roll. Also already there: the visible-hemisphere filter in
+the histograms and heatmap, a grey "all" layer under a coloured "filtered" layer in both
+histograms, heatmap opacity bound to the count per cell, and a magnitude bin slider.
+
+Still in Dash, and staying there: the query form, its three buttons and the table. They
+call USGS and hold the rows.
+
+## Goals
+
+Each item below is a param bound to an input in the spec. Moving it redraws in the browser
+with no request to the server and no cleared brush.
+
+1. **Time bins.** A slider sets the number of bars in the time histogram. Bars are equal
+   slices of the padded time span, not UTC days.
+2. **Point encodings.** Pickers choose which variable drives point size, colour and
+   opacity, plus a slider for the size scale's exponent. The colour picker also colours
+   the filtered histograms.
+3. **Selectable histograms.** The magnitude histogram becomes a histogram whose variable
+   is picked, and a second one is added below it. Each has its own bin slider, its own
+   brush, a grey layer of all rows and a coloured layer of the filtered rows.
+4. **Heatmap axes.** Pickers choose the X and Y variables, including time on either axis.
+   Each axis has a bin slider.
+5. **Heatmap cell metric.** A picker chooses the statistic of the colour variable that
+   each cell's colour reports: mean, max, min or median. Opacity stays the count.
+6. **Colours.** Colour inputs set the canvas, the land fill and the country borders.
+7. **State survives a data refresh.** Every bound param keeps its value when new rows
+   rebuild the view.
+
+## Non-goals
+
+- Adopting the prototype's camera names (`Zoom`, `Yaw`, `Pitch`, `Roll`). The branch's
+  `zoom` and `rotate0..2` stay; their slider labels already read well.
+- Adopting the prototype's wider layout.
+- A variable number of histograms. `main` let the user add and remove them; a static spec
+  has fixed slots, so there are three: time and two selectable.
+- Moving the query form or the table into the spec.
+- Changing the marimo app, which keeps its Altair chart.
+- Merging pull request 47. How this work reaches `main` is decided when it is done.
+- Text that adapts to the canvas colour. Labels stay white, so a light canvas hides them.
+- Making the chart feel live at the 20,000-row cap. That is later work. It will likely
+  mean one coloured bar per bin where the prototype stacks one per colour value, or the
+  canvas renderer, and both change what is seen.
+
+## Anti-goals
+
+The work has failed, even if it runs, when any of these is true:
+
+- A chart control makes a request to the server or sends a new spec.
+- Moving a control clears a brush.
+- Any view reads its own copy of the data. The map brush matches rows by Vega's internal
+  ids, which line up only while every view descends from the one `eq` dataset.
+- One of the branch's fixes is lost: UTC time handling over epoch-millisecond rows, the
+  USGS link and curated tooltip on each point, the trimmed magma ramp
+  (`extent: [0.2, 1]`), the pinned basemap version, readable control labels.
+
+## Constraints
+
+- **Renderer.** dash-vega-components 0.11 bundles Vega 5.30.0 and Vega-Lite 5.20.1. The
+  spec must compile and run under exactly those.
+- **The spec stays hand-written.** It is one JSON file that can be pasted into the Vega
+  editor with rows added. No generator.
+- **Live at typical query sizes.** A query returns up to 20,000 rows, and every slider
+  tick re-evaluates the per-row calculations. Jonathan set the bar on 2026-11-24: the
+  chart must feel live at typical sizes, a few thousand rows. Tuning for the full range
+  comes later. Measured headlessly, dataflow only, one camera tick costs 27 ms on the
+  branch and 41 ms on the prototype at 2,000 rows, and 180 ms and 288 ms at 20,000.
+- **Verification.** Spec-shape tests and a headless run are necessary but do not show what
+  a browser draws. Headless Chrome cannot reach localhost on the ThinkPad, so Jonathan
+  drives the browser check there.
+
+## Approaches
+
+1. **Extend the branch's spec in place. Chosen.** Port each piece into
+   `linked_views.vl.json` one at a time. Every existing fix stays put and stays under its
+   test; each step adds its own test and headless check. Cost: the prototype's camera
+   names are not adopted.
+2. **Start from the prototype and re-apply the branch's fixes.** The file stays the one in
+   the Vega editor, but about eight fixes are redone by hand in 1,200 lines, every spec
+   test fails at once, and renamed camera params ripple into `spec.py`, the check script
+   and the README.
+3. **Generate the spec from Python parts.** Removes the repetition, but the chart stops
+   being a file that can be edited by hand in the Vega editor. Dropped for that reason.
+
+Jonathan picked the first on 2026-11-24.
+
+## Design
+
+### How a picked variable reaches a scale
+
+The prototype's method, used throughout: a `calculate` reads the picked column
+(`datum[SIZE_VAR]`) into a fixed field, and the encoding reads that field. Legend and axis
+titles come from the param.
+
+Axes whose variable changes use the prototype's normalised axis. The value is mapped to
+0–1 over the variable's extent, binned by hand from a bin-count param, and drawn on a fixed
+`[0, 1]` scale. `labelExpr` maps each tick back to a real value. For time it formats a UTC
+date; otherwise a number. Tick positions for numbers use the prototype's round-step
+params; for time, evenly spaced ticks are enough.
+
+A trial on 2026-11-24 ran this headlessly under Vega-Lite 5.20.1 for the heatmap: all 16
+pairings of time, magnitude, depth and significance on X and Y drew cells accounting for
+every row, labels switched between dates and numbers, and bin sliders, the cell metric
+and colour inputs all changed the view by signal with no compile warnings. The trial was
+not viewed in a browser.
+
+### The pieces
+
+**Time histogram.** Keep the invisible brush layer on the real `time` field. The grey and
+coloured layers take the prototype's equal-width bins (`time_bin_start`, `time_bin_end`
+from a `time_bins` param), on a UTC scale over `timeExtent`. Rows carry epoch
+milliseconds, so the bin arithmetic uses `datum.time` directly.
+
+**Map points.** Size, colour and opacity read calculated fields. Size uses a `pow` scale
+with the exponent param. The colour condition tests all four brushes. The curated tooltip,
+`href` and pointer cursor stay.
+
+**Selectable histograms.** Two views built as the prototype builds them: an invisible
+layer carrying the brush on the normalised field, a grey layer, a coloured layer. They
+replace the magnitude view, `mag_bins`, `magExtent` and `BRUSH_MAG`. Every filtered layer
+in the chart computes both normalised fields before filtering, since each brush tests one.
+
+**Heatmap.** Both layers bin on normalised X and Y fields. The filtered layer aggregates
+explicitly, grouped by cell: a count plus the mean, max, min and median of the colour
+variable. A final `calculate` picks the statistic named by the metric param. The grey layer
+keeps count as opacity. Because the map now also encodes opacity, the chart resolves
+opacity scales independently, as the prototype does.
+
+**Colours.** Three params bound to `{"input": "color"}` feed the top-level `background`,
+the land fill and the border stroke.
+
+**Dash side.** The list of params that survive a refresh grows to every bound param. A
+test asserts the two sets are equal, so a new control cannot be forgotten. The list's name
+should stop saying "camera". The control panel's help text, the Quick start page and the
+README are updated; the README's known limitation about UTC-day time bins is removed.
+
+### Decisions made for Jonathan to check
+
+These are my calls, not things they asked for:
+
+- **Variables offered.** Size, colour and opacity: magnitude, depth, significance (as the
+  prototype). Histograms add latitude and longitude. Heatmap axes add those and time.
+  `main` offered every numeric column.
+- **Opening view.** The prototype's: orthographic at zoom 150. The branch opens on
+  gnomonic at zoom 200.
+- **Other defaults.** Size by magnitude, colour by significance, opacity by magnitude;
+  histograms on magnitude and depth with 10 bins; 32 time bins; heatmap time × depth at
+  30 × 10 cells, coloured by the mean. These match the prototype or today's look.
+- **Opacity floor.** Point opacity ranges over `[0.3, 1]`, not from zero, so the faintest
+  quakes stay visible. Pull request 46 set the same floor in the Altair chart.
+- **Heatmap bins.** Equal slices of each variable's range, where today they are whole UTC
+  days and round depth steps. Tick labels still read as dates and numbers.
+- **Canvas colour.** A colour input cannot hold transparency, so the canvas default
+  becomes opaque `#0e0435`; today it is `#0e0435ee`.
+- **A brush survives a variable switch.** A histogram's brush lives on the 0–1 axis, so
+  after its variable changes the brush covers the same fraction of the new variable's
+  range. The prototype behaves this way.
+- **The unused `VAR` param goes.** Nothing reads it or `varExtent`; the pickers above
+  replace what it was reserved for.
+
+## Verification
+
+- `tests/test_spec.py`, extended. It keeps the checks for one shared dataset, no fetched
+  quake data, links, and trimmed magma on every data-driven colour scale. It adds: every
+  bound param survives a refresh; each histogram has a grey and a coloured layer; every
+  filtered layer applies the visibility filter and all four brushes; heatmap opacity is a
+  count.
+- `docs/check_linked_views.mjs`, extended. It runs the filled spec headlessly under the
+  bundled Vega versions and asserts that each new param changes the view: bin sliders
+  change bar and cell counts, variable pickers change extents and labels, a heatmap axis
+  switches to and from time, the metric changes cell values, and a map brush still
+  filters every other view without emptying one. It also prints the cost of one camera
+  tick and one bin tick at 2,000 and 20,000 rows. The numbers are reported, not enforced.
+- `pixi run check` passes.
+- Jonathan drives the app in a browser and confirms each control redraws as it moves and
+  that a table filter keeps every control's value.
+
+## Left to the builder
+
+- Param names for the new controls. The prototype's are a good start (`SIZE_VAR`,
+  `SIZE_EXP`, `OPACITY_VAR`, `COLOR_VAR`, `time_bins`, `HIST1`, `hist1_bins`, `HIST2`,
+  `hist2_bins`).
+- Slider ranges and steps, and the wording of control labels.
+- The order of controls in the panel, and whether CSS groups them under headings. About
+  twenty controls will sit there, so some grouping by view is expected.
+- Panel heights, so the heatmap lines up with the taller left column.
+- The order of the work. One piece per commit, each with its test, is expected.
+- Whether to recapture the README figures now or leave that for the end.
+- Whether to thin the invisible brush layers, which draw one bar per distinct value, up
+  to 20,000 each. Nothing seen would change. Do it only if the brush checks still pass;
+  otherwise leave it for the later tuning.
