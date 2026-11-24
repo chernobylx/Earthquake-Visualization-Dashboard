@@ -352,14 +352,15 @@ def test_pickers_choose_what_drives_each_point():
     for name, label in (('SIZE_EXP', 'Size'), ('COLOR_EXP', 'Colour'), ('OPACITY_EXP', 'Opacity')):
         assert params[name]['value'] == 1
         assert params[name]['bind'] == {
-            'input': 'range', 'name': f'{label} contrast', 'min': 0.5, 'max': 10, 'step': 0.5,
+            'input': 'range', 'name': f'{label} contrast', 'min': 0, 'max': 10, 'step': 0.1,
             'element': '#point_controls'}
     enc = layer(spec, 'map_points')['encoding']
     assert enc['size']['field'] == 'size_value'
     assert enc['size']['scale'] == {'type': 'pow', 'exponent': {'expr': 'SIZE_EXP'}}
     assert enc['opacity']['field'] == 'opacity_value'
+    # The faintest point is all but invisible: opacity runs from 0.01.
     assert enc['opacity']['scale'] == {
-        'type': 'pow', 'exponent': {'expr': 'OPACITY_EXP'}, 'range': [0.3, 1]}
+        'type': 'pow', 'exponent': {'expr': 'OPACITY_EXP'}, 'range': [0.01, 1]}
     assert enc['color']['condition']['field'] == 'color_value'
 
 

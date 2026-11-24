@@ -274,7 +274,9 @@ above where they differ.
    heatmap (confirmed). My call: roll sits between the two minutes sliders, so that
    tilt's minutes stay under tilt.*
    Colour and opacity each gained a contrast slider like size's: the exponent of a
-   `pow` scale, 0.5 to 10. *My call: five colour inputs do not fit the 2 × 2 Jonathan
+   `pow` scale, later set to run from 0 to 10 in steps of 0.1. At zero a scale draws
+   every point alike. Point opacity now runs from 0.01, not 0.3, at Jonathan's
+   request, which overrides the opacity floor decided above. *My call: five colour inputs do not fit the 2 × 2 Jonathan
    asked for, so they are two rows of three.* The sixth cell later took a dropdown for
    the colour scale (magma, inferno, plasma, viridis, cividis, turbo), which reaches
    the scale as `{"name": {"signal": ...}}`: Vega-Lite 5.20.1 rejects an `expr` there.

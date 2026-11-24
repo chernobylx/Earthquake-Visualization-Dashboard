@@ -334,7 +334,7 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
     await set(view, signals);
     if (column(key) === before) fail(`${Object.keys(signals)[0]} did not change point ${what}`);
     else moved.push(Object.keys(signals)[0]);
-    if (faintest() < 0.3 - 1e-9) fail(`a point's opacity fell to ${faintest()}, below the 0.3 floor`);
+    if (faintest() < 0.01 - 1e-9) fail(`a point's opacity fell to ${faintest()}, below the 0.01 floor`);
   };
   const titles = legendTitles(view);
   if (!titles.includes('Significance')) fail(`no legend is titled Significance: ${titles.join(' | ')}`);
@@ -347,6 +347,12 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   await expect({ OPACITY_VAR: 'depth' }, 'opacity', 'opacity');
   await expect({ COLOR_EXP: 3 }, 'fill', 'colour');
   await expect({ OPACITY_EXP: 3 }, 'opacity', 'opacity');
+  // At a contrast of zero a scale has nothing to tell apart: every point is
+  // drawn alike, and none is dropped.
+  await set(view, { SIZE_EXP: 0, COLOR_EXP: 0, OPACITY_EXP: 0 });
+  if (points().length !== ROWS || points().some(i => !Number.isFinite(i.size) || !Number.isFinite(i.opacity) || !i.fill))
+    fail('a contrast of zero left a point without a size, a colour or an opacity');
+  if (new Set(points().map(i => i.size)).size !== 1) fail('a size contrast of zero still draws points of different sizes');
   // Size is by significance and opacity by depth now, so no legend says Magnitude.
   const final = legendTitles(view);
   if (final.includes('Magnitude') || !final.includes('Significance'))

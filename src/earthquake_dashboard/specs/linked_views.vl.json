@@ -122,7 +122,7 @@
     {
       "name": "SIZE_EXP",
       "value": 1,
-      "bind": {"input": "range", "name": "Size contrast", "min": 0.5, "max": 10, "step": 0.5, "element": "#point_controls"}
+      "bind": {"input": "range", "name": "Size contrast", "min": 0, "max": 10, "step": 0.1, "element": "#point_controls"}
     },
     {
       "name": "COLOR_VAR",
@@ -138,7 +138,7 @@
     {
       "name": "COLOR_EXP",
       "value": 1,
-      "bind": {"input": "range", "name": "Colour contrast", "min": 0.5, "max": 10, "step": 0.5, "element": "#point_controls"}
+      "bind": {"input": "range", "name": "Colour contrast", "min": 0, "max": 10, "step": 0.1, "element": "#point_controls"}
     },
     {
       "name": "OPACITY_VAR",
@@ -154,7 +154,7 @@
     {
       "name": "OPACITY_EXP",
       "value": 1,
-      "bind": {"input": "range", "name": "Opacity contrast", "min": 0.5, "max": 10, "step": 0.5, "element": "#point_controls"}
+      "bind": {"input": "range", "name": "Opacity contrast", "min": 0, "max": 10, "step": 0.1, "element": "#point_controls"}
     },
     {
       "name": "HIST1",
@@ -439,7 +439,7 @@
                 "opacity": {
                   "field": "opacity_value",
                   "type": "quantitative",
-                  "scale": {"type": "pow", "exponent": {"expr": "OPACITY_EXP"}, "range": [0.3, 1]},
+                  "scale": {"type": "pow", "exponent": {"expr": "OPACITY_EXP"}, "range": [0.01, 1]},
                   "legend": {"title": {"signal": "VAR_LABEL[OPACITY_VAR]"}}
                 },
                 "color": {
