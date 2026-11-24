@@ -218,6 +218,21 @@ def test_a_missing_time_is_null_not_the_int64_minimum():
     assert all(t is None or t > 0 for t in times)
 
 
+def test_the_chart_draws_depth_downwards():
+    """USGS gives depth as kilometres below the surface, so a deeper quake is
+    a larger number. The chart is handed the negative, so that deeper is lower
+    on an axis, smaller as a point and darker on the colour scale. The table
+    keeps the figure USGS gave.
+    """
+    df = make_frame()
+    df.loc[2, 'depth'] = float('nan')
+    df.loc[1, 'depth'] = 0.0
+    depths = {r['place']: r['depth'] for r in rows_of(build_spec(df))}
+    assert depths == {'B place': -372.0, 'A place': 0.0, 'C place': None}
+    assert str(depths['A place']) == '0.0'   # not -0.0
+    assert make_frame()['depth'].tolist() == [372.0, 8.0, 40.5]
+
+
 def test_only_the_columns_the_template_reads_are_sent():
     """Every filter re-sends the rows; at the 20,000-row cap the unused ones
     were about a fifth of the payload.

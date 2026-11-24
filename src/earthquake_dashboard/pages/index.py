@@ -56,7 +56,8 @@ GROUPS = [
     ]),
     ('Fields', [
         ('mag / sig', 'Magnitude and USGS significance score'),
-        ('depth', 'Kilometres below sea level; negatives sit above'),
+        ('depth', 'Kilometres below sea level in the table; the chart plots it '
+                  'as a negative, so deeper quakes sit lower'),
         ('cdi / alert', 'Reported shaking and PAGER alert level'),
     ]),
 ]

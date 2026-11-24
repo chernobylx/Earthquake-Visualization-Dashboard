@@ -121,6 +121,12 @@ def chart_rows(df: pd.DataFrame | None) -> list[dict] | None:
     ms = df['time'].dt.as_unit('ms').astype('int64')
     df['time'] = [None if gone else int(v) for v, gone in zip(ms, missing, strict=True)]
 
+    # Depth downwards. USGS counts kilometres below the surface, so deeper is a
+    # larger number; the chart gets the negative, which puts a deeper quake
+    # lower on an axis. Subtracted from zero so that the surface is 0.0, not -0.0.
+    if 'depth' in df.columns:
+        df['depth'] = 0 - df['depth']
+
     # NaN is not JSON; Vega reads null as missing.
     df = df.astype(object).where(df.notna(), None)
     return df.to_dict('records')

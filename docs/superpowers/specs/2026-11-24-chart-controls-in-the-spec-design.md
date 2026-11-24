@@ -298,6 +298,9 @@ above where they differ.
    to one by construction: the strip's gaps are grid columns of their own. A bin
    slider's track is 100 px. The three colour columns are one width, 84 px, and the
    dropdown is labelled "Scale" so that it fits.
+   **Depth is drawn downwards.** The rows handed to the chart carry the negative of
+   USGS's depth, so a deeper quake is lower on an axis, smaller as a point and darker
+   on the colour scale. The table keeps USGS's figure.
 8. **Chart as wide as the table.** The page measures its well and the server writes plot
    widths into the spec; `assets/chart_fit.js` learns how much room the axes and legends
    take from the first chart drawn and asks for one redraw to fit. A window resize
