@@ -22,28 +22,30 @@ STEPS = [
     ('04', 'Filter the table',
      'Type into the table’s filter row and the chart redraws from the narrowed rows, '
      'not the full download.'),
-    ('05', 'Move the map',
-     'Projection, zoom, spin, tilt and roll redraw the map as you move them, without '
-     'waiting on the server.'),
+    ('05', 'Set up the views',
+     'Move the map, pick what each view plots and how finely it bins. Every control '
+     'redraws as you move it, without waiting on the server.'),
     ('06', 'Brush the views',
-     'Drag across the map or either histogram — every other view narrows to the same '
+     'Drag across the map or any histogram — every other view narrows to the same '
      'selection.'),
 ]
 
 GROUPS = [
     ('Map controls', [
-        ('Projection', 'Fifteen, from gnomonic and orthographic to Mercator'),
+        ('Projection', 'Fifteen, from orthographic and gnomonic to Mercator'),
         ('Spin / Tilt / Roll', 'Rotate the globe about each of its three axes'),
         ('Zoom', 'Scales the geography from 10 to 1000'),
+        ('Colours', 'Canvas, land and borders'),
     ]),
     ('The views', [
-        ('Map', 'Points sized by magnitude, coloured by significance'),
-        ('Histograms', 'Events per UTC day and per magnitude bin; grey bars are '
-                       'the totals'),
-        ('Heatmap', 'Day by depth, shaded by mean significance'),
+        ('Map', 'Pick what sets each point’s size, colour and opacity'),
+        ('Histograms', 'Time, and two over variables you pick, each with its own '
+                       'bin count; grey bars are the totals'),
+        ('Heatmap', 'Any two variables on a grid you size; cells coloured by the '
+                    'mean, max, min or median'),
     ]),
     ('Filtering', [
-        ('Brush', 'Drag either histogram to filter every other view'),
+        ('Brush', 'Drag any histogram to filter every other view'),
         ('Map select', 'Drag across the globe to filter by location'),
         ('Clear', 'Click outside a brushed area to release it'),
     ]),
@@ -58,7 +60,7 @@ layout = html.Div([
     html.P('Quick start', className='guide-eyebrow'),
     html.H1('Query the USGS catalog, then brush it from any angle.'),
     html.P('Every view shares one set of Vega-Lite selections, so a brush drawn on the map '
-           'or either histogram filters all the others. Capped at 20,000 records per '
+           'or any histogram filters all the others. Capped at 20,000 records per '
            'request.', className='guide-lede'),
 
     html.Div([

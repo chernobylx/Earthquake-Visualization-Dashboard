@@ -498,6 +498,34 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
     border-right: 1px solid var(--rule);
     border-bottom: 1px solid var(--rule);
     min-width: 0;
+    /* Bottom-aligned, so a row's controls line up beside one that carries a
+       group heading above it. */
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+}
+/* The controls come in the template's param order, which runs group by group.
+   vega-embed names each input after its param, so the first control of a
+   group can be found, moved to the start of a row and given the heading. */
+#visualizer_help { grid-column: 1 / -1; }
+.chart-controls .vega-bind:has([name='PROJECTION']),
+.chart-controls .vega-bind:has([name='CANVAS']),
+.chart-controls .vega-bind:has([name='SIZE_VAR']),
+.chart-controls .vega-bind:has([name='time_bins']),
+.chart-controls .vega-bind:has([name='HEAT_X']) { grid-column-start: 1; }
+.chart-controls .vega-bind:has([name='PROJECTION'])::before { content: 'Map'; }
+.chart-controls .vega-bind:has([name='CANVAS'])::before { content: 'Colours'; }
+.chart-controls .vega-bind:has([name='SIZE_VAR'])::before { content: 'Points'; }
+.chart-controls .vega-bind:has([name='time_bins'])::before { content: 'Histograms'; }
+.chart-controls .vega-bind:has([name='HEAT_X'])::before { content: 'Heatmap'; }
+.chart-controls .vega-bind::before {
+    margin-bottom: auto;
+    padding-bottom: 12px;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--lilac);
 }
 .chart-controls .vega-bind:hover { background: #1d1826; }
 .chart-controls .vega-bind label {

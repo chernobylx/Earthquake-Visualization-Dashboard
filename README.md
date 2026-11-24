@@ -8,8 +8,8 @@ An interactive dashboard for exploring earthquake data from the
 
 Query the live USGS catalog by date, magnitude, significance, depth, and geographic
 bounds, then explore what comes back through a linked set of views — a world map,
-brushable time and magnitude histograms, and a time–depth heatmap. Every view shares the same
-Vega-Lite selections, so a brush drawn on the map or either histogram filters all the
+three brushable histograms, and a heatmap whose axes you choose. Every view shares the same
+Vega-Lite selections, so a brush drawn on the map or any histogram filters all the
 others.
 
 **[Try the live dashboard](https://0be82526-8d32-4767-bbed-2b63946ff944.plotly.app/dashboard)** — hosted on Plotly Cloud, querying the USGS catalog in real time.
@@ -21,15 +21,17 @@ others.
 - **Live data loading** — query the USGS FDSN event API through a validated parameter
   object, preview the match count before committing to a download, and browse the raw
   records in a sortable, filterable table.
-- **Cross-filtered views** — the map, a time histogram, a magnitude histogram and a
-  time–depth heatmap share interval selections. Brush the map or either histogram and
+- **Cross-filtered views** — the map, a time histogram, two histograms over variables
+  you pick and a heatmap share interval selections. Brush the map or any histogram and
   every other view narrows to match, drawn over grey bars that keep the unfiltered
   totals in view.
-- **A map that moves in the browser** — fifteen projections, plus zoom, spin, tilt and
-  roll. They are the chart's own controls rather than the app's, so moving one redraws
-  the map at once with no trip to the server. On the orthographic, gnomonic and
-  stereographic projections the far side of the globe is hidden rather than drawn
-  through.
+- **A chart that redraws as you move its controls** — fifteen projections with zoom,
+  spin, tilt and roll; the variable behind each point's size, colour and opacity; the
+  variable and bin count of each histogram; the heatmap's two axes, its grid, and the
+  statistic that colours a cell; the canvas, land and border colours. These are the
+  chart's own controls rather than the app's, so moving one redraws at once with no
+  trip to the server. On the orthographic, gnomonic and stereographic projections the
+  far side of the globe is hidden rather than drawn through.
 - **Every point identifies its event** — hover an earthquake for its place, its instant
   to the second in UTC, magnitude, depth, significance and coordinates to four
   decimals; click it to open its record on earthquake.usgs.gov in a new tab.
@@ -79,10 +81,11 @@ steps; click **Launch dashboard →**, or **Dashboard** in the header, to reach 
    **Linked views** chart draws itself from them; filtering the table narrows what it
    draws.
 
-The controls in the **Linked views** card — projection, zoom, spin, tilt, roll and the
-number of magnitude bins — belong to the chart itself and redraw it as you move them.
-New rows from the table rebuild the chart, which clears any brushes but keeps the camera
-where you left it; sorting the table changes nothing the chart draws, so it leaves it
+The controls in the **Linked views** card belong to the chart itself and redraw it as you
+move them. They are grouped by what they change: the map, the colours, the points, the
+histograms and the heatmap. A histogram's brush keeps its place when you change its
+variable or its bin count. New rows from the table rebuild the chart, which clears any
+brushes but keeps every control where you left it; sorting the table changes nothing the chart draws, so it leaves it
 alone. The header mirrors the query's date range and the number of events loaded — or
 matching, after a preview.
 
@@ -192,11 +195,6 @@ The notebook now hands back one URL per distinct frame, so they share a source, 
 `test_the_heatmap_and_the_map_read_the_same_dataset` guards it. Either way the symptom of
 losing it is a silently empty view, not a bad spec.
 
-**The time views bin by UTC day, whatever the query spans.** The time histogram and the
-heatmap use one column per day, which suits the 30-day default; a query over several years
-gives thousands of columns, each narrower than a pixel. The marimo notebook's Altair chart
-still sizes its bins to the loaded span.
-
 ## Architecture
 
 The code is a small installable package under `src/earthquake_dashboard/`, in three
@@ -227,6 +225,7 @@ exercised directly by the test suite, without standing up a server.
 | `docs/figures/` | Images used in this README |
 | `docs/make_figures.mjs` / `docs/make_marimo_figure.mjs` | Regenerate those images by driving the running apps with headless Chrome |
 | `docs/cdp.mjs` | The DevTools Protocol client both figure scripts share |
+| `docs/check_linked_views.mjs` | Runs the Dash chart's spec headlessly under the Vega versions it ships to, and fails if a control or a brush stops working |
 | `scripts/bundle_plotly.py` | Flattens the package into a Plotly Cloud upload bundle (`pixi run bundle`) |
 | `scripts/embed_layout.py` | Re-embeds the marimo grid layout into the notebook (`pixi run layout`) |
 | `pixi.toml` / `pyproject.toml` | Environment, packaging, and tool configuration |

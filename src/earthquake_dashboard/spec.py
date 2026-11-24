@@ -1,9 +1,10 @@
 """The linked-views chart: a hand-written Vega-Lite template, fed by Dash.
 
-The chart lives in specs/linked_views.vl.json, not in Python. Its camera --
-projection, zoom, rotation -- is a set of bound params, so dragging those
-sliders redraws the map in the browser with no round trip to the server. The
-one thing Python still has to do is put the query's rows into it.
+The chart lives in specs/linked_views.vl.json, not in Python. Its controls --
+the camera, the colours, what each view plots and how finely it bins -- are
+bound params, so moving one redraws the chart in the browser with no round trip
+to the server. The one thing Python still has to do is put the query's rows
+into it.
 
 Dash sends the result to dash-vega-components, which tears the whole view
 down and builds a new one whenever its spec differs at all. A new spec is

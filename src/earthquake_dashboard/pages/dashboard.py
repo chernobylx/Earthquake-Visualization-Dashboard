@@ -254,10 +254,11 @@ def build_loader_buttons():
 
 def build_visualizer():
     # The chart is a hand-written Vega-Lite template (specs/linked_views.vl.json)
-    # rendered by one persistent component. Its own params -- projection, zoom,
-    # rotation, magnitude bins -- are inputs that vega-embed draws into
-    # #chart_controls and wires straight to the view, so moving them redraws in
-    # the browser without a round trip. Dash only ever sends new rows.
+    # rendered by one persistent component. Its own params -- the camera, the
+    # colours, what each view plots and how finely it bins -- are inputs that
+    # vega-embed draws into #chart_controls and wires straight to the view, so
+    # moving them redraws in the browser without a round trip. Dash only ever
+    # sends new rows.
     return [
         html.Div(build_visualizer_control_panel(), id='visualizer_control_panel',
                  className='control-panel', **{'data-section': 'Linked views'}),
@@ -290,10 +291,10 @@ def build_visualizer_control_panel():
     return [
         html.Div([
             html.H5('How To Read'),
-            html.Div('Drag across the map or either histogram to filter every panel.',
+            html.Div('Drag across the map or any histogram to filter every panel.',
                      className='widget-help'),
             html.Div('Every control here redraws as you move it; new rows from the '
-                     'table reset the brushes but keep the camera.',
+                     'table reset the brushes but keep every control.',
                      className='widget-help'),
         ], id='visualizer_help', className='widget'),
         # vega-embed fills this with the template's bound params.

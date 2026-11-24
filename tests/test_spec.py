@@ -1,7 +1,7 @@
 """The hand-written linked-views spec and the rows Dash feeds into it.
 
-The chart is a Vega-Lite template (specs/linked_views.vl.json) whose camera --
-projection, zoom, rotation -- is bound params, so it redraws in the browser.
+The chart is a Vega-Lite template (specs/linked_views.vl.json) whose controls
+are bound params, so it redraws in the browser.
 Python's only job is to put the query's rows into it. These tests pin the
 things that break silently when that goes wrong: a time column the template's
 own expressions cannot read, a layer that reads its own copy of the data and
