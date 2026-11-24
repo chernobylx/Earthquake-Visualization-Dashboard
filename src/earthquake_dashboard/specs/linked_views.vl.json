@@ -140,6 +140,46 @@
       "value": 10,
       "bind": {"input": "range", "name": "Histogram 2 bins", "min": 1, "max": 20, "step": 1}
     },
+    {
+      "name": "HEAT_X",
+      "value": "time",
+      "bind": {
+        "input": "select",
+        "name": "Heatmap X",
+        "options": ["time", "mag", "depth", "sig", "lat", "lon"],
+        "labels": ["Time", "Magnitude", "Depth", "Significance", "Latitude", "Longitude"]
+      }
+    },
+    {
+      "name": "heat_x_bins",
+      "value": 30,
+      "bind": {"input": "range", "name": "Heatmap X bins", "min": 1, "max": 60, "step": 1}
+    },
+    {
+      "name": "HEAT_Y",
+      "value": "depth",
+      "bind": {
+        "input": "select",
+        "name": "Heatmap Y",
+        "options": ["time", "mag", "depth", "sig", "lat", "lon"],
+        "labels": ["Time", "Magnitude", "Depth", "Significance", "Latitude", "Longitude"]
+      }
+    },
+    {
+      "name": "heat_y_bins",
+      "value": 10,
+      "bind": {"input": "range", "name": "Heatmap Y bins", "min": 1, "max": 60, "step": 1}
+    },
+    {
+      "name": "CELL_METRIC",
+      "value": "mean",
+      "bind": {
+        "input": "select",
+        "name": "Cell colour",
+        "options": ["mean", "max", "min", "median"],
+        "labels": ["Mean", "Max", "Min", "Median"]
+      }
+    },
     {"name": "timeRaw", "expr": "extent(pluck(data('eq'), 'time'))"},
     {
       "name": "timeExtent",
@@ -167,6 +207,28 @@
     {
       "name": "hist2Ticks",
       "expr": "sequence((ceil(hist2Extent[0] / hist2TickStep - 1e-9) * hist2TickStep - hist2Extent[0]) / hist2Span, 1 + 1e-9, hist2TickStep / hist2Span)"
+    },
+    {"name": "heatXExtent", "expr": "extent(pluck(data('eq'), HEAT_X))"},
+    {"name": "heatXSpan", "expr": "(heatXExtent[1] - heatXExtent[0]) || 1"},
+    {"name": "heatXTickBase", "expr": "pow(10, floor(log(heatXSpan / 6) / LN10))"},
+    {
+      "name": "heatXTickStep",
+      "expr": "(heatXSpan / 6 / heatXTickBase < 1.5 ? 1 : heatXSpan / 6 / heatXTickBase < 3.5 ? 2 : heatXSpan / 6 / heatXTickBase < 7.5 ? 5 : 10) * heatXTickBase"
+    },
+    {
+      "name": "heatXTicks",
+      "expr": "HEAT_X === 'time' ? sequence(0, 1 + 1e-9, 0.2) : sequence((ceil(heatXExtent[0] / heatXTickStep - 1e-9) * heatXTickStep - heatXExtent[0]) / heatXSpan, 1 + 1e-9, heatXTickStep / heatXSpan)"
+    },
+    {"name": "heatYExtent", "expr": "extent(pluck(data('eq'), HEAT_Y))"},
+    {"name": "heatYSpan", "expr": "(heatYExtent[1] - heatYExtent[0]) || 1"},
+    {"name": "heatYTickBase", "expr": "pow(10, floor(log(heatYSpan / 6) / LN10))"},
+    {
+      "name": "heatYTickStep",
+      "expr": "(heatYSpan / 6 / heatYTickBase < 1.5 ? 1 : heatYSpan / 6 / heatYTickBase < 3.5 ? 2 : heatYSpan / 6 / heatYTickBase < 7.5 ? 5 : 10) * heatYTickBase"
+    },
+    {
+      "name": "heatYTicks",
+      "expr": "HEAT_Y === 'time' ? sequence(0, 1 + 1e-9, 0.2) : sequence((ceil(heatYExtent[0] / heatYTickStep - 1e-9) * heatYTickStep - heatYExtent[0]) / heatYSpan, 1 + 1e-9, heatYTickStep / heatYSpan)"
     }
   ],
   "hconcat": [
@@ -713,29 +775,64 @@
     {
       "description": "Heatmap",
       "name": "heat_view",
+      "height": 689,
       "layer": [
         {
           "description": "heatmap static",
           "name": "heat_all",
           "data": {"name": "eq"},
-          "height": 600,
+          "transform": [
+            {
+              "calculate": "isValid(datum[HEAT_X]) ? (datum[HEAT_X] - heatXExtent[0]) / heatXSpan : NaN",
+              "as": "heat_xn"
+            },
+            {
+              "calculate": "isValid(datum[HEAT_Y]) ? (datum[HEAT_Y] - heatYExtent[0]) / heatYSpan : NaN",
+              "as": "heat_yn"
+            },
+            {"filter": "isValid(datum.heat_xn) && isValid(datum.heat_yn)"},
+            {
+              "calculate": "min(floor(datum.heat_xn * heat_x_bins), heat_x_bins - 1) / heat_x_bins",
+              "as": "heat_x0"
+            },
+            {"calculate": "datum.heat_x0 + 1 / heat_x_bins", "as": "heat_x1"},
+            {
+              "calculate": "min(floor(datum.heat_yn * heat_y_bins), heat_y_bins - 1) / heat_y_bins",
+              "as": "heat_y0"
+            },
+            {"calculate": "datum.heat_y0 + 1 / heat_y_bins", "as": "heat_y1"},
+            {"aggregate": [{"op": "count", "as": "n"}], "groupby": ["heat_x0", "heat_x1", "heat_y0", "heat_y1"]}
+          ],
           "mark": "rect",
           "encoding": {
             "x": {
-              "field": "time",
-              "type": "temporal",
-              "timeUnit": {"unit": "utcyearmonthdate", "step": 1}
-            },
-            "y": {
-              "field": "depth",
+              "field": "heat_x0",
               "type": "quantitative",
-              "bin": {"maxbins": 10}
+              "scale": {"domain": [0, 1], "nice": false},
+              "axis": {
+                "title": {"expr": "VAR_LABEL[HEAT_X]"},
+                "values": {"expr": "heatXTicks"},
+                "labelOverlap": true,
+                "labelExpr": "HEAT_X === 'time' ? utcFormat(heatXExtent[0] + datum.value * heatXSpan, heatXSpan > 3.2e10 ? '%b %Y' : '%b %d') : format(heatXExtent[0] + datum.value * heatXSpan, '.4~g')"
+              }
             },
+            "x2": {"field": "heat_x1"},
+            "y": {
+              "field": "heat_y0",
+              "type": "quantitative",
+              "scale": {"domain": [0, 1], "nice": false},
+              "axis": {
+                "title": {"expr": "VAR_LABEL[HEAT_Y]"},
+                "values": {"expr": "heatYTicks"},
+                "labelExpr": "HEAT_Y === 'time' ? utcFormat(heatYExtent[0] + datum.value * heatYSpan, heatYSpan > 3.2e10 ? '%b %Y' : '%b %d') : format(heatYExtent[0] + datum.value * heatYSpan, '.4~g')"
+              }
+            },
+            "y2": {"field": "heat_y1"},
             "color": {"value": "grey"},
             "opacity": {
-              "field": "*",
+              "field": "n",
               "type": "quantitative",
-              "aggregate": "count"
+              "legend": {"title": "Quakes per cell"}
             }
           }
         },
@@ -763,31 +860,73 @@
             {"filter": {"param": "BRUSH_MAP"}},
             {"filter": {"param": "BRUSH_HIST1"}},
             {"filter": {"param": "BRUSH_HIST2"}},
-            {"calculate": "datum[COLOR_VAR]", "as": "color_value"}
+            {
+              "calculate": "isValid(datum[HEAT_X]) ? (datum[HEAT_X] - heatXExtent[0]) / heatXSpan : NaN",
+              "as": "heat_xn"
+            },
+            {
+              "calculate": "isValid(datum[HEAT_Y]) ? (datum[HEAT_Y] - heatYExtent[0]) / heatYSpan : NaN",
+              "as": "heat_yn"
+            },
+            {"filter": "isValid(datum.heat_xn) && isValid(datum.heat_yn)"},
+            {
+              "calculate": "min(floor(datum.heat_xn * heat_x_bins), heat_x_bins - 1) / heat_x_bins",
+              "as": "heat_x0"
+            },
+            {"calculate": "datum.heat_x0 + 1 / heat_x_bins", "as": "heat_x1"},
+            {
+              "calculate": "min(floor(datum.heat_yn * heat_y_bins), heat_y_bins - 1) / heat_y_bins",
+              "as": "heat_y0"
+            },
+            {"calculate": "datum.heat_y0 + 1 / heat_y_bins", "as": "heat_y1"},
+            {"calculate": "datum[COLOR_VAR]", "as": "color_value"},
+            {
+              "aggregate": [
+                {"op": "count", "as": "n"},
+                {"op": "mean", "field": "color_value", "as": "mean"},
+                {"op": "max", "field": "color_value", "as": "max"},
+                {"op": "min", "field": "color_value", "as": "min"},
+                {"op": "median", "field": "color_value", "as": "median"}
+              ],
+              "groupby": ["heat_x0", "heat_x1", "heat_y0", "heat_y1"]
+            },
+            {"calculate": "datum[CELL_METRIC]", "as": "cell_value"}
           ],
-          "mark": {"type": "rect"},
+          "mark": "rect",
           "encoding": {
             "x": {
-              "field": "time",
-              "type": "temporal",
-              "timeUnit": {"unit": "utcyearmonthdate", "step": 1}
+              "field": "heat_x0",
+              "type": "quantitative",
+              "scale": {"domain": [0, 1], "nice": false},
+              "axis": {
+                "title": {"expr": "VAR_LABEL[HEAT_X]"},
+                "values": {"expr": "heatXTicks"},
+                "labelOverlap": true,
+                "labelExpr": "HEAT_X === 'time' ? utcFormat(heatXExtent[0] + datum.value * heatXSpan, heatXSpan > 3.2e10 ? '%b %Y' : '%b %d') : format(heatXExtent[0] + datum.value * heatXSpan, '.4~g')"
+              }
             },
+            "x2": {"field": "heat_x1"},
             "y": {
-              "field": "depth",
+              "field": "heat_y0",
               "type": "quantitative",
-              "bin": {"maxbins": 10}
+              "scale": {"domain": [0, 1], "nice": false},
+              "axis": {
+                "title": {"expr": "VAR_LABEL[HEAT_Y]"},
+                "values": {"expr": "heatYTicks"},
+                "labelExpr": "HEAT_Y === 'time' ? utcFormat(heatYExtent[0] + datum.value * heatYSpan, heatYSpan > 3.2e10 ? '%b %Y' : '%b %d') : format(heatYExtent[0] + datum.value * heatYSpan, '.4~g')"
+              }
             },
+            "y2": {"field": "heat_y1"},
             "color": {
-              "field": "color_value",
+              "field": "cell_value",
               "type": "quantitative",
-              "aggregate": "mean",
               "scale": {"scheme": {"name": "magma", "extent": [0.2, 1]}},
               "legend": {"title": {"signal": "VAR_LABEL[COLOR_VAR]"}}
             },
             "opacity": {
-              "field": "*",
+              "field": "n",
               "type": "quantitative",
-              "aggregate": "count"
+              "legend": {"title": "Quakes per cell"}
             }
           }
         }

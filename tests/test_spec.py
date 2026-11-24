@@ -324,7 +324,8 @@ def test_every_data_colour_uses_trimmed_magma_on_the_picked_variable():
                 colours.append((node.get('name'), definition))
     assert len(colours) == 5, [d for d, _ in colours]
     for name, definition in colours:
-        assert definition['field'] == 'color_value', name
+        # The heatmap colours a cell by a statistic of the picked variable.
+        assert definition['field'] == ('cell_value' if name == 'heat_filtered' else 'color_value'), name
         assert definition.get('scale', {}).get('scheme') == MAGMA, name
         # `signal`, not `expr`: Vega-Lite 5.20 hands a legend title's expr to
         # Vega untranslated, and the legend then reads "null".
@@ -415,3 +416,50 @@ def test_every_coloured_layer_filters_by_visibility_then_all_four_brushes():
 def test_a_point_is_coloured_only_inside_all_four_brushes():
     test = layer(load_template(), 'map_points')['encoding']['color']['condition']['test']
     assert sorted(p['param'] for p in test['and']) == sorted(BRUSHES)
+
+
+HEAT_VARS = ['time', *HIST_VARS]
+CELL = ['heat_x0', 'heat_x1', 'heat_y0', 'heat_y1']
+
+
+def aggregate_of(unit):
+    return next(t for t in unit['transform'] if 'aggregate' in t)
+
+
+def test_the_heatmap_picks_both_axes_and_their_bins():
+    spec = load_template()
+    params = {p['name']: p for p in spec['params']}
+    assert (params['HEAT_X']['value'], params['HEAT_Y']['value']) == ('time', 'depth')
+    assert params['HEAT_X']['bind']['options'] == params['HEAT_Y']['bind']['options'] == HEAT_VARS
+    assert (params['heat_x_bins']['value'], params['heat_y_bins']['value']) == (30, 10)
+    for name in ('heat_all', 'heat_filtered'):
+        unit = layer(spec, name)
+        enc = unit['encoding']
+        assert [enc[c]['field'] for c in ('x', 'x2', 'y', 'y2')] == CELL
+        assert enc['x']['scale'] == enc['y']['scale'] == {'domain': [0, 1], 'nice': False}
+        assert aggregate_of(unit)['groupby'] == CELL
+    text = json.dumps(spec)
+    assert 'timeUnit' not in text and 'maxbins' not in text
+    # As tall as the map over three histograms beside it.
+    assert layer(spec, 'heat_view')['height'] == 689
+
+
+def test_heatmap_opacity_is_the_count_in_each_cell():
+    spec = load_template()
+    for name in ('heat_all', 'heat_filtered'):
+        unit = layer(spec, name)
+        assert {'op': 'count', 'as': 'n'} in aggregate_of(unit)['aggregate']
+        assert unit['encoding']['opacity']['field'] == 'n'
+
+
+def test_the_cell_colour_is_the_picked_statistic_of_the_colour_variable():
+    spec = load_template()
+    metric = next(p for p in spec['params'] if p['name'] == 'CELL_METRIC')
+    assert metric['value'] == 'mean'
+    assert metric['bind']['options'] == ['mean', 'max', 'min', 'median']
+    unit = layer(spec, 'heat_filtered')
+    ops = {a['op']: a for a in aggregate_of(unit)['aggregate'] if a['op'] != 'count'}
+    assert set(ops) == set(metric['bind']['options'])
+    assert all(a['field'] == 'color_value' and a['as'] == op for op, a in ops.items())
+    assert unit['transform'][-1] == {'calculate': 'datum[CELL_METRIC]', 'as': 'cell_value'}
+    assert unit['encoding']['color']['field'] == 'cell_value'

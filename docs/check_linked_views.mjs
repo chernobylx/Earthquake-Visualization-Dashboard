@@ -364,6 +364,51 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   same(rowsIn(whole, 'hist1_filtered'), having('mag', 'depth'), 'quakes in histogram 1 under a full-width depth brush');
 }
 
+{ // The heatmap: any pair of variables, any grid, any statistic.
+  const view = await open(compiled, FLAT);
+  const cells = () => items(view, 'heat_all');
+  const vars = spec.params.find(p => p.name === 'HEAT_X').bind.options;
+  const finite = c => [c.x, c.y, c.width, c.height].every(Number.isFinite) && c.width > 0 && c.height > 0;
+  let pairs = 0;
+  for (const x of vars) for (const y of vars) {
+    await set(view, { HEAT_X: x, HEAT_Y: y });
+    pairs++;
+    // Every quake that has both values is in a cell, the same variable on
+    // both axes included.
+    if (!cells().length || !cells().every(finite)) fail(`heatmap ${x} x ${y}: ${cells().length} cells, not all drawable`);
+    if (rowsIn(view, 'heat_all') !== having(x, y))
+      fail(`heatmap ${x} x ${y} holds ${rowsIn(view, 'heat_all')} quakes, expected ${having(x, y)}`);
+  }
+  const numeric = l => Number.isFinite(Number(l));
+  await set(view, { HEAT_X: 'time', HEAT_Y: 'mag' });
+  const dated = axes(view, 'heat_view');
+  await set(view, { HEAT_X: 'mag', HEAT_Y: 'depth' });
+  const plain = axes(view, 'heat_view');
+  if (dated.labels.every(numeric)) fail(`a time axis is labelled with numbers: ${dated.labels.join(' ')}`);
+  if (!plain.labels.every(numeric)) fail(`magnitude by depth is labelled ${plain.labels.join(' ')}`);
+  if (!dated.titles.includes('Time (UTC)') || !plain.titles.includes('Depth (km)'))
+    fail(`heatmap axes were titled ${dated.titles} then ${plain.titles}`);
+  say(`heatmap: ${pairs} axis pairings hold every quake; time ticks ${dated.labels.filter(l => !numeric(l)).slice(0, 3).join(', ')}`);
+
+  await set(view, { HEAT_X: 'time', HEAT_Y: 'depth' });
+  const seen = [];
+  for (const [bx, by] of [[30, 10], [5, 4], [1, 1]]) {
+    await set(view, { heat_x_bins: bx, heat_y_bins: by });
+    seen.push(cells().length);
+    if (cells().length > bx * by) fail(`a ${bx} x ${by} heatmap drew ${cells().length} cells`);
+  }
+  if (!(seen[1] < seen[0]) || seen[2] !== 1) fail(`heatmap cells at 30x10, 5x4, 1x1: ${seen.join(', ')}`);
+
+  await set(view, { heat_x_bins: 5, heat_y_bins: 4 });
+  const coloured = () => items(view, 'heat_filtered').map(i => i.datum);
+  const means = coloured().map(d => d.cell_value);
+  await set(view, { CELL_METRIC: 'max' });
+  const maxes = coloured().map(d => d.cell_value);
+  if (JSON.stringify(means) === JSON.stringify(maxes)) fail('the cell statistic did not change the cells');
+  if (!coloured().every(d => d.cell_value === d.max && d.max >= d.mean)) fail('a cell\'s max is below its mean');
+  say(`heatmap: ${seen.join(', ')} cells at 30x10, 5x4, 1x1; first cell mean ${means[0].toFixed(1)}, max ${maxes[0]}`);
+}
+
 // A query of one quake: every variable has no range at all.
 const lone = structuredClone(spec);
 lone.datasets.eq = [spec.datasets.eq.find(r => Object.values(r).every(v => v != null))];
@@ -379,8 +424,15 @@ const loneCompiled = compile(lone);
   const labels = [...axes(view, 'hist1_view').labels, ...axes(view, 'hist2_view').labels];
   const numeric = labels.filter(l => Number.isFinite(Number(l)));
   if (numeric.length !== labels.length) fail(`one quake labelled a histogram axis ${labels.join(' ')}`);
+  for (const name of ['heat_all', 'heat_filtered']) {
+    const drawn = items(view, name);
+    if (drawn.length !== 1 || ![drawn[0].x, drawn[0].y, drawn[0].width, drawn[0].height].every(Number.isFinite))
+      fail(`one quake drew ${drawn.length} cells in ${name}`);
+  }
+  const cell = items(view, 'heat_filtered')[0]?.datum.cell_value;
+  if (!Number.isFinite(cell)) fail(`one quake's heatmap cell is coloured by ${cell}`);
   if (errors.length > logged) fail('one quake made the dataflow log errors');
-  say(`one quake: one bar in each histogram, ${labels.length} finite tick labels`);
+  say(`one quake: one bar in each histogram, one heatmap cell, ${labels.length} finite tick labels`);
 }
 
 const noisy = warnings.filter(w => !/aggregate function|Cannot project a selection on encoding channel "y"/.test(w));
