@@ -48,6 +48,40 @@ def load_template() -> dict:
 BOUND_PARAMS: tuple[str, ...] = tuple(
     p['name'] for p in load_template()['params'] if 'bind' in p)
 
+# What the page asks the chart to report: the controls, and the width the plots
+# were drawn at, which it compares with the drawn chart to fit the next one.
+OBSERVED_SIGNALS: tuple[str, ...] = (*BOUND_PARAMS, 'PLOT_WIDTH')
+
+# The views that carry a width. The map and the histograms under it share one.
+LEFT_VIEWS = ('map_view', 'time_view', 'hist1_view', 'hist2_view')
+HEAT_VIEW = 'heat_view'
+MIN_PLOT_WIDTH, MAX_PLOT_WIDTH = 560, 2400
+LEFT_SHARE = 0.62
+
+
+def _views(node):
+    if isinstance(node, dict):
+        yield node
+        for key in ('hconcat', 'vconcat', 'concat', 'layer'):
+            for child in node.get(key, []):
+                yield from _views(child)
+
+
+def plot_widths(total) -> tuple[int, int]:
+    """The widths of the map column and the heatmap that add up to `total`.
+
+    `total` is what the page measured it has room for, less the axes and
+    legends. It comes from the browser, so anything that is not a sensible
+    number falls back to the template's own widths.
+    """
+    template = {v['name']: v['width'] for v in _views(load_template())
+                if v.get('name') in (LEFT_VIEWS[0], HEAT_VIEW)}
+    if isinstance(total, bool) or not isinstance(total, (int, float)) or total != total:
+        return template[LEFT_VIEWS[0]], template[HEAT_VIEW]
+    total = round(min(MAX_PLOT_WIDTH, max(MIN_PLOT_WIDTH, total)))
+    left = round(total * LEFT_SHARE)
+    return left, total - left
+
 
 def chart_rows(df: pd.DataFrame | None) -> list[dict] | None:
     """`df` as the template's `eq` rows, or None when there are none."""
@@ -76,31 +110,48 @@ def chart_rows(df: pd.DataFrame | None) -> list[dict] | None:
     return df.to_dict('records')
 
 
-def spec_from_rows(rows: list[dict], controls: dict | None = None) -> dict:
+def spec_from_rows(rows: list[dict], controls: dict | None = None,
+                   plot_width=None) -> dict:
     """The template with `rows` inlined as the `eq` dataset.
 
     `controls` is dash-vega-components' signalData: any BOUND_PARAMS value in
     it becomes that param's starting value, so a rebuilt view opens with every
     control where the user left it.
+
+    `plot_width` is the room for the plots, in pixels; see plot_widths().
+    Vega-Lite cannot size a concatenated chart to its container, so the page
+    measures and the widths are written in here.
     """
     spec = load_template()
     spec['datasets'] = {'eq': rows}
+    left, heat = plot_widths(plot_width)
+    for view in _views(spec):
+        if view.get('name') in LEFT_VIEWS:
+            view['width'] = left
+        elif view.get('name') == HEAT_VIEW:
+            view['width'] = heat
+    spec['config']['projection']['translate'][0] = left // 2
     controls = controls if isinstance(controls, dict) else {}
     for param in spec['params']:
         value = controls.get(param['name'])
         if param['name'] in BOUND_PARAMS and value is not None:
             param['value'] = copy.deepcopy(value)
+        elif param['name'] == 'PLOT_WIDTH':
+            param['value'] = left + heat
     return spec
 
 
-def build_spec(df: pd.DataFrame | None, controls: dict | None = None) -> dict | None:
+def build_spec(df: pd.DataFrame | None, controls: dict | None = None,
+               plot_width=None) -> dict | None:
     """The template filled with `df`'s rows, or None when there are none."""
     rows = chart_rows(df)
-    return None if rows is None else spec_from_rows(rows, controls)
+    return None if rows is None else spec_from_rows(rows, controls, plot_width)
 
 
-def rows_digest(rows: list[dict]) -> str:
-    return hashlib.sha1(json.dumps(rows, sort_keys=True).encode()).hexdigest()
+def rows_digest(rows: list[dict], plot_width=None) -> str:
+    """What the chart on screen was drawn from: its rows and its width."""
+    drawn = [rows, sum(plot_widths(plot_width))]
+    return hashlib.sha1(json.dumps(drawn, sort_keys=True).encode()).hexdigest()
 
 
 class Refresh(NamedTuple):
@@ -110,17 +161,17 @@ class Refresh(NamedTuple):
 
 
 def refresh(data: list[dict] | None, controls: dict | None,
-            last_digest: str | None) -> Refresh:
+            last_digest: str | None, plot_width=None) -> Refresh:
     """What the chart callback should send for the table's current rows.
 
-    The digest is of the rows alone, so a sort -- or any other update that
-    leaves the rows as they were -- sends nothing, however far the controls
-    have moved since the last spec.
+    The digest is of the rows and the width alone, so a sort -- or any other
+    update that leaves both as they were -- sends nothing, however far the
+    controls have moved since the last spec.
     """
     rows = chart_rows(pd.DataFrame(data or []))
     if rows is None:
         return Refresh(None, None, True)
-    digest = rows_digest(rows)
+    digest = rows_digest(rows, plot_width)
     if digest == last_digest:
         return Refresh(None, digest, False)
-    return Refresh(spec_from_rows(rows, controls), digest, False)
+    return Refresh(spec_from_rows(rows, controls, plot_width), digest, False)

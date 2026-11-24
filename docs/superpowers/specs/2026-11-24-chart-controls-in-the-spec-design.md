@@ -221,3 +221,34 @@ These are my calls, not things they asked for:
 - Whether to thin the invisible brush layers, which draw one bar per distinct value, up
   to 20,000 each. Nothing seen would change. Do it only if the brush checks still pass;
   otherwise leave it for the later tuning.
+
+## Amendments after the first browser check
+
+Jonathan drove the chart on 2026-11-24 and asked for ten changes. These override the text
+above where they differ.
+
+1. **Time axis.** It hugs the quakes, with one percent of room each end, where it was
+   padded a UTC day each side. A query of a few hours no longer draws a three-day axis.
+2. **Count readout.** The map says how many earthquakes the filtered table holds.
+3. **Water colour.** A colour input for the sphere.
+4. **Colour defaults.** Canvas `#16121d`, land `#3a2f4d`, borders `#b58ce8`: the Altair
+   chart's on `main`. That chart drew no water and a default graticule, so those two keep
+   the hand-written spec's `#00346b` and black. *My call.*
+5. **Log counts.** One checkbox for all three histograms. *My call: one, not three.* A
+   scale's type cannot follow a param, so the count axis is `symlog` and the checkbox
+   moves its constant.
+6. **Log zoom.** The slider sets the exponent, 1 to 3, of a zoom from 10 to 1000. The
+   number beside it is therefore the exponent. *My call.*
+7. **Map controls under the map.** Projection, zoom, spin, tilt and roll are bound to a
+   strip the page lays over a gap the chart leaves between the map and the histograms.
+   The chart is one SVG, so nothing can be placed inside it; the gap and the strip's
+   position are numbers that must agree. *My reading: these five, directly under the
+   map, and the other groups stay in the panel.*
+8. **Chart as wide as the table.** The page measures its well and the server writes plot
+   widths into the spec; `assets/chart_fit.js` learns how much room the axes and legends
+   take from the first chart drawn and asks for one redraw to fit. A window resize
+   redraws too. A redraw is a new spec and clears the brushes; it never follows a
+   control. This bends the anti-goal "sends a new spec" for resizes only. *My call.*
+9. **Graticule colour.** A colour input.
+10. **Heatmap tooltip.** A cell names its two ranges in real units, its count, and the
+    statistic behind its colour.

@@ -27,11 +27,12 @@ others.
   totals in view.
 - **A chart that redraws as you move its controls** — fifteen projections with zoom,
   spin, tilt and roll; the variable behind each point's size, colour and opacity; the
-  bin count of each histogram and the variable of two of them; the heatmap's two axes,
-  its grid, and the statistic that colours a cell; the canvas, land and border colours.
-  These are the chart's own controls rather than the app's, so moving one redraws at
-  once with no trip to the server. On the orthographic, gnomonic and stereographic
-  projections the far side of the globe is hidden rather than drawn through.
+  bin count of each histogram, the variable of two of them, and whether their counts
+  run on a log scale; the heatmap's two axes, its grid, and the statistic that colours
+  a cell; the colours of the canvas, water, land, borders and graticule. These are the
+  chart's own controls rather than the app's, so moving one redraws at once with no
+  trip to the server. On the orthographic, gnomonic and stereographic projections the
+  far side of the globe is hidden rather than drawn through.
 - **Every point identifies its event** — hover an earthquake for its place, its instant
   to the second in UTC, magnitude, depth, significance and coordinates to four
   decimals; click it to open its record on earthquake.usgs.gov in a new tab.
@@ -82,11 +83,20 @@ steps; click **Launch dashboard →**, or **Dashboard** in the header, to reach 
    draws.
 
 The controls in the **Linked views** card belong to the chart itself and redraw it as you
-move them. They are grouped by what they change: the map, the colours, the points, the
+move them. The camera's controls sit under the map, so the map stays in view while they
+move; the rest are grouped in the panel by what they change: the colours, the points, the
 histograms and the heatmap. A histogram's brush keeps its place when you change its
-variable or its bin count. New rows from the table rebuild the chart, which clears any
-brushes but keeps every control where you left it; sorting the table changes nothing the chart draws, so it leaves it
-alone. The header mirrors the query's date range and the number of events loaded — or
+variable or its bin count. The map says how many earthquakes the filtered table holds,
+and a heatmap cell names its ranges, its count and its colour's statistic on hover.
+
+The chart is drawn as wide as the table. Vega-Lite cannot size a concatenated chart to
+its container, so the page measures the room and the server writes the widths into the
+spec: the first chart is drawn from a guess and redrawn once to fit, and a window resize
+redraws it again. Like any new spec, that clears the brushes.
+
+New rows from the table rebuild the chart, which clears any brushes but keeps every
+control where you left it; sorting the table changes nothing the chart draws, so it
+leaves it alone. The header mirrors the query's date range and the number of events loaded — or
 matching, after a preview.
 
 **Clear Table** empties the table and resets the count. Set `DASH_DEBUG=1` to start the app
@@ -223,7 +233,7 @@ exercised directly by the test suite, without standing up a server.
 | `src/earthquake_dashboard/` | Installable package: API client, chart factory, Dash app |
 | `src/earthquake_dashboard/specs/` | `linked_views.vl.json`, the Dash app's chart |
 | `src/earthquake_dashboard/pages/` | `index.py` (the Quick start guide, at `/`) and `dashboard.py` (the Query, Loaded records, and Linked views cards, at `/dashboard`) |
-| `src/earthquake_dashboard/assets/` | `styles.css`, the interface's palette and component styling, and `backdrop.js`, the animated background |
+| `src/earthquake_dashboard/assets/` | `styles.css`, the interface's palette and component styling; `backdrop.js`, the animated background; and `chart_fit.js`, which measures the room the chart has |
 | `tests/` | pytest suite |
 | `notebooks/` | `eq-dashboard.ipynb`, the self-contained ipywidgets prototype this dashboard grew out of |
 | `apps/` | `marimo_app.py`, the marimo front-end over the same two classes |

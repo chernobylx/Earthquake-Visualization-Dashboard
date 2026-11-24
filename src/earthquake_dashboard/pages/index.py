@@ -35,14 +35,15 @@ GROUPS = [
         ('Projection', 'Fifteen, from orthographic and gnomonic to Mercator'),
         ('Spin / Tilt / Roll', 'Rotate the globe about each of its three axes'),
         ('Zoom', 'Scales the geography from 10 to 1000'),
-        ('Colours', 'Canvas, land and borders'),
+        ('Colours', 'Canvas, water, land, borders and graticule'),
     ]),
     ('The views', [
         ('Map', 'Pick what sets each point’s size, colour and opacity'),
         ('Histograms', 'Time, and two over variables you pick, each with its own '
-                       'bin count; grey bars are the totals'),
+                       'bin count; grey bars are the totals, and one box puts '
+                       'the counts on a log scale'),
         ('Heatmap', 'Any two variables on a grid you size; cells coloured by the '
-                    'mean, max, min or median'),
+                    'mean, max, min or median. Hover a cell for its numbers'),
     ]),
     ('Filtering', [
         ('Brush', 'Drag any histogram to filter every other view'),

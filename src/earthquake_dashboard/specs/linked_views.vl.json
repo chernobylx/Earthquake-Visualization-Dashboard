@@ -20,6 +20,7 @@
       "bind": {
         "input": "select",
         "name": "Projection",
+        "element": "#map_controls",
         "options": [
           "albers",
           "albersUsa",
@@ -42,23 +43,23 @@
     {
       "name": "zoom_log",
       "value": 2.18,
-      "bind": {"input": "range", "name": "Zoom", "min": 1, "max": 3, "step": 0.01}
+      "bind": {"input": "range", "name": "Zoom", "min": 1, "max": 3, "step": 0.01, "element": "#map_controls"}
     },
     {"name": "zoom", "expr": "pow(10, zoom_log)"},
     {
       "name": "rotate0",
       "value": 0,
-      "bind": {"input": "range", "name": "Spin E–W", "min": -180, "max": 180, "step": 1}
+      "bind": {"input": "range", "name": "Spin E–W", "min": -180, "max": 180, "step": 1, "element": "#map_controls"}
     },
     {
       "name": "rotate1",
       "value": 0,
-      "bind": {"input": "range", "name": "Tilt N–S", "min": -90, "max": 90, "step": 1}
+      "bind": {"input": "range", "name": "Tilt N–S", "min": -90, "max": 90, "step": 1, "element": "#map_controls"}
     },
     {
       "name": "rotate2",
       "value": 0,
-      "bind": {"input": "range", "name": "Roll", "min": -180, "max": 180, "step": 1}
+      "bind": {"input": "range", "name": "Roll", "min": -180, "max": 180, "step": 1, "element": "#map_controls"}
     },
     {"name": "CANVAS", "value": "#16121d", "bind": {"input": "color", "name": "Canvas"}},
     {"name": "WATER", "value": "#00346b", "bind": {"input": "color", "name": "Water"}},
@@ -187,6 +188,7 @@
         "labels": ["Mean", "Max", "Min", "Median"]
       }
     },
+    {"name": "PLOT_WIDTH", "value": 700},
     {"name": "sizeFloor", "expr": "extent(pluck(data('eq'), SIZE_VAR))[0] || 0"},
     {"name": "opacityFloor", "expr": "extent(pluck(data('eq'), OPACITY_VAR))[0] || 0"},
     {"name": "colourFloor", "expr": "extent(pluck(data('eq'), COLOR_VAR))[0] || 0"},
@@ -241,6 +243,7 @@
   ],
   "hconcat": [
     {
+      "spacing": 92,
       "vconcat": [
         {
           "description": "Map View",
@@ -852,7 +855,8 @@
     {
       "description": "Heatmap",
       "name": "heat_view",
-      "height": 689,
+      "width": 200,
+      "height": 761,
       "layer": [
         {
           "description": "heatmap static",

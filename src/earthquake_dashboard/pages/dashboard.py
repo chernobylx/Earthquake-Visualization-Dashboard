@@ -3,7 +3,17 @@ from datetime import datetime, timedelta
 import dash
 import dash_vega_components as dvc
 import pandas as pd
-from dash import Input, Output, State, callback, dash_table, dcc, html
+from dash import (
+    ClientsideFunction,
+    Input,
+    Output,
+    State,
+    callback,
+    clientside_callback,
+    dash_table,
+    dcc,
+    html,
+)
 from dash.exceptions import PreventUpdate
 
 from earthquake_dashboard.data_loader import (
@@ -14,7 +24,7 @@ from earthquake_dashboard.data_loader import (
     RequestParams,
     utc_today,
 )
-from earthquake_dashboard.spec import BOUND_PARAMS, refresh
+from earthquake_dashboard.spec import OBSERVED_SIGNALS, plot_widths, refresh
 
 dash.register_page(__name__)
 
@@ -273,25 +283,37 @@ def build_visualizer():
                 className='linked-views',
                 # Reported back on every change, so a data refresh -- which makes
                 # dash-vega-components rebuild the view from scratch -- can reopen
-                # it with every control where the user left it.
-                signalsToObserve=list(BOUND_PARAMS),
+                # it with every control where the user left it. PLOT_WIDTH rides
+                # along so the page can tell how wide the drawn chart was built.
+                signalsToObserve=list(OBSERVED_SIGNALS),
                 # Every slider tick otherwise reaches Dash 10 ms later, and each one
                 # makes the component JSON-compare its whole spec -- megabytes at
                 # the 20,000-row cap. Only the value a slider stops at matters.
                 debounceWait=250,
                 opt={'renderer': 'svg', 'actions': False, 'bind': '#chart_controls'},
             ),
+            # The template sends the camera's controls here, not to the panel:
+            # styles.css lays this strip over the gap the chart leaves under the
+            # map, so the map is in view while they move.
+            html.Div(id='map_controls', className='map-controls'),
         ], id='visualizer_output', className='dashboard-output visualization'),
-        # A digest of the rows on screen, so a refresh that changes none of them
-        # sends nothing. Compared on the server so the spec never travels back up.
+        # A digest of the rows and width on screen, so a refresh that changes
+        # neither sends nothing. Compared on the server so the spec never
+        # travels back up.
         dcc.Store(id='chart_rows_digest'),
+        # assets/chart_fit.js keeps these: when the window last changed size,
+        # and the width the chart's plots should add up to so that it fills
+        # the well, as the table above it does.
+        dcc.Store(id='chart_resize'),
+        dcc.Store(id='chart_plot_width'),
     ]
 
 def build_visualizer_control_panel():
     return [
         html.Div([
             html.H5('How To Read'),
-            html.Div('Drag across the map or any histogram to filter every panel.',
+            html.Div('Drag across the map or any histogram to filter every panel. '
+                     'The map’s own controls sit under it.',
                      className='widget-help'),
             html.Div('Every control here redraws as you move it; new rows from the '
                      'table reset the brushes but keep every control.',
@@ -417,30 +439,52 @@ def count_earthquakes(start_date,
         return [html.H5('Matching Events'), msg] 
 
 
+clientside_callback(
+    ClientsideFunction('chart', 'watch'),
+    Output('chart_resize', 'data'),
+    Input('visualizer_output', 'id'),
+)
+
+# Not a chart control reaching the server: this fires when the window changes
+# size or a chart has just been drawn, and answers only when the chart on
+# screen does not fit.
+clientside_callback(
+    ClientsideFunction('chart', 'fit'),
+    Output('chart_plot_width', 'data'),
+    Input('chart_resize', 'data'),
+    Input('map', 'signalData'),
+    State('chart_plot_width', 'data'),
+)
+
+
 @callback(
     Output('map', 'spec'),
     Output('visualizer', 'className'),
     Output('chart_rows_digest', 'data'),
+    Output('map_controls', 'style'),
     Input('data_table', 'derived_virtual_data'),
+    Input('chart_plot_width', 'data'),
     State('map', 'signalData'),
     State('chart_rows_digest', 'data'),
 )
-def update_visualizer(data, controls, last_digest):
-    """Send the table's current rows to the chart, if they changed.
+def update_visualizer(data, plot_width, controls, last_digest):
+    """Send the table's current rows to the chart, if they or its width changed.
 
     derived_virtual_data is the table after its filter row and sort, so this
     fires on Fetch Data, Clear Table, and every filter or sort. Any new spec
     makes dash-vega-components rebuild the view and drop the brushes, so a sort
     -- same rows, new order -- must send nothing; see spec.refresh.
     """
-    r = refresh(data, controls, last_digest)
+    r = refresh(data, controls, last_digest, plot_width)
     if r.empty:
         # dash-vega-components ignores an empty spec rather than clearing the
         # old view, so an emptied table hides the chart instead.
-        return dash.no_update, 'dashboard is-empty', None
+        return dash.no_update, 'dashboard is-empty', None, dash.no_update
     if r.spec is None:
-        return dash.no_update, 'dashboard', dash.no_update
-    return r.spec, 'dashboard', r.digest
+        return dash.no_update, 'dashboard', dash.no_update, dash.no_update
+    # The strip of camera controls is as wide as the map it sits under.
+    strip = {'width': f'{plot_widths(plot_width)[0]}px'}
+    return r.spec, 'dashboard', r.digest, strip
 
 
 # A function, not a component. Dash Pages accepts either and calls this one on

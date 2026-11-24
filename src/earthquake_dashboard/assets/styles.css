@@ -472,6 +472,8 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
     overflow-x: auto;
     display: block;
     border-radius: var(--radius-sm);
+    /* The camera's controls are laid over the chart; see .map-controls. */
+    position: relative;
 }
 .linked-views { display: block; }
 
@@ -486,7 +488,8 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
 }
 #visualizer.is-empty .chart-empty { display: block; }
 #visualizer.is-empty .linked-views,
-#visualizer.is-empty .chart-controls { display: none; }
+#visualizer.is-empty .chart-controls,
+#visualizer.is-empty .map-controls { display: none; }
 
 /* ---- the chart's own controls ------------------------------------------
    vega-embed draws one .vega-bind per bound param into #chart_controls and
@@ -508,12 +511,10 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
    vega-embed names each input after its param, so the first control of a
    group can be found, moved to the start of a row and given the heading. */
 #visualizer_help { grid-column: 1 / -1; }
-.chart-controls .vega-bind:has([name='PROJECTION']),
 .chart-controls .vega-bind:has([name='CANVAS']),
 .chart-controls .vega-bind:has([name='SIZE_VAR']),
 .chart-controls .vega-bind:has([name='time_bins']),
 .chart-controls .vega-bind:has([name='HEAT_X']) { grid-column-start: 1; }
-.chart-controls .vega-bind:has([name='PROJECTION'])::before { content: 'Map'; }
 .chart-controls .vega-bind:has([name='CANVAS'])::before { content: 'Colours'; }
 .chart-controls .vega-bind:has([name='SIZE_VAR'])::before { content: 'Points'; }
 .chart-controls .vega-bind:has([name='time_bins'])::before { content: 'Histograms'; }
@@ -528,20 +529,20 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
     color: var(--lilac);
 }
 .chart-controls .vega-bind:hover { background: #1d1826; }
-.chart-controls .vega-bind label {
+:is(.chart-controls, .map-controls) .vega-bind label {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 9px 10px;
 }
-.chart-controls .vega-bind-name {
+:is(.chart-controls, .map-controls) .vega-bind-name {
     grid-column: 1 / -1;
     font-size: 10px;
     letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--ink-4);
 }
-.chart-controls input[type='range'] {
+:is(.chart-controls, .map-controls) input[type='range'] {
     width: 100%;
     margin: 0;
     accent-color: var(--lilac-2);
@@ -550,13 +551,13 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
     padding: 0;
 }
 /* The live value vega-embed prints after each slider. */
-.chart-controls input[type='range'] + span {
+:is(.chart-controls, .map-controls) input[type='range'] + span {
     min-width: 4ch;
     text-align: right;
     font-size: 11px;
     color: var(--ink-2);
 }
-.chart-controls select {
+:is(.chart-controls, .map-controls) select {
     grid-column: 1 / -1;
     width: 100%;
     background: var(--field);
@@ -567,7 +568,7 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
     font-size: 12px;
     padding: 6px 9px;
 }
-.chart-controls select:hover { border-color: #46395d; }
+:is(.chart-controls, .map-controls) select:hover { border-color: #46395d; }
 .chart-controls input[type='color'] {
     grid-column: 1 / -1;
     width: 100%;
@@ -586,6 +587,27 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
     accent-color: var(--lilac-2);
     cursor: pointer;
 }
+
+/* ---- the camera's controls, under the map --------------------------------
+   The chart is one SVG, so nothing can be put between its map and its
+   histograms. The template instead leaves a 92 px gap there (the left
+   column's "spacing") and this strip is laid over it: 14 px of well padding
+   and 10 px of chart padding above a 400 px map put the gap 424 px down.
+   The chart callback sets the strip's width to the map's. */
+.map-controls {
+    position: absolute;
+    top: 430px;
+    left: 24px;
+    height: 76px;
+    width: 500px;
+    display: grid;
+    grid-template-columns: 1.3fr repeat(4, minmax(0, 1fr));
+    gap: 0 14px;
+    align-items: end;
+    padding-left: 44px;   /* past the histograms' count axis, under the map */
+    box-sizing: content-box;
+}
+.map-controls .vega-bind { min-width: 0; padding: 0 0 6px; }
 
 /* ---- records table ------------------------------------------------------ */
 

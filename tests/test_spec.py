@@ -16,8 +16,10 @@ import pytest
 from earthquake_dashboard.spec import (
     BOUND_PARAMS,
     KEPT_COLUMNS,
+    OBSERVED_SIGNALS,
     build_spec,
     load_template,
+    plot_widths,
     refresh,
 )
 
@@ -477,7 +479,7 @@ def test_the_heatmap_picks_both_axes_and_their_bins():
     text = json.dumps(spec)
     assert 'timeUnit' not in text and 'maxbins' not in text
     # As tall as the map over three histograms beside it.
-    assert layer(spec, 'heat_view')['height'] == 689
+    assert layer(spec, 'heat_view')['height'] == 761
 
 
 def test_heatmap_opacity_is_the_count_in_each_cell():
@@ -535,7 +537,8 @@ def test_the_zoom_slider_is_logarithmic():
     """
     params = {p['name']: p for p in load_template()['params']}
     assert params['zoom_log']['bind'] == {
-        'input': 'range', 'name': 'Zoom', 'min': 1, 'max': 3, 'step': 0.01}
+        'input': 'range', 'name': 'Zoom', 'min': 1, 'max': 3, 'step': 0.01,
+        'element': '#map_controls'}
     assert params['zoom'] == {'name': 'zoom', 'expr': 'pow(10, zoom_log)'}
 
 
@@ -568,3 +571,65 @@ def test_a_heatmap_cell_says_what_it_holds():
         ('tip_x', 'X'), ('tip_y', 'Y'), ('n', 'Quakes')]
     assert [(t['field'], t['title']) for t in coloured] == [
         ('tip_x', 'X'), ('tip_y', 'Y'), ('n', 'Quakes in selection'), ('tip_colour', 'Colour')]
+
+
+# --- layout: where the controls go, and how wide the chart is -----------------
+
+MAP_CONTROLS = {'PROJECTION', 'zoom_log', 'rotate0', 'rotate1', 'rotate2'}
+VIEW_WIDTHS = ('map_view', 'time_view', 'hist1_view', 'hist2_view', 'heat_view')
+
+
+def test_the_map_controls_are_drawn_under_the_map():
+    """The camera's controls go into a strip the page lays over the gap the
+    chart leaves under the map, so the map is in view while they move. The
+    rest stay in the panel.
+    """
+    spec = load_template()
+    for param in spec['params']:
+        if 'bind' in param:
+            under_map = param['bind'].get('element') == '#map_controls'
+            assert under_map == (param['name'] in MAP_CONTROLS), param['name']
+    assert spec['hconcat'][0]['spacing'] == 92  # the gap the strip sits in
+    # Still as tall as the left column, which the gap made 72 px taller.
+    assert layer(spec, 'heat_view')['height'] == 761
+
+
+def test_the_plots_widen_to_the_width_they_are_given():
+    spec = build_spec(make_frame(), plot_width=1100)
+    assert {n: layer(spec, n)['width'] for n in VIEW_WIDTHS} == {
+        'map_view': 682, 'time_view': 682, 'hist1_view': 682, 'hist2_view': 682, 'heat_view': 418}
+    # The globe stays centred in the wider map.
+    assert spec['config']['projection']['translate'] == [341, 250]
+    assert {p['name']: p for p in spec['params']}['PLOT_WIDTH']['value'] == 1100
+
+
+def test_without_a_width_the_template_keeps_its_own():
+    spec = build_spec(make_frame())
+    assert plot_widths(None) == (500, 200)
+    assert {n: layer(spec, n)['width'] for n in VIEW_WIDTHS} == {
+        'map_view': 500, 'time_view': 500, 'hist1_view': 500, 'hist2_view': 500, 'heat_view': 200}
+    assert {p['name']: p for p in spec['params']}['PLOT_WIDTH']['value'] == 700
+
+
+@pytest.mark.parametrize('asked, given', [(100, 560), (5000, 2400), ('wide', 700), (901.6, 902)])
+def test_a_width_from_the_browser_is_kept_within_reason(asked, given):
+    assert sum(plot_widths(asked)) == given
+
+
+def test_a_new_width_rebuilds_and_the_same_width_does_not():
+    first = refresh(records(make_frame()), None, None, plot_width=900)
+    again = refresh(records(make_frame()), {'rotate0': 9}, first.digest, plot_width=900)
+    wider = refresh(records(make_frame()), None, first.digest, plot_width=1200)
+    assert first.spec is not None
+    assert again.spec is None and again.digest == first.digest
+    assert wider.spec is not None and wider.digest != first.digest
+    assert layer(wider.spec, 'map_view')['width'] == plot_widths(1200)[0]
+
+
+def test_the_chart_reports_the_width_it_was_drawn_with():
+    """The page measures the drawn chart against PLOT_WIDTH to learn how much
+    room the axes and legends take.
+    """
+    assert set(BOUND_PARAMS) < set(OBSERVED_SIGNALS)
+    assert 'PLOT_WIDTH' in OBSERVED_SIGNALS
+

@@ -20,11 +20,12 @@
 // that already holds them to skip the install. The basemap is fetched from
 // jsdelivr, so this needs network access.
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import vm from 'node:vm';
 
 const REPO = fileURLToPath(new URL('..', import.meta.url));
 const VEGA = process.env.VEGA || '5.30.0';
@@ -51,13 +52,15 @@ df = pd.DataFrame({
 df.loc[[7, 99], 'time'] = pd.NaT
 df.loc[::50, 'depth'] = np.nan
 df.loc[::60, 'mag'] = np.nan
-print(json.dumps(build_spec(df)))
+plot_width = int(sys.argv[2]) if len(sys.argv) > 2 else None
+print(json.dumps(build_spec(df, plot_width=plot_width)))
 `;
 
-/** The template filled by build_spec() with `n` synthetic quakes. */
-function buildSpec(n = ROWS) {
+/** The template filled by build_spec() with `n` synthetic quakes, its plots
+ *  adding up to `plotWidth` pixels when one is given. */
+function buildSpec(n = ROWS, plotWidth = null) {
   const out = execFileSync('pixi',
-    ['run', '--manifest-path', join(REPO, 'pixi.toml'), 'python', '-c', GEN, String(n)],
+    ['run', '--manifest-path', join(REPO, 'pixi.toml'), 'python', '-c', GEN, String(n), ...(plotWidth ? [String(plotWidth)] : [])],
     { cwd: REPO, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
   return JSON.parse(out.split('\n').filter(l => l.startsWith('{')).pop());
 }
@@ -621,6 +624,80 @@ const loneCompiled = compile(lone);
   if (!Number.isFinite(cell)) fail(`one quake's heatmap cell is coloured by ${cell}`);
   if (errors.length > logged) fail('one quake made the dataflow log errors');
   say(`one quake: one bar in each histogram, one heatmap cell, ${labels.length} finite tick labels`);
+}
+
+{ // The page lays the camera's controls over a gap under the map, and fits
+  // the chart to its well by asking for wider plots. Both lean on geometry:
+  // where the map ends, and that the room the axes and legends take does not
+  // depend on how wide the plots are.
+  const place = (view, name) => {
+    let found;
+    (function down(mark, ox, oy) {
+      for (const item of mark.items || []) {
+        const [x, y] = mark.marktype === 'group' ? [ox + (item.x || 0), oy + (item.y || 0)] : [ox, oy];
+        if (mark.marktype === 'group' && mark.name === `${name}_group`) found = { x, y, width: item.width, height: item.height };
+        for (const child of item.items || []) down(child, x, y);
+      }
+    })(view.scenegraph().root, 0, 0);
+    return found;
+  };
+  const drawnWidth = async view => parseFloat((await view.toSVG()).match(/<svg[^>]*\bwidth="([\d.]+)"/)[1]);
+  const narrow = await open(compiled);
+  const wide = await open(compile(buildSpec(ROWS, 1100)));
+  const [map, time] = [place(narrow, 'map_view'), place(narrow, 'time_view')];
+  const gap = time.y - (map.y + map.height);
+  const above = narrow.origin()[1] + map.y;   // what sits above the map inside the chart's padding
+  say(`layout: map ${map.width} x ${map.height}, ${above.toFixed(0)} px below the chart's top padding; ${gap.toFixed(0)} px gap under it`);
+  if (above < 0 || above > 12) fail(`the map starts ${above.toFixed(0)} px down, but the control strip is placed for 0 to 12`);
+  if (gap < 86) fail(`the gap under the map is ${gap.toFixed(0)} px, too small for the 76 px control strip`);
+  const [w0, w1] = [await drawnWidth(narrow), await drawnWidth(wide)];
+  const [o0, o1] = [w0 - narrow.signal('PLOT_WIDTH'), w1 - wide.signal('PLOT_WIDTH')];
+  say(`width: plots of ${narrow.signal('PLOT_WIDTH')} draw ${w0.toFixed(0)} px wide, plots of ${wide.signal('PLOT_WIDTH')} draw ${w1.toFixed(0)} (overhead ${o0.toFixed(0)} and ${o1.toFixed(0)})`);
+  if (place(wide, 'map_view').width !== 682 || place(wide, 'heat_view').width !== 418) fail('a plot width of 1100 did not draw a 682 px map beside a 418 px heatmap');
+  if (Math.abs(o0 - o1) > 12) fail(`the room around the plots changed from ${o0.toFixed(0)} to ${o1.toFixed(0)} px with their width`);
+}
+
+{ // assets/chart_fit.js, run against a stand-in for the page.
+  const page = { wellWidth: 1228, svgWidth: 0, sent: [] };
+  const well = {
+    clientWidth: 0,
+    querySelector: () => (page.svgWidth ? { getBoundingClientRect: () => ({ width: page.svgWidth }) } : null),
+  };
+  const NO_UPDATE = Symbol('no_update');
+  const sandbox = {
+    window: { dash_clientside: { no_update: NO_UPDATE, set_props: (id, props) => page.sent.push([id, props]) }, addEventListener() {} },
+    document: { getElementById: id => (id === 'visualizer_output' ? Object.assign(well, { clientWidth: page.wellWidth }) : null) },
+    getComputedStyle: () => ({ paddingLeft: '14px', paddingRight: '14px' }),
+    setTimeout, clearTimeout,
+  };
+  vm.runInNewContext(readFileSync(join(REPO, 'src/earthquake_dashboard/assets/chart_fit.js'), 'utf8'), sandbox);
+  const { fit } = sandbox.window.dash_clientside.chart;
+  const expect = (got, want, what) => { if (got !== want) fail(`chart_fit: ${what}: got ${String(got)}, expected ${String(want)}`); };
+  // 1200 px of room. Nothing drawn yet: a guess of 420 px for axes and legends.
+  expect(fit(1, undefined, undefined), 1200 - 420 - 2, 'first width, from the guess');
+  // Drawn at 778: the chart came out 1150 wide, so the overhead is really 372.
+  page.svgWidth = 1150;
+  expect(fit(1, { PLOT_WIDTH: 778 }, 778), 1200 - 372 - 2, 'second width, from the measurement');
+  // Redrawn at 826: it fits, to within a few pixels. Leave it alone.
+  page.svgWidth = 1196;
+  expect(fit(1, { PLOT_WIDTH: 826 }, 826), NO_UPDATE, 'a chart that fits');
+  // A control moves: the chart reports its signals again, and nothing is asked.
+  expect(fit(1, { PLOT_WIDTH: 826, rotate0: 40 }, 826), NO_UPDATE, 'a control moving');
+  // The window narrows to 1000 px of room.
+  page.wellWidth = 1028;
+  expect(fit(2, { PLOT_WIDTH: 826 }, 826), 1000 - 370 - 2, 'a narrower window');
+  // The answer is on its way; the chart on screen is still the old one.
+  expect(fit(2, { PLOT_WIDTH: 826, rotate0: 41 }, 628), NO_UPDATE, 'waiting for the redraw');
+  // If the overhead kept changing with the width, it gives up after three.
+  let asked = 628, refits = 0;
+  for (let i = 0; i < 10; i++) {
+    page.svgWidth = asked + (i % 2 ? 370 : 470);
+    const next = fit(2, { PLOT_WIDTH: asked }, asked);
+    if (next === NO_UPDATE) break;
+    asked = next; refits++;
+  }
+  expect(refits, 3, 'redraws before giving up on a chart that never settles');
+  say('chart_fit.js: guesses, measures, settles, follows a resize, and gives up on a chart that never settles');
 }
 
 // What one slider tick costs: the dataflow alone, with no drawing. Printed for
