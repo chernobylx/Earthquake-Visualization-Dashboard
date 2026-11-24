@@ -12,7 +12,11 @@
    window resize or a chart that has just been drawn -- never a control. A
    control can change how wide the chart draws, by relabelling an axis or a
    legend; the chart is then left a little over or under its well until the
-   next resize or the next rows. */
+   next resize or the next rows.
+
+   It also tells the stylesheet where the map and the heatmap were drawn, so
+   the groups of controls around the chart line up with the view each one
+   changes. That is only ever a style, never a spec. */
 (function () {
     'use strict';
 
@@ -31,8 +35,24 @@
         const well = document.getElementById('visualizer_output');
         if (!well) return null;
         const style = getComputedStyle(well);
-        const inner = well.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-        return inner > 0 ? { well, inner } : null;
+        const paddingLeft = parseFloat(style.paddingLeft);
+        const inner = well.clientWidth - paddingLeft - parseFloat(style.paddingRight);
+        return inner > 0 ? { well, inner, paddingLeft } : null;
+    }
+
+    /* Where the map and the heatmap are, as custom properties on the well:
+       --map-left, --map-width, --heat-left, --heat-width. Vega draws each
+       named view as a group with a background the size of its plot. */
+    function place(space) {
+        const edge = space.well.getBoundingClientRect().left + space.paddingLeft - space.well.scrollLeft;
+        for (const view of ['map', 'heat']) {
+            const plot = space.well.querySelector('.linked-views svg .' + view + '_view_group path.background');
+            if (!plot) continue;
+            const box = plot.getBoundingClientRect();
+            if (!(box.width > 0)) continue;
+            space.well.style.setProperty('--' + view + '-left', Math.round(box.left - edge) + 'px');
+            space.well.style.setProperty('--' + view + '-width', Math.round(box.width) + 'px');
+        }
     }
 
     window.dash_clientside = Object.assign({}, window.dash_clientside, {
@@ -63,6 +83,9 @@
                 const no_update = window.dash_clientside.no_update;
                 const space = room();
                 if (!space) return no_update;
+                // Every time, a control move included: a legend that grew
+                // may have nudged the heatmap along.
+                place(space);
 
                 const resizedNow = resized !== lastResize;
                 const redrawn = Boolean(digest) && digest !== measuredFor;

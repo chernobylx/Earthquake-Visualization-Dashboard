@@ -89,12 +89,12 @@ query from memory, so reloading the page or fetching an unchanged query costs US
 nothing. A quake newer than that shows up once the ten minutes have passed.
 
 The controls in the **Linked views** card belong to the chart itself and redraw it as you
-move them. The camera's controls sit under the map, so the map stays in view while they
-move; each rotation has a minutes slider under its degrees, for aiming at high zoom. The
-rest stand in blocks side by side: the histograms' over the heatmap's, where a bin slider
-always sits directly under the selector for its axis, then the points' and the colours',
-each stacked in a column. The points' size, colour and opacity legends are stacked beside
-the map. A histogram's brush keeps its place when you change its
+move them. Each group sits by the view it changes: the colours and the points in two rows
+over the map; the heatmap's over the heatmap; the camera's directly under the map, so the
+map stays in view while they move; the histograms' beneath the chart. Spin and tilt each
+have a minutes slider under their degrees, for aiming at high zoom, and a bin slider
+always sits directly under the selector for its axis. The points' size, colour and
+opacity legends are stacked beside the map. A histogram's brush keeps its place when you change its
 variable or its bin count. The map says how many earthquakes the filtered table holds,
 and a heatmap cell names its ranges, its count and its colour's statistic on hover.
 

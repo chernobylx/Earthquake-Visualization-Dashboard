@@ -24,7 +24,7 @@ from earthquake_dashboard.data_loader import (
     RequestParams,
     utc_today,
 )
-from earthquake_dashboard.spec import OBSERVED_SIGNALS, plot_widths, refresh
+from earthquake_dashboard.spec import OBSERVED_SIGNALS, refresh
 
 dash.register_page(__name__)
 
@@ -266,36 +266,57 @@ def build_visualizer():
     # The chart is a hand-written Vega-Lite template (specs/linked_views.vl.json)
     # rendered by one persistent component. Its own params -- the camera, the
     # colours, what each view plots and how finely it bins -- are inputs that
-    # vega-embed draws into #chart_controls and wires straight to the view, so
-    # moving them redraws in the browser without a round trip. Dash only ever
-    # sends new rows.
+    # vega-embed draws into the containers the template names and wires straight
+    # to the view, so moving them redraws in the browser without a round trip.
+    # Dash only ever sends new rows.
+    #
+    # Each group of controls sits by the view it changes: the colours and the
+    # points over the map, the heatmap's over the heatmap, the camera's laid
+    # over a gap the chart leaves under the map, the histograms' beneath the
+    # chart. assets/chart_fit.js reads where the map and the heatmap were drawn
+    # and styles.css lines the groups up with them.
     return [
         html.Div(build_visualizer_control_panel(), id='visualizer_control_panel',
                  className='control-panel', **{'data-section': 'Linked views'}),
         html.Div([
             html.Div('No rows to chart. Fetch Data, or loosen the table filter.',
                      className='chart-empty'),
-            dvc.Vega(
-                id='map',
-                # The Dash id never reaches the DOM -- dash-vega-components renders
-                # into a div with its own generated id -- so styles and figure
-                # scripts find the chart by this class instead.
-                className='linked-views',
-                # Reported back on every change, so a data refresh -- which makes
-                # dash-vega-components rebuild the view from scratch -- can reopen
-                # it with every control where the user left it. PLOT_WIDTH rides
-                # along so the page can tell how wide the drawn chart was built.
-                signalsToObserve=list(OBSERVED_SIGNALS),
-                # Every slider tick otherwise reaches Dash 10 ms later, and each one
-                # makes the component JSON-compare its whole spec -- megabytes at
-                # the 20,000-row cap. Only the value a slider stops at matters.
-                debounceWait=250,
-                opt={'renderer': 'svg', 'actions': False, 'bind': '#chart_controls'},
-            ),
-            # The template sends the camera's controls here, not to the panel:
-            # styles.css lays this strip over the gap the chart leaves under the
-            # map, so the map is in view while they move.
-            html.Div(id='map_controls', className='map-controls'),
+            html.Div([
+                html.Div([
+                    control_group('Colours', 'colour_controls', 'row-controls'),
+                    control_group('Points', 'point_controls', 'row-controls'),
+                ], className='over-map'),
+                html.Div(control_group('Heatmap', 'heat_controls', 'paired-controls'),
+                         className='over-heat'),
+            ], className='chart-top'),
+            # The chart and the strip laid over it share this wrapper, which the
+            # strip is positioned against.
+            html.Div([
+                dvc.Vega(
+                    id='map',
+                    # The Dash id never reaches the DOM -- dash-vega-components
+                    # renders into a div with its own generated id -- so styles
+                    # and figure scripts find the chart by this class instead.
+                    className='linked-views',
+                    # Reported back on every change, so a data refresh -- which
+                    # makes dash-vega-components rebuild the view from scratch --
+                    # can reopen it with every control where the user left it.
+                    # PLOT_WIDTH rides along so the page can tell how wide the
+                    # drawn chart was built.
+                    signalsToObserve=list(OBSERVED_SIGNALS),
+                    # Every slider tick otherwise reaches Dash 10 ms later, and
+                    # each one makes the component JSON-compare its whole spec --
+                    # megabytes at the 20,000-row cap. Only the value a slider
+                    # stops at matters.
+                    debounceWait=250,
+                    opt={'renderer': 'svg', 'actions': False, 'bind': '#chart_controls'},
+                ),
+                html.Div(id='map_controls', className='map-controls'),
+            ], className='chart-stage'),
+            html.Div(
+                html.Div(control_group('Histograms', 'hist_controls', 'paired-controls'),
+                         className='under-map'),
+                className='chart-bottom'),
         ], id='visualizer_output', className='dashboard-output visualization'),
         # A digest of the rows and width on screen, so a refresh that changes
         # neither sends nothing. Compared on the server so the spec never
@@ -308,33 +329,31 @@ def build_visualizer():
         dcc.Store(id='chart_plot_width'),
     ]
 
+
+def control_group(name, container_id, layout):
+    """A group's name and the container vega-embed fills with its controls.
+
+    The name is its own element because Vega empties a container before it
+    fills it. `layout` is 'row-controls', one row, or 'paired-controls', column
+    by column and two rows deep, so a bin slider lands under its selector.
+    """
+    return [
+        html.Div(name, className='group-name'),
+        html.Div(id=container_id, className=layout),
+    ]
+
+
 def build_visualizer_control_panel():
     return [
         html.Div([
             html.H5('How To Read'),
             html.Div('Drag across the map or any histogram to filter every panel. '
-                     'The map’s own controls sit under it.',
+                     'Each group of controls sits by the view it changes.',
                      className='widget-help'),
             html.Div('Every control here redraws as you move it; new rows from the '
                      'table reset the brushes but keep every control.',
                      className='widget-help'),
         ], id='visualizer_help', className='widget'),
-        # The template sends every group of controls to a container of its own.
-        # Side by side: the histograms' over the heatmap's, each filled column by
-        # column and two rows deep, so a bin slider is always under the selector
-        # for its axis; then the points' and the colours', one column each.
-        html.Div([
-            html.Div([
-                html.Div(id='hist_controls', className='paired-controls',
-                         **{'data-group': 'Histograms'}),
-                html.Div(id='heat_controls', className='paired-controls',
-                         **{'data-group': 'Heatmap'}),
-            ], className='control-column'),
-            html.Div(id='point_controls', className='stacked-controls',
-                     **{'data-group': 'Points'}),
-            html.Div(id='colour_controls', className='stacked-controls',
-                     **{'data-group': 'Colours'}),
-        ], className='control-blocks'),
         # Where vega-embed puts a bound param that names no container. None
         # does today; one added to the template without one shows up here.
         html.Div(id='chart_controls', className='chart-controls'),
@@ -483,7 +502,6 @@ clientside_callback(
     Output('map', 'spec'),
     Output('visualizer', 'className'),
     Output('chart_rows_digest', 'data'),
-    Output('map_controls', 'style'),
     Input('data_table', 'derived_virtual_data'),
     Input('chart_plot_width', 'data'),
     State('map', 'signalData'),
@@ -501,12 +519,10 @@ def update_visualizer(data, plot_width, controls, last_digest):
     if r.empty:
         # dash-vega-components ignores an empty spec rather than clearing the
         # old view, so an emptied table hides the chart instead.
-        return dash.no_update, 'dashboard is-empty', None, dash.no_update
+        return dash.no_update, 'dashboard is-empty', None
     if r.spec is None:
-        return dash.no_update, 'dashboard', dash.no_update, dash.no_update
-    # The strip of camera controls is as wide as the map it sits under.
-    strip = {'width': f'{plot_widths(plot_width)[0]}px'}
-    return r.spec, 'dashboard', r.digest, strip
+        return dash.no_update, 'dashboard', dash.no_update
+    return r.spec, 'dashboard', r.digest
 
 
 # A function, not a component. Dash Pages accepts either and calls this one on

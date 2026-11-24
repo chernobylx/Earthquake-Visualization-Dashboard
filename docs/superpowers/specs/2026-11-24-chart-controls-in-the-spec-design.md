@@ -264,6 +264,15 @@ above where they differ.
    legend.
    The loader keeps each USGS answer for ten minutes, since the page now fetches on
    open. *My calls: ten minutes, and the last eight answers.*
+   Final placement: every group sits by the view it changes. The colours' row on the
+   points' row, over the map; the heatmap's block over the heatmap; the camera's strip
+   in the gap under the map; the histograms' block beneath the chart. `chart_fit.js`
+   reads where the map and the heatmap were drawn and sets four custom properties the
+   stylesheet lines the groups up with. Roll lost its minutes slider and moved to the
+   strip's bottom row; spin is twice as wide as tilt. *My reading: "place the heatmap
+   controls beneath the chart" meant the histograms', since the heatmap's go over the
+   heatmap. My call: roll sits between the two minutes sliders, so that tilt's minutes
+   stay under tilt.*
 8. **Chart as wide as the table.** The page measures its well and the server writes plot
    widths into the spec; `assets/chart_fit.js` learns how much room the axes and legends
    take from the first chart drawn and asks for one redraw to fit. A window resize

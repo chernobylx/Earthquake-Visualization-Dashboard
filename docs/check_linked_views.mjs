@@ -698,6 +698,12 @@ const loneCompiled = compile(lone);
   say(`layout: map ${map.width} x ${map.height}, ${above.toFixed(0)} px below the chart's top padding; ${gap.toFixed(0)} px gap under it`);
   if (above < 0 || above > 12) fail(`the map starts ${above.toFixed(0)} px down, but the control strip is placed for 0 to 12`);
   if (gap < 136) fail(`the gap under the map is ${gap.toFixed(0)} px, too small for the 124 px control strip`);
+  // chart_fit.js finds each view in the drawn SVG by its group's class and
+  // reads its plot from that group's background.
+  const svg = await narrow.toSVG();
+  for (const name of ['map_view_group', 'heat_view_group'])
+    if (!new RegExp(`<g class="[^"]*\\b${name}\\b[^"]*"[^>]*>\\s*<g[^>]*>\\s*<path class="background"`).test(svg))
+      fail(`the drawn chart has no ${name} with a background for the page to measure`);
   const [w0, w1] = [await drawnWidth(narrow), await drawnWidth(wide)];
   const [o0, o1] = [w0 - narrow.signal('PLOT_WIDTH'), w1 - wide.signal('PLOT_WIDTH')];
   say(`width: plots of ${narrow.signal('PLOT_WIDTH')} draw ${w0.toFixed(0)} px wide, plots of ${wide.signal('PLOT_WIDTH')} draw ${w1.toFixed(0)} (overhead ${o0.toFixed(0)} and ${o1.toFixed(0)})`);
@@ -707,9 +713,19 @@ const loneCompiled = compile(lone);
 
 { // assets/chart_fit.js, run against a stand-in for the page.
   const page = { wellWidth: 1228, svgWidth: 0, sent: [] };
+  const styled = {};
+  const drawn = { map: { left: 168, width: 500 }, heat: { left: 900, width: 300 } };
   const well = {
     clientWidth: 0,
-    querySelector: () => (page.svgWidth ? { getBoundingClientRect: () => ({ width: page.svgWidth }) } : null),
+    scrollLeft: 0,
+    style: { setProperty: (name, value) => { styled[name] = value; } },
+    getBoundingClientRect: () => ({ left: 100 }),
+    querySelector: selector => {
+      if (!page.svgWidth) return null;
+      if (selector === '.linked-views svg') return { getBoundingClientRect: () => ({ width: page.svgWidth }) };
+      const view = Object.keys(drawn).find(v => selector.includes(`.${v}_view_group path.background`));
+      return view ? { getBoundingClientRect: () => drawn[view] } : null;
+    },
   };
   const NO_UPDATE = Symbol('no_update');
   const sandbox = {
@@ -723,16 +739,23 @@ const loneCompiled = compile(lone);
   const expect = (got, want, what) => { if (got !== want) fail(`chart_fit: ${what}: got ${String(got)}, expected ${String(want)}`); };
   // 1200 px of room. Nothing drawn yet: a guess of 420 px for axes and legends.
   expect(fit(1, undefined, undefined, null), 1200 - 420 - 2, 'first width, from the guess');
+  expect(Object.keys(styled).length, 0, 'positions reported before any chart is drawn');
   // Drawn at 778 (spec 'a'): the chart came out 1150 wide, so the overhead is really 372.
   page.svgWidth = 1150;
   expect(fit(1, { PLOT_WIDTH: 778 }, 778, 'a'), 1200 - 372 - 2, 'second width, from the measurement');
   // Redrawn at 826 (spec 'b'): it fits, to within a few pixels. Leave it alone.
   page.svgWidth = 1196;
   expect(fit(1, { PLOT_WIDTH: 826 }, 826, 'b'), NO_UPDATE, 'a chart that fits');
+  // The stylesheet is told where the map and heatmap are, measured from the
+  // inside of the well's padding: the well starts at 100 and pads by 14.
+  expect(JSON.stringify(styled), JSON.stringify({ '--map-left': '54px', '--map-width': '500px', '--heat-left': '786px', '--heat-width': '300px' }), 'where the views are');
   // A control moves and a legend grows 40 px. That must not redraw the chart:
-  // a redraw is a new spec, and a new spec clears the brushes.
+  // a redraw is a new spec, and a new spec clears the brushes. The heatmap
+  // moved along with the legend, though, and its controls should follow.
   page.svgWidth = 1236;
+  drawn.heat.left = 940;
   expect(fit(1, { PLOT_WIDTH: 826, OPACITY_VAR: 'depth' }, 826, 'b'), NO_UPDATE, 'a control that widens the chart');
+  expect(styled['--heat-left'], '826px', 'the heatmap after a legend grew');
   // The window narrows to 1000 px of room. The overhead is the one measured
   // when spec 'b' was drawn, not whatever a control has made of it since.
   page.wellWidth = 1028;

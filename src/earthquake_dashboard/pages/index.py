@@ -34,8 +34,8 @@ STEPS = [
 GROUPS = [
     ('Map controls', [
         ('Projection', 'Fifteen, from orthographic and gnomonic to Mercator'),
-        ('Spin / Tilt / Roll', 'Rotate the globe about each of its three axes, in '
-                               'degrees with a minutes slider under each'),
+        ('Spin / Tilt / Roll', 'Rotate the globe about each of its three axes; spin '
+                               'and tilt have a minutes slider for fine aiming'),
         ('Zoom', 'Each step of 1 doubles the scale; 0 is a zoom of 100'),
         ('Colours', 'Canvas, water, land, borders and graticule'),
     ]),

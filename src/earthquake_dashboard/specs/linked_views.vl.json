@@ -78,14 +78,9 @@
       "value": 0,
       "bind": {"input": "range", "name": "Roll", "min": -180, "max": 180, "step": 0.1, "element": "#map_controls"}
     },
-    {
-      "name": "rotate2_min",
-      "value": 0,
-      "bind": {"input": "range", "name": "Roll minutes", "min": -60, "max": 60, "step": 1, "element": "#map_controls"}
-    },
     {"name": "rotate0", "expr": "rotate0_deg + rotate0_min / 60"},
     {"name": "rotate1", "expr": "rotate1_deg + rotate1_min / 60"},
-    {"name": "rotate2", "expr": "rotate2_deg + rotate2_min / 60"},
+    {"name": "rotate2", "expr": "rotate2_deg"},
     {"name": "CANVAS", "value": "#09070e", "bind": {"input": "color", "name": "Canvas", "element": "#colour_controls"}},
     {"name": "WATER", "value": "#17172b", "bind": {"input": "color", "name": "Water", "element": "#colour_controls"}},
     {"name": "LAND", "value": "#3a2f4d", "bind": {"input": "color", "name": "Land", "element": "#colour_controls"}},

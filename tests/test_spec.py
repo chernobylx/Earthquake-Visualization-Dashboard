@@ -652,7 +652,7 @@ def test_a_heatmap_cell_says_what_it_holds():
 # of a pair sit one above the other at any width; the last two are one column.
 CONTAINERS = {
     '#map_controls': ['PROJECTION', 'zoom_log', 'rotate0_deg', 'rotate0_min',
-                      'rotate1_deg', 'rotate1_min', 'rotate2_deg', 'rotate2_min'],
+                      'rotate1_deg', 'rotate1_min', 'rotate2_deg'],
     '#hist_controls': ['time_bins', 'LOG_COUNTS', 'HIST1', 'hist1_bins', 'HIST2', 'hist2_bins'],
     '#heat_controls': ['HEAT_X', 'heat_x_bins', 'HEAT_Y', 'heat_y_bins', 'CELL_METRIC'],
     '#point_controls': ['SIZE_VAR', 'SIZE_EXP', 'COLOR_VAR', 'OPACITY_VAR'],
@@ -673,18 +673,22 @@ def test_every_control_is_drawn_in_its_group_in_this_order():
     assert placed == CONTAINERS
 
 
-def test_each_rotation_has_a_minutes_slider():
-    """A whole degree is a long way at a zoom of thousands. The camera reads
-    degrees plus sixtieths.
+def test_spin_and_tilt_have_minutes_sliders_and_roll_does_not():
+    """A whole degree is a long way at a zoom of thousands, so the two
+    rotations that aim the camera turn by degrees plus sixtieths. Roll only
+    levels the horizon and has the one slider.
     """
     params = {p['name']: p for p in load_template()['params']}
-    for n, label in ((0, 'Spin'), (1, 'Tilt'), (2, 'Roll')):
+    for n, label in ((0, 'Spin'), (1, 'Tilt')):
         assert params[f'rotate{n}'] == {
             'name': f'rotate{n}', 'expr': f'rotate{n}_deg + rotate{n}_min / 60'}
         assert params[f'rotate{n}_min']['value'] == 0
         assert params[f'rotate{n}_min']['bind'] == {
             'input': 'range', 'name': f'{label} minutes', 'min': -60, 'max': 60, 'step': 1,
             'element': '#map_controls'}
+    assert params['rotate2'] == {'name': 'rotate2', 'expr': 'rotate2_deg'}
+    assert 'rotate2_min' not in params
+    for n in range(3):
         assert params[f'rotate{n}_deg']['bind']['step'] == 0.1
 
 

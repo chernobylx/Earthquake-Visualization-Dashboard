@@ -472,8 +472,6 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
     overflow-x: auto;
     display: block;
     border-radius: var(--radius-sm);
-    /* The camera's controls are laid over the chart; see .map-controls. */
-    position: relative;
 }
 .linked-views { display: block; }
 
@@ -489,7 +487,8 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
 #visualizer.is-empty .chart-empty { display: block; }
 #visualizer.is-empty .linked-views,
 #visualizer.is-empty .chart-controls,
-#visualizer.is-empty .control-blocks,
+#visualizer.is-empty .chart-top,
+#visualizer.is-empty .chart-bottom,
 #visualizer.is-empty .map-controls { display: none; }
 
 /* ---- the chart's own controls ------------------------------------------
@@ -507,20 +506,20 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
     min-width: 0;
 }
 .chart-controls .vega-bind:hover { background: #1d1826; }
-:is(.chart-controls, .paired-controls, .stacked-controls, .map-controls) .vega-bind label {
+:is(.chart-controls, .paired-controls, .row-controls, .map-controls) .vega-bind label {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 9px 10px;
 }
-:is(.chart-controls, .paired-controls, .stacked-controls, .map-controls) .vega-bind-name {
+:is(.chart-controls, .paired-controls, .row-controls, .map-controls) .vega-bind-name {
     grid-column: 1 / -1;
     font-size: 10px;
     letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--ink-4);
 }
-:is(.chart-controls, .paired-controls, .stacked-controls, .map-controls) input[type='range'] {
+:is(.chart-controls, .paired-controls, .row-controls, .map-controls) input[type='range'] {
     width: 100%;
     margin: 0;
     accent-color: var(--lilac-2);
@@ -529,13 +528,13 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
     padding: 0;
 }
 /* The live value vega-embed prints after each slider. */
-:is(.chart-controls, .paired-controls, .stacked-controls, .map-controls) input[type='range'] + span {
+:is(.chart-controls, .paired-controls, .row-controls, .map-controls) input[type='range'] + span {
     min-width: 4ch;
     text-align: right;
     font-size: 11px;
     color: var(--ink-2);
 }
-:is(.chart-controls, .paired-controls, .stacked-controls, .map-controls) select {
+:is(.chart-controls, .paired-controls, .row-controls, .map-controls) select {
     grid-column: 1 / -1;
     width: 100%;
     background: var(--field);
@@ -546,8 +545,8 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
     font-size: 12px;
     padding: 6px 9px;
 }
-:is(.chart-controls, .paired-controls, .stacked-controls, .map-controls) select:hover { border-color: #46395d; }
-:is(.chart-controls, .stacked-controls) input[type='color'] {
+:is(.chart-controls, .paired-controls, .row-controls, .map-controls) select:hover { border-color: #46395d; }
+:is(.chart-controls, .row-controls) input[type='color'] {
     grid-column: 1 / -1;
     width: 100%;
     height: 28px;
@@ -557,7 +556,7 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
     padding: 2px;
     cursor: pointer;
 }
-:is(.chart-controls, .stacked-controls) input[type='color']:hover { border-color: #46395d; }
+:is(.chart-controls, .row-controls) input[type='color']:hover { border-color: #46395d; }
 :is(.chart-controls, .paired-controls) input[type='checkbox'] {
     width: 16px;
     height: 16px;
@@ -566,23 +565,17 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
     cursor: pointer;
 }
 
-/* ---- the blocks of controls ------------------------------------------------
-   Side by side, wrapping on a narrow screen: the histograms' block over the
-   heatmap's, then the points', then the colours'. */
-.control-blocks {
-    grid-column: 1 / -1;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: stretch;
-    border-bottom: 1px solid var(--rule);
+/* ---- the groups of controls, each by the view it changes -------------------
+   assets/chart_fit.js measures where the map and the heatmap were drawn and
+   sets --map-left, --map-width, --heat-left and --heat-width on the well.
+   The values here are what the template draws before anything is measured. */
+#visualizer_output {
+    --map-left: 54px;
+    --map-width: 500px;
+    --heat-left: 760px;
+    --heat-width: 200px;
 }
-.control-column { display: flex; flex-direction: column; }
-
-/* A group's name, from its container's data-group. */
-.paired-controls::before,
-.stacked-controls::before {
-    content: attr(data-group);
-    padding: 13px 16px;
+.group-name {
     font-size: 10px;
     font-weight: 600;
     letter-spacing: 0.14em;
@@ -590,62 +583,93 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
     color: var(--lilac);
 }
 
-/* Controls that come in pairs: the histograms' and the heatmap's. The block
-   fills column by column, two rows deep. The template declares a selector and
-   then its bin slider, so the slider always lands directly under the selector,
-   however wide the panel is. The group's name takes the first column. */
-.paired-controls {
-    flex: 1;
+/* Over the chart: the colours' row on the points' row, as wide as the map and
+   over it; the heatmap's block, as wide as the heatmap and over that. */
+/* Tall enough for the heatmap's block, which is taken out of the flow. */
+.chart-top {
+    position: relative;
+    margin-bottom: 10px;
+    min-height: 128px;
+    display: flex;
+    align-items: flex-end;
+}
+.over-map {
+    margin-left: var(--map-left);
+    width: var(--map-width);
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: end;
+    gap: 10px 14px;
+}
+.over-heat {
+    position: absolute;
+    bottom: 0;
+    left: var(--heat-left);
+    width: var(--heat-width);
+    display: grid;
+    gap: 6px;
+}
+/* Beneath the chart, under the histograms: their own controls. */
+.chart-bottom { margin-top: 10px; }
+.under-map {
+    margin-left: var(--map-left);
+    width: var(--map-width);
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: start;
+    gap: 6px 14px;
+}
+
+/* One row of controls, sharing the width equally. */
+.row-controls {
     display: grid;
     grid-auto-flow: column;
-    grid-template-rows: repeat(2, auto);
-    grid-template-columns: 118px;
-    grid-auto-columns: minmax(170px, 250px);
-    align-content: start;
-    border-right: 1px solid var(--rule);
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 0 12px;
+    align-items: end;
 }
-.paired-controls + .paired-controls { border-top: 1px solid var(--rule); }
-.paired-controls::before { grid-row: 1 / -1; border-right: 1px solid var(--rule); }
-
-/* Controls stacked in one column: the points' and the colours'. */
-.stacked-controls {
-    display: grid;
-    grid-auto-flow: row;
-    align-content: start;
-    width: 210px;
-    border-right: 1px solid var(--rule);
-}
-.stacked-controls::before { padding-bottom: 4px; }
-
-:is(.paired-controls, .stacked-controls) .vega-bind { padding: 9px 16px; min-width: 0; }
-.paired-controls .vega-bind { border-right: 1px solid var(--rule); }
-:is(.paired-controls, .stacked-controls) .vega-bind:hover { background: #1d1826; }
-
-/* ---- the camera's controls, under the map --------------------------------
-   The chart is one SVG, so nothing can be put between its map and its
-   histograms. The template instead leaves a 140 px gap there (the left
-   column's "spacing") and this strip is laid over it: 14 px of well padding
-   and 10 px of chart padding above a 400 px map put the gap 424 px down.
-   The chart callback sets the strip's width to the map's.
-
-   Like the paired controls it fills column by column, two rows deep:
-   projection over zoom, then each rotation over its minutes. */
-.map-controls {
-    position: absolute;
-    top: 430px;
-    left: 24px;
-    height: 124px;
-    width: 500px;
+/* Controls that come in pairs. The block fills column by column, two rows
+   deep. The template declares a selector and then its bin slider, so the
+   slider always lands directly under the selector, however wide the block. */
+.paired-controls {
     display: grid;
     grid-auto-flow: column;
     grid-template-rows: repeat(2, auto);
     grid-auto-columns: minmax(0, 1fr);
+    gap: 8px 12px;
+    align-items: end;
+}
+:is(.row-controls, .paired-controls) .vega-bind { min-width: 0; padding: 0; }
+
+/* ---- the camera's controls, under the map --------------------------------
+   The chart is one SVG, so nothing can be put between its map and its
+   histograms. The template instead leaves a 140 px gap there (the left
+   column's "spacing") and this strip is laid over it: 10 px of chart padding
+   above a 400 px map put the gap 410 px down the chart.
+
+   Two rows. Projection over zoom; spin, twice as wide as tilt, with each
+   one's minutes under its left end; roll in the bottom row between them. */
+.chart-stage { position: relative; }
+.map-controls {
+    position: absolute;
+    top: 416px;
+    left: var(--map-left);
+    width: var(--map-width);
+    height: 124px;
+    display: grid;
+    grid-template-columns: 1.2fr repeat(3, minmax(0, 1fr));
+    grid-template-rows: repeat(2, auto);
     gap: 10px 14px;
     align-content: start;
-    padding-left: 44px;   /* past the histograms' count axis, under the map */
-    box-sizing: content-box;
 }
 .map-controls .vega-bind { min-width: 0; padding: 0; }
+.map-controls .vega-bind:has([name='PROJECTION'])  { grid-area: 1 / 1; }
+.map-controls .vega-bind:has([name='zoom_log'])    { grid-area: 2 / 1; }
+.map-controls .vega-bind:has([name='rotate0_deg']) { grid-area: 1 / 2 / auto / span 2; }
+.map-controls .vega-bind:has([name='rotate1_deg']) { grid-area: 1 / 4; }
+.map-controls .vega-bind:has([name='rotate0_min']) { grid-area: 2 / 2; }
+.map-controls .vega-bind:has([name='rotate2_deg']) { grid-area: 2 / 3; }
+.map-controls .vega-bind:has([name='rotate1_min']) { grid-area: 2 / 4; }
 /* Room for a rotation to a tenth of a degree. */
 .map-controls input[type='range'] + span { min-width: 6ch; }
 
