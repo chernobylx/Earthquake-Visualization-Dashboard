@@ -488,8 +488,7 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
 #visualizer.is-empty .linked-views,
 #visualizer.is-empty .chart-controls,
 #visualizer.is-empty .chart-top,
-#visualizer.is-empty .chart-bottom,
-#visualizer.is-empty .map-controls { display: none; }
+#visualizer.is-empty .chart-stage { display: none; }
 
 /* ---- the chart's own controls ------------------------------------------
    vega-embed draws one .vega-bind per bound param and wires it straight to
@@ -506,20 +505,20 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
     min-width: 0;
 }
 .chart-controls .vega-bind:hover { background: #1d1826; }
-:is(.chart-controls, .paired-controls, .map-controls) .vega-bind label {
+:is(.chart-controls, .paired-controls, .beside-hist, .map-controls) .vega-bind label {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 9px 10px;
 }
-:is(.chart-controls, .paired-controls, .map-controls) .vega-bind-name {
+:is(.chart-controls, .paired-controls, .beside-hist, .map-controls) .vega-bind-name {
     grid-column: 1 / -1;
     font-size: 10px;
     letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--ink-4);
 }
-:is(.chart-controls, .paired-controls, .map-controls) input[type='range'] {
+:is(.chart-controls, .paired-controls, .beside-hist, .map-controls) input[type='range'] {
     width: 100%;
     margin: 0;
     accent-color: var(--lilac-2);
@@ -528,13 +527,13 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
     padding: 0;
 }
 /* The live value vega-embed prints after each slider. */
-:is(.chart-controls, .paired-controls, .map-controls) input[type='range'] + span {
+:is(.chart-controls, .paired-controls, .beside-hist, .map-controls) input[type='range'] + span {
     min-width: 4ch;
     text-align: right;
     font-size: 11px;
     color: var(--ink-2);
 }
-:is(.chart-controls, .paired-controls, .map-controls) select {
+:is(.chart-controls, .paired-controls, .beside-hist, .map-controls) select {
     grid-column: 1 / -1;
     width: 100%;
     background: var(--field);
@@ -545,7 +544,7 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
     font-size: 12px;
     padding: 6px 9px;
 }
-:is(.chart-controls, .paired-controls, .map-controls) select:hover { border-color: #46395d; }
+:is(.chart-controls, .paired-controls, .beside-hist, .map-controls) select:hover { border-color: #46395d; }
 :is(.chart-controls, .paired-controls) input[type='color'] {
     grid-column: 1 / -1;
     width: 100%;
@@ -557,7 +556,7 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
     cursor: pointer;
 }
 :is(.chart-controls, .paired-controls) input[type='color']:hover { border-color: #46395d; }
-:is(.chart-controls, .paired-controls) input[type='checkbox'] {
+:is(.chart-controls, .paired-controls, .beside-hist) input[type='checkbox'] {
     width: 16px;
     height: 16px;
     margin: 0;
@@ -566,14 +565,16 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
 }
 
 /* ---- the groups of controls, each by the view it changes -------------------
-   assets/chart_fit.js measures where the map and the heatmap were drawn and
-   sets --map-left, --map-width, --heat-left and --heat-width on the well.
-   The values here are what the template draws before anything is measured. */
+   assets/chart_fit.js measures where each view was drawn and sets, on the
+   well, --map-left, --map-top, --map-width, --map-height and the same for
+   heat, hist1, hist2 and hist3. The values here are roughly what the template
+   draws, for the moment before anything is measured. */
 #visualizer_output {
-    --map-left: 54px;
-    --map-width: 500px;
-    --heat-left: 760px;
-    --heat-width: 200px;
+    --map-left: 54px;   --map-top: 11px;    --map-width: 500px;   --map-height: 400px;
+    --heat-left: 760px; --heat-top: 11px;   --heat-width: 200px;  --heat-height: 400px;
+    --hist1-top: 577px; --hist1-height: 50px;
+    --hist2-top: 673px; --hist2-height: 50px;
+    --hist3-top: 769px; --hist3-height: 50px;
 }
 .group-name {
     font-size: 10px;
@@ -582,37 +583,8 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
     text-transform: uppercase;
     color: var(--lilac);
 }
-
 /* A group: its name over its controls. */
 .control-block { display: grid; gap: 6px; align-content: end; min-width: 0; }
-
-/* Over the chart, in one band: the colours' swatches and the points' controls
-   share the map's width, and the heatmap's block takes the heatmap's. */
-.chart-top {
-    position: relative;
-    margin-bottom: 10px;
-    min-height: 122px;
-    display: flex;
-    align-items: flex-end;
-}
-.over-map {
-    margin-left: var(--map-left);
-    width: var(--map-width);
-    display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
-    align-items: end;
-    gap: 0 20px;
-}
-/* Taken out of the flow, so it can sit over the heatmap wherever that is. */
-.over-heat {
-    position: absolute;
-    bottom: 0;
-    left: var(--heat-left);
-    width: var(--heat-width);
-}
-/* Beneath the chart, under the histograms: their own controls. */
-.chart-bottom { margin-top: 10px; }
-.under-map { margin-left: var(--map-left); width: var(--map-width); }
 
 /* Controls that come in pairs. The block fills column by column, two rows
    deep. The template declares a selector and then its slider, so the slider
@@ -626,26 +598,30 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
     align-items: end;
 }
 .paired-controls .vega-bind { min-width: 0; padding: 0; }
-/* Colour swatches need no more room than their names. */
-.swatch-controls { grid-auto-columns: 62px; gap: 8px 10px; }
 
-/* ---- the camera's controls, under the map --------------------------------
-   The chart is one SVG, so nothing can be put between its map and its
-   histograms. The template instead leaves a 140 px gap there (the left
-   column's "spacing") and this strip is laid over it: 10 px of chart padding
-   above a 400 px map put the gap 410 px down the chart.
+/* Over the chart, in the flow of the page: the points' controls, as wide as
+   the map and over it. */
+.chart-top { margin-bottom: 10px; }
+.over-map { margin-left: var(--map-left); width: var(--map-width); }
 
-   Two rows. Projection over zoom; spin, twice as wide as tilt, with each
-   one's minutes under its left end; roll in the bottom row between them. */
+/* Everything else is laid over the chart. It is one SVG, so nothing can be put
+   inside it; the template leaves room instead -- a 160 px gap under the map
+   (the left column's "spacing"), and a heatmap only as tall as the map, with
+   the space under it empty -- and these are positioned into that room. */
 .chart-stage { position: relative; }
+.chart-stage > :not(.linked-views) { position: absolute; }
+
+/* The camera's, in the gap under the map. Two rows. Projection over zoom;
+   then three equal units of a slider and its readout: spin across the first
+   two and tilt over the third, with spin's minutes, roll, and tilt's minutes
+   beneath. Spin's readout box is widened by one unit, so that the sliders
+   themselves -- not the cells -- are two to one. */
 .map-controls {
-    position: absolute;
-    top: 416px;
+    top: calc(var(--map-top) + var(--map-height) + 8px);
     left: var(--map-left);
     width: var(--map-width);
-    height: 124px;
     display: grid;
-    grid-template-columns: 1.2fr repeat(3, minmax(0, 1fr));
+    grid-template-columns: 150px repeat(3, minmax(0, 1fr) 54px);
     grid-template-rows: repeat(2, auto);
     gap: 10px 14px;
     align-content: start;
@@ -653,13 +629,46 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
 .map-controls .vega-bind { min-width: 0; padding: 0; }
 .map-controls .vega-bind:has([name='PROJECTION'])  { grid-area: 1 / 1; }
 .map-controls .vega-bind:has([name='zoom_log'])    { grid-area: 2 / 1; }
-.map-controls .vega-bind:has([name='rotate0_deg']) { grid-area: 1 / 2 / auto / span 2; }
-.map-controls .vega-bind:has([name='rotate1_deg']) { grid-area: 1 / 4; }
-.map-controls .vega-bind:has([name='rotate0_min']) { grid-area: 2 / 2; }
-.map-controls .vega-bind:has([name='rotate2_deg']) { grid-area: 2 / 3; }
-.map-controls .vega-bind:has([name='rotate1_min']) { grid-area: 2 / 4; }
-/* Room for a rotation to a tenth of a degree. */
-.map-controls input[type='range'] + span { min-width: 6ch; }
+.map-controls .vega-bind:has([name='rotate0_deg']) { grid-area: 1 / 2 / auto / span 4; }
+.map-controls .vega-bind:has([name='rotate1_deg']) { grid-area: 1 / 6 / auto / span 2; }
+.map-controls .vega-bind:has([name='rotate0_min']) { grid-area: 2 / 2 / auto / span 2; }
+.map-controls .vega-bind:has([name='rotate2_deg']) { grid-area: 2 / 4 / auto / span 2; }
+.map-controls .vega-bind:has([name='rotate1_min']) { grid-area: 2 / 6 / auto / span 2; }
+/* A readout is 44 px and sits 10 px from its slider: the 54 px of a unit. */
+.map-controls input[type='range'] + span { width: 44px; min-width: 0; }
+.map-controls .vega-bind:has([name='rotate0_deg']) input[type='range'] + span { width: 112px; }
+
+/* The heatmap's, directly under it: clear of its axis, as wide as its plot. */
+.under-heat {
+    top: calc(var(--heat-top) + var(--heat-height) + 46px);
+    left: var(--heat-left);
+    width: var(--heat-width);
+}
+
+/* Each histogram's, directly beside it and as tall: its variable, its bins,
+   and beside the first the box that puts all three's counts on a log scale. */
+.beside-hist {
+    left: calc(var(--map-left) + var(--map-width) + 18px);
+    width: 290px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) 76px;
+    gap: 0 12px;
+    align-items: center;
+}
+.beside-hist1 { top: var(--hist1-top); height: var(--hist1-height); }
+.beside-hist2 { top: var(--hist2-top); height: var(--hist2-height); }
+.beside-hist3 { top: var(--hist3-top); height: var(--hist3-height); }
+.beside-hist .vega-bind { min-width: 0; padding: 0; }
+.beside-hist .vega-bind label { gap: 5px 8px; }
+
+/* The colours', in the bottom right corner: two rows of swatches, and the
+   colour scale's dropdown in the sixth cell. */
+.bottom-right {
+    bottom: 0;
+    left: calc(var(--heat-left) + var(--heat-width));
+    transform: translateX(-100%);
+}
+.swatch-controls { grid-template-columns: 60px 60px 104px; grid-auto-columns: 60px; gap: 8px 10px; }
 
 /* ---- records table ------------------------------------------------------ */
 

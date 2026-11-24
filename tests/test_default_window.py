@@ -223,54 +223,43 @@ def test_the_page_has_every_container_the_chart_draws_controls_into():
     collect(dashboard.build_visualizer())
     wanted = {p['bind']['element'].lstrip('#') for p in load_template()['params']
               if p.get('bind', {}).get('element')}
-    assert wanted == {'map_controls', 'hist_controls', 'heat_controls',
-                      'point_controls', 'colour_controls'}
+    assert wanted == {'map_controls', 'heat_controls', 'point_controls', 'colour_controls',
+                      'hist1_controls', 'hist2_controls', 'hist3_controls'}
     assert wanted <= ids
 
 
 def test_each_group_of_controls_sits_by_the_view_it_changes():
-    """Colours over points over the map; the heatmap's over the heatmap; the
-    camera's laid over the chart, in a wrapper they are positioned against;
-    the histograms' beneath the chart.
+    """The points' over the map, in the flow of the page. Everything else is
+    laid over the chart, in the wrapper those are positioned against: the
+    camera's under the map, the heatmap's under the heatmap, each histogram's
+    beside it, the colours' in the bottom right corner.
     """
-    order, parents = [], {}
+    order, parents, layouts = [], {}, {}
 
     def collect(node, inside):
         if isinstance(node, (list, tuple)):
             for child in node:
                 collect(child, inside)
         elif hasattr(node, 'to_plotly_json'):
+            name = getattr(node, 'className', None) or ''
             if getattr(node, 'id', None):
                 order.append(node.id)
                 parents[node.id] = inside
-            within = inside + [getattr(node, 'className', None) or '']
-            collect(getattr(node, 'children', None), within)
+                layouts[node.id] = name
+            collect(getattr(node, 'children', None), inside + [name])
 
     collect(dashboard.build_visualizer(), [])
-    position = order.index
-    assert position('colour_controls') < position('point_controls') < position('map')
-    assert position('heat_controls') < position('map') < position('hist_controls')
-    assert 'over-map' in parents['colour_controls'] and 'over-map' in parents['point_controls']
-    # Two rows each, so the three groups over the chart stand in one band: the
-    # colours as swatches, the points and the heatmap as selector-over-slider.
-    layouts = {}
-
-    def classes(node):
-        if isinstance(node, (list, tuple)):
-            for child in node:
-                classes(child)
-        elif hasattr(node, 'to_plotly_json'):
-            if getattr(node, 'id', None):
-                layouts[node.id] = getattr(node, 'className', None)
-            classes(getattr(node, 'children', None))
-
-    classes(dashboard.build_visualizer())
+    assert order.index('point_controls') < order.index('map')
+    assert 'over-map' in parents['point_controls']
+    over_chart = {'map_controls': None, 'heat_controls': 'under-heat', 'colour_controls': 'bottom-right',
+                  'hist1_controls': None, 'hist2_controls': None, 'hist3_controls': None}
+    for name, wrapper in over_chart.items():
+        assert 'chart-stage' in parents[name], name
+        assert wrapper is None or wrapper in parents[name], name
+    for n in (1, 2, 3):
+        assert layouts[f'hist{n}_controls'] == f'beside-hist beside-hist{n}'
     assert layouts['colour_controls'] == 'paired-controls swatch-controls'
     assert layouts['point_controls'] == layouts['heat_controls'] == 'paired-controls'
-    assert 'over-heat' in parents['heat_controls']
-    assert 'under-map' in parents['hist_controls']
-    assert 'chart-stage' in parents['map'] and 'chart-stage' in parents['map_controls']
     # All of it inside the well, so it scrolls sideways with the chart.
-    for name in ('colour_controls', 'point_controls', 'heat_controls', 'hist_controls', 'map_controls'):
+    for name in ('point_controls', *over_chart):
         assert any('dashboard-output' in c for c in parents[name]), name
-

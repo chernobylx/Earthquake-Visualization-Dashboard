@@ -21,15 +21,15 @@ others.
 - **Live data loading** — query the USGS FDSN event API through a validated parameter
   object, preview the match count before committing to a download, and browse the raw
   records in a sortable, filterable table.
-- **Cross-filtered views** — the map, a time histogram, two histograms over variables
-  you pick and a heatmap share interval selections. Brush the map or any histogram and
+- **Cross-filtered views** — the map, three histograms over variables you pick (they
+  open on time, magnitude and depth) and a heatmap share interval selections. Brush the map or any histogram and
   every other view narrows to match, drawn over grey bars that keep the unfiltered
   totals in view.
 - **A chart that redraws as you move its controls** — fifteen projections with zoom,
   spin, tilt and roll; the variable behind each point's size, colour and opacity; the
-  bin count of each histogram, the variable of two of them, and whether their counts
-  run on a log scale; the heatmap's two axes, its grid, and the statistic that colours
-  a cell; the colours of the canvas, water, land, borders and graticule. These are the
+  variable and bin count of each histogram, and whether their counts run on a log
+  scale; the heatmap's two axes, its grid, and the statistic that colours a cell; the
+  colour scale, and the colours of the canvas, water, land, borders and graticule. These are the
   chart's own controls rather than the app's, so moving one redraws at once with no
   trip to the server. On the orthographic, gnomonic and stereographic projections the
   far side of the globe is hidden rather than drawn through.
@@ -89,9 +89,10 @@ query from memory, so reloading the page or fetching an unchanged query costs US
 nothing. A quake newer than that shows up once the ten minutes have passed.
 
 The controls in the **Linked views** card belong to the chart itself and redraw it as you
-move them. Each group sits by the view it changes: the colours and the points side by
-side over the map, with the heatmap's over the heatmap, all in one band; the camera's directly under the map, so the
-map stays in view while they move; the histograms' beneath the chart. Spin and tilt each
+move them. Each group sits by the view it changes: the points' over the map; the
+camera's directly under it, so the map stays in view while they move; the heatmap's
+directly under the heatmap, which is as tall as the map; each histogram's beside that
+histogram; and the colours' in the chart's bottom right corner. Spin and tilt each
 have a minutes slider under their degrees, for aiming at high zoom; a bin slider always
 sits directly under the selector for its axis, and a contrast slider under each of the
 points' size, colour and opacity pickers. The points' size, colour and

@@ -53,7 +53,7 @@ BOUND_PARAMS: tuple[str, ...] = tuple(
 OBSERVED_SIGNALS: tuple[str, ...] = (*BOUND_PARAMS, 'PLOT_WIDTH')
 
 # The views that carry a width. The map and the histograms under it share one.
-LEFT_VIEWS = ('map_view', 'time_view', 'hist1_view', 'hist2_view')
+LEFT_VIEWS = ('map_view', 'hist1_view', 'hist2_view', 'hist3_view')
 HEAT_VIEW = 'heat_view'
 MIN_PLOT_WIDTH, MAX_PLOT_WIDTH = 560, 2400
 LEFT_SHARE = 0.62

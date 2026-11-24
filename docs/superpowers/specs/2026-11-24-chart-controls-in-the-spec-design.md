@@ -274,10 +274,22 @@ above where they differ.
    heatmap (confirmed). My call: roll sits between the two minutes sliders, so that
    tilt's minutes stay under tilt.*
    Colour and opacity each gained a contrast slider like size's: the exponent of a
-   `pow` scale, 0.5 to 10. The colours and the points then became two-row blocks side
-   by side over the map, in one band with the heatmap's. *My call: five colour inputs
-   do not fit the 2 × 2 Jonathan asked for, so they are two rows of three with one
-   cell empty.*
+   `pow` scale, 0.5 to 10. *My call: five colour inputs do not fit the 2 × 2 Jonathan
+   asked for, so they are two rows of three.* The sixth cell later took a dropdown for
+   the colour scale (magma, inferno, plasma, viridis, cividis, turbo), which reaches
+   the scale as `{"name": {"signal": ...}}`: Vega-Lite 5.20.1 rejects an `expr` there.
+   Last layout: the heatmap is as tall as the map, and the room under it holds the
+   controls. The points' sit over the map; the camera's under it; the heatmap's under
+   the heatmap; each histogram's beside it and as tall; the colours' in the bottom
+   right corner. All but the points' are laid over the chart from positions
+   `chart_fit.js` measures.
+   **All three histograms are selectable.** The time histogram was a view of its own;
+   time is now a variable any histogram can show, on the normalised axis with date
+   labels, binned over the span from the first quake to the last. The histograms open
+   on time, magnitude and depth, and there are three histogram brushes and no time
+   brush. Bin sliders run from 1 to 100; minutes from -180 to 180; roll from 0 to 180.
+   *My calls: Log counts sits beside the first histogram; the spin slider's readout box
+   is widened so the two sliders' tracks, not their cells, are two to one.*
 8. **Chart as wide as the table.** The page measures its well and the server writes plot
    widths into the spec; `assets/chart_fit.js` learns how much room the axes and legends
    take from the first chart drawn and asks for one redraw to fit. A window resize

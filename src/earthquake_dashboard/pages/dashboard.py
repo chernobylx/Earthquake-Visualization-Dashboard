@@ -270,30 +270,24 @@ def build_visualizer():
     # to the view, so moving them redraws in the browser without a round trip.
     # Dash only ever sends new rows.
     #
-    # Each group of controls sits by the view it changes: the colours and the
-    # points over the map, the heatmap's over the heatmap, the camera's laid
-    # over a gap the chart leaves under the map, the histograms' beneath the
-    # chart. assets/chart_fit.js reads where the map and the heatmap were drawn
-    # and styles.css lines the groups up with them.
+    # Each group of controls sits by the view it changes: the points' over the
+    # map; the camera's under it, in a gap the chart leaves; the heatmap's under
+    # the heatmap; each histogram's beside it; the colours' in the bottom right
+    # corner. All but the first are laid over the chart, which is one SVG and
+    # cannot hold them. assets/chart_fit.js reads where each view was drawn and
+    # styles.css lines the groups up with them.
     return [
         html.Div(build_visualizer_control_panel(), id='visualizer_control_panel',
                  className='control-panel', **{'data-section': 'Linked views'}),
         html.Div([
             html.Div('No rows to chart. Fetch Data, or loosen the table filter.',
                      className='chart-empty'),
-            html.Div([
-                # One band: the colours and the points share the map's width,
-                # the heatmap's block takes the heatmap's.
-                html.Div([
-                    control_group('Colours', 'colour_controls',
-                                  'paired-controls swatch-controls'),
-                    control_group('Points', 'point_controls', 'paired-controls'),
-                ], className='over-map'),
-                html.Div(control_group('Heatmap', 'heat_controls', 'paired-controls'),
-                         className='over-heat'),
-            ], className='chart-top'),
-            # The chart and the strip laid over it share this wrapper, which the
-            # strip is positioned against.
+            html.Div(
+                html.Div(control_group('Points', 'point_controls', 'paired-controls'),
+                         className='over-map'),
+                className='chart-top'),
+            # The chart, and everything laid over it. This wrapper is what those
+            # are positioned against.
             html.Div([
                 dvc.Vega(
                     id='map',
@@ -315,11 +309,17 @@ def build_visualizer():
                     opt={'renderer': 'svg', 'actions': False, 'bind': '#chart_controls'},
                 ),
                 html.Div(id='map_controls', className='map-controls'),
+                html.Div(control_group('Heatmap', 'heat_controls', 'paired-controls'),
+                         className='under-heat'),
+                # One row per histogram, beside it and as tall: its variable and
+                # its bins, and beside the first the box that sets all three's
+                # counts to a log scale.
+                *[html.Div(id=f'hist{n}_controls', className=f'beside-hist beside-hist{n}')
+                  for n in (1, 2, 3)],
+                html.Div(control_group('Colours', 'colour_controls',
+                                       'paired-controls swatch-controls'),
+                         className='bottom-right'),
             ], className='chart-stage'),
-            html.Div(
-                html.Div(control_group('Histograms', 'hist_controls', 'paired-controls'),
-                         className='under-map'),
-                className='chart-bottom'),
         ], id='visualizer_output', className='dashboard-output visualization'),
         # A digest of the rows and width on screen, so a refresh that changes
         # neither sends nothing. Compared on the server so the spec never

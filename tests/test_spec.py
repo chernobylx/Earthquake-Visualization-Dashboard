@@ -158,34 +158,15 @@ def test_every_quake_layer_has_its_own_name():
     assert all(names) and len(set(names)) == len(names), names
 
 
-def test_time_bars_are_equal_slices_set_by_a_slider():
-    spec = load_template()
-    params = {p['name']: p for p in spec['params']}
-    assert params['time_bins']['value'] == 32
-    assert params['time_bins']['bind'] == {
-        'input': 'range', 'name': 'Time bins', 'min': 1, 'max': 100, 'step': 1,
-        'element': '#hist_controls'}
-    for name in ('time_all', 'time_filtered'):
-        enc = layer(spec, name)['encoding']
-        assert enc['x']['field'] == 'time_bin_start' and enc['x']['bin'] == {'binned': True}
-        assert enc['x']['scale'] == {'type': 'utc', 'domain': {'expr': 'timeExtent'}}
-        assert enc['x2'] == {'field': 'time_bin_end'}
-        assert 'timeUnit' not in enc['x']
-    brush = layer(spec, 'time_brush')['encoding']['x']
-    assert brush['field'] == 'time'
-    # No control moves this domain, so no control can shift or clear the brush.
-    assert brush['scale'] == {'type': 'utc', 'domain': {'expr': 'timeExtent'}}
-
-
-def test_the_time_axis_spans_the_quakes_not_whole_days():
-    """It was padded a UTC day each side, so a three-hour query drew two bars
-    in a three-day axis. Now it hugs the data, with a sliver of room so the
-    first and last quake are not on the frame -- and never zero wide.
+def test_time_is_a_variable_like_any_other():
+    """The time histogram was a view of its own, padded a UTC day each side and
+    then one percent. Now time is one of the variables any histogram can show,
+    binned over the span from the first quake to the last.
     """
-    params = {p['name']: p for p in load_template()['params']}
-    assert params['timePad']['expr'] == 'max((timeRaw[1] - timeRaw[0]) * 0.01, 1000)'
-    assert params['timeExtent']['expr'] == '[timeRaw[0] - timePad, timeRaw[1] + timePad]'
-    assert 'utcOffset' not in json.dumps(load_template())
+    text = json.dumps(load_template())
+    for gone in ('utcOffset', 'timeExtent', 'timePad', 'timeSpan', 'time_bins',
+                 'BRUSH_TIME', 'time_view', 'time_all'):
+        assert gone not in text, gone
 
 
 def test_time_bins_never_parse_a_date():
@@ -322,7 +303,9 @@ def test_no_rows_is_empty(data):
     assert r.empty and r.spec is None and r.digest is None
 
 
-MAGMA = {'name': 'magma', 'extent': [0.2, 1]}
+# `signal`, not `expr`: Vega-Lite 5.20 rejects an expr for a scheme's name and
+# passes a signal through to Vega, which takes one.
+MAGMA = {'name': {'signal': 'COLOR_SCHEME'}, 'extent': [0.2, 1]}
 
 
 def test_every_data_colour_uses_trimmed_magma_on_the_picked_variable():
@@ -405,8 +388,9 @@ def test_the_point_keeps_its_link_and_tooltip():
     assert [t['title'] for t in enc['tooltip']][:2] == ['Location', 'Time (UTC)']
 
 
-HIST_VARS = ['mag', 'depth', 'sig', 'lat', 'lon']
-BRUSHES = ['BRUSH_TIME', 'BRUSH_MAP', 'BRUSH_HIST1', 'BRUSH_HIST2']
+HIST_VARS = ['time', 'mag', 'depth', 'sig', 'lat', 'lon']
+BRUSHES = ['BRUSH_MAP', 'BRUSH_HIST1', 'BRUSH_HIST2', 'BRUSH_HIST3']
+HISTOGRAMS = ((1, 'time', 32), (2, 'mag', 10), (3, 'depth', 10))
 VISIBLE = 'datum.transformed_lat >= (PROJECTION'
 
 
@@ -414,13 +398,17 @@ def position(transforms, predicate):
     return next(i for i, t in enumerate(transforms) if predicate(t))
 
 
-def test_two_histograms_each_pick_a_variable_and_a_bin_count():
+def test_three_histograms_each_pick_a_variable_and_a_bin_count():
+    """All three are the same view. They open on time, magnitude and depth."""
     spec = load_template()
     params = {p['name']: p for p in spec['params']}
-    for n, default in ((1, 'mag'), (2, 'depth')):
+    for n, default, bins in HISTOGRAMS:
         assert params[f'HIST{n}']['value'] == default
         assert params[f'HIST{n}']['bind']['options'] == HIST_VARS
-        assert params[f'hist{n}_bins']['value'] == 10
+        assert params[f'hist{n}_bins']['value'] == bins
+        assert params[f'hist{n}_bins']['bind'] == {
+            'input': 'range', 'name': 'Bins', 'min': 1, 'max': 100, 'step': 1,
+            'element': f'#hist{n}_controls'}
         brush = layer(spec, f'hist{n}_brush')['params'][0]
         assert brush == {'name': f'BRUSH_HIST{n}', 'select': {
             'type': 'interval', 'encodings': ['x'], 'fields': [f'hist{n}_norm']}}
@@ -433,6 +421,10 @@ def test_two_histograms_each_pick_a_variable_and_a_bin_count():
         coloured = layer(spec, f'hist{n}_filtered')['encoding']
         assert coloured['color']['field'] == 'color_value'
         assert coloured['x']['scale'] == {'domain': [0, 1], 'nice': False}
+        # A time axis is labelled with dates, any other with numbers.
+        for part in ('brush', 'all', 'filtered'):
+            axis = layer(spec, f'hist{n}_{part}')['encoding']['x']['axis']
+            assert f"HIST{n} === 'time' ? utcFormat(" in axis['labelExpr']
 
 
 def test_the_magnitude_only_histogram_is_gone():
@@ -446,10 +438,11 @@ def test_every_coloured_layer_filters_by_visibility_then_all_four_brushes():
     Vega's internal id, which an aggregate throws away.
     """
     spec = load_template()
-    for name in ('time_filtered', 'hist1_filtered', 'hist2_filtered', 'heat_filtered'):
+    for name in ('hist1_filtered', 'hist2_filtered', 'hist3_filtered', 'heat_filtered'):
         ts = layer(spec, name)['transform']
         visible = position(ts, lambda t: str(t.get('filter', '')).startswith(VISIBLE))
-        norms = [position(ts, lambda t, f=f: t.get('as') == f) for f in ('hist1_norm', 'hist2_norm')]
+        norms = [position(ts, lambda t, f=f: t.get('as') == f)
+                 for f in ('hist1_norm', 'hist2_norm', 'hist3_norm')]
         brushes = [position(ts, lambda t, b=b: t.get('filter') == {'param': b}) for b in BRUSHES]
         assert visible < min(norms) and max(norms) < min(brushes), name
         aggregates = [i for i, t in enumerate(ts) if 'aggregate' in t]
@@ -489,7 +482,7 @@ def test_a_quake_with_a_blank_value_stays_on_the_map():
     assert 'datum.has_colour' in unit['encoding']['color']['condition']['test']['and']
 
 
-HEAT_VARS = ['time', *HIST_VARS]
+HEAT_VARS = HIST_VARS
 CELL = ['heat_x0', 'heat_x1', 'heat_y0', 'heat_y1']
 
 
@@ -503,6 +496,9 @@ def test_the_heatmap_picks_both_axes_and_their_bins():
     assert (params['HEAT_X']['value'], params['HEAT_Y']['value']) == ('time', 'depth')
     assert params['HEAT_X']['bind']['options'] == params['HEAT_Y']['bind']['options'] == HEAT_VARS
     assert (params['heat_x_bins']['value'], params['heat_y_bins']['value']) == (30, 10)
+    for axis in 'xy':
+        bind = params[f'heat_{axis}_bins']['bind']
+        assert (bind['min'], bind['max'], bind['step']) == (1, 100, 1)
     for name in ('heat_all', 'heat_filtered'):
         unit = layer(spec, name)
         enc = unit['encoding']
@@ -511,8 +507,8 @@ def test_the_heatmap_picks_both_axes_and_their_bins():
         assert aggregate_of(unit)['groupby'] == CELL
     text = json.dumps(spec)
     assert 'timeUnit' not in text and 'maxbins' not in text
-    # As tall as the map over three histograms beside it.
-    assert layer(spec, 'heat_view')['height'] == 809
+    # As tall as the map beside it.
+    assert layer(spec, 'heat_view')['height'] == 400
 
 
 def test_heatmap_opacity_is_the_count_in_each_cell():
@@ -631,8 +627,8 @@ def test_a_checkbox_puts_every_histogram_on_log_counts():
     spec = load_template()
     box = next(p for p in spec['params'] if p['name'] == 'LOG_COUNTS')
     assert box['value'] is True  # counts are skewed; log is the better first look
-    assert box['bind'] == {'input': 'checkbox', 'name': 'Log counts', 'element': '#hist_controls'}
-    for view in ('time', 'hist1', 'hist2'):
+    assert box['bind'] == {'input': 'checkbox', 'name': 'Log counts', 'element': '#hist1_controls'}
+    for view in ('hist1', 'hist2', 'hist3'):
         for part in ('brush', 'all', 'filtered'):
             y = layer(spec, f'{view}_{part}')['encoding']['y']
             assert y['scale'] == COUNT_SCALE, f'{view}_{part}'
@@ -659,12 +655,14 @@ def test_a_heatmap_cell_says_what_it_holds():
 CONTAINERS = {
     '#map_controls': ['PROJECTION', 'zoom_log', 'rotate0_deg', 'rotate0_min',
                       'rotate1_deg', 'rotate1_min', 'rotate2_deg'],
-    '#hist_controls': ['time_bins', 'LOG_COUNTS', 'HIST1', 'hist1_bins', 'HIST2', 'hist2_bins'],
+    '#hist1_controls': ['HIST1', 'hist1_bins', 'LOG_COUNTS'],
+    '#hist2_controls': ['HIST2', 'hist2_bins'],
+    '#hist3_controls': ['HIST3', 'hist3_bins'],
     '#heat_controls': ['HEAT_X', 'heat_x_bins', 'HEAT_Y', 'heat_y_bins', 'CELL_METRIC'],
     '#point_controls': ['SIZE_VAR', 'SIZE_EXP', 'COLOR_VAR', 'COLOR_EXP', 'OPACITY_VAR', 'OPACITY_EXP'],
-    '#colour_controls': ['CANVAS', 'WATER', 'LAND', 'BORDER', 'GRATICULE'],
+    '#colour_controls': ['CANVAS', 'WATER', 'LAND', 'BORDER', 'GRATICULE', 'COLOR_SCHEME'],
 }
-VIEW_WIDTHS = ('map_view', 'time_view', 'hist1_view', 'hist2_view', 'heat_view')
+VIEW_WIDTHS = ('map_view', 'hist1_view', 'hist2_view', 'hist3_view', 'heat_view')
 
 
 def test_every_control_is_drawn_in_its_group_in_this_order():
@@ -690,9 +688,11 @@ def test_spin_and_tilt_have_minutes_sliders_and_roll_does_not():
             'name': f'rotate{n}', 'expr': f'rotate{n}_deg + rotate{n}_min / 60'}
         assert params[f'rotate{n}_min']['value'] == 0
         assert params[f'rotate{n}_min']['bind'] == {
-            'input': 'range', 'name': f'{label} minutes', 'min': -60, 'max': 60, 'step': 1,
+            'input': 'range', 'name': f'{label} minutes', 'min': -180, 'max': 180, 'step': 1,
             'element': '#map_controls'}
     assert params['rotate2'] == {'name': 'rotate2', 'expr': 'rotate2_deg'}
+    roll = params['rotate2_deg']['bind']
+    assert (roll['min'], roll['max']) == (0, 180)
     assert 'rotate2_min' not in params
     for n in range(3):
         assert params[f'rotate{n}_deg']['bind']['step'] == 0.1
@@ -703,15 +703,17 @@ def test_the_map_controls_are_drawn_under_the_map():
     chart leaves under the map, so the map is in view while they move.
     """
     spec = load_template()
-    assert spec['hconcat'][0]['spacing'] == 140  # the gap the two-row strip sits in
-    # Still as tall as the left column, which the gap made 120 px taller.
-    assert layer(spec, 'heat_view')['height'] == 809
+    # The gap under the map: room for the camera's two-row strip on the left
+    # and, beside it, for the heatmap's axis and its controls.
+    assert spec['hconcat'][0]['spacing'] == 160
+    # The heatmap is as tall as the map beside it; its controls go underneath.
+    assert layer(spec, 'heat_view')['height'] == 400
 
 
 def test_the_plots_widen_to_the_width_they_are_given():
     spec = build_spec(make_frame(), plot_width=1100)
     assert {n: layer(spec, n)['width'] for n in VIEW_WIDTHS} == {
-        'map_view': 682, 'time_view': 682, 'hist1_view': 682, 'hist2_view': 682, 'heat_view': 418}
+        'map_view': 682, 'hist1_view': 682, 'hist2_view': 682, 'hist3_view': 682, 'heat_view': 418}
     # The globe stays centred in the wider map.
     assert spec['config']['projection']['translate'] == [341, 200]
     assert {p['name']: p for p in spec['params']}['PLOT_WIDTH']['value'] == 1100
@@ -721,7 +723,7 @@ def test_without_a_width_the_template_keeps_its_own():
     spec = build_spec(make_frame())
     assert plot_widths(None) == (500, 200)
     assert {n: layer(spec, n)['width'] for n in VIEW_WIDTHS} == {
-        'map_view': 500, 'time_view': 500, 'hist1_view': 500, 'hist2_view': 500, 'heat_view': 200}
+        'map_view': 500, 'hist1_view': 500, 'hist2_view': 500, 'hist3_view': 500, 'heat_view': 200}
     assert {p['name']: p for p in spec['params']}['PLOT_WIDTH']['value'] == 700
 
 
@@ -746,4 +748,15 @@ def test_the_chart_reports_the_width_it_was_drawn_with():
     """
     assert set(BOUND_PARAMS) < set(OBSERVED_SIGNALS)
     assert 'PLOT_WIDTH' in OBSERVED_SIGNALS
+
+
+def test_a_dropdown_picks_the_colour_scale():
+    """It fills the sixth cell of the colours' two rows of three."""
+    scheme = next(p for p in load_template()['params'] if p['name'] == 'COLOR_SCHEME')
+    assert scheme['value'] == 'magma'
+    assert scheme['bind'] == {
+        'input': 'select', 'name': 'Colour scale', 'element': '#colour_controls',
+        'options': ['magma', 'inferno', 'plasma', 'viridis', 'cividis', 'turbo'],
+        'labels': ['Magma', 'Inferno', 'Plasma', 'Viridis', 'Cividis', 'Turbo'],
+    }
 

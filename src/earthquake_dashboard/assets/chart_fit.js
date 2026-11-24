@@ -14,9 +14,9 @@
    legend; the chart is then left a little over or under its well until the
    next resize or the next rows.
 
-   It also tells the stylesheet where the map and the heatmap were drawn, so
-   the groups of controls around the chart line up with the view each one
-   changes. That is only ever a style, never a spec. */
+   It also tells the stylesheet where each view was drawn, so the groups of
+   controls around and over the chart line up with the view each one changes.
+   That is only ever a style, never a spec. */
 (function () {
     'use strict';
 
@@ -35,23 +35,30 @@
         const well = document.getElementById('visualizer_output');
         if (!well) return null;
         const style = getComputedStyle(well);
-        const paddingLeft = parseFloat(style.paddingLeft);
-        const inner = well.clientWidth - paddingLeft - parseFloat(style.paddingRight);
-        return inner > 0 ? { well, inner, paddingLeft } : null;
+        const inner = well.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        return inner > 0 ? { well, inner } : null;
     }
 
-    /* Where the map and the heatmap are, as custom properties on the well:
-       --map-left, --map-width, --heat-left, --heat-width. Vega draws each
-       named view as a group with a background the size of its plot. */
+    /* Where each view is, as custom properties on the well: --map-left,
+       --map-top, --map-width, --map-height, and the same for heat, hist1,
+       hist2 and hist3. Vega draws each named view as a group with a
+       background the size of its plot. Measured from the wrapper the overlaid
+       controls are positioned against, which starts where the chart does. */
+    const VIEWS = ['map', 'heat', 'hist1', 'hist2', 'hist3'];
+
     function place(space) {
-        const edge = space.well.getBoundingClientRect().left + space.paddingLeft - space.well.scrollLeft;
-        for (const view of ['map', 'heat']) {
-            const plot = space.well.querySelector('.linked-views svg .' + view + '_view_group path.background');
+        const stage = space.well.querySelector('.chart-stage');
+        if (!stage) return;
+        const origin = stage.getBoundingClientRect();
+        for (const view of VIEWS) {
+            const plot = stage.querySelector('.linked-views svg .' + view + '_view_group path.background');
             if (!plot) continue;
             const box = plot.getBoundingClientRect();
             if (!(box.width > 0)) continue;
-            space.well.style.setProperty('--' + view + '-left', Math.round(box.left - edge) + 'px');
-            space.well.style.setProperty('--' + view + '-width', Math.round(box.width) + 'px');
+            const at = { left: box.left - origin.left, top: box.top - origin.top, width: box.width, height: box.height };
+            for (const side in at) {
+                space.well.style.setProperty('--' + view + '-' + side, Math.round(at[side]) + 'px');
+            }
         }
     }
 
@@ -84,7 +91,7 @@
                 const space = room();
                 if (!space) return no_update;
                 // Every time, a control move included: a legend that grew
-                // may have nudged the heatmap along.
+                // may have nudged the heatmap along, or an axis a histogram.
                 place(space);
 
                 const resizedNow = resized !== lastResize;

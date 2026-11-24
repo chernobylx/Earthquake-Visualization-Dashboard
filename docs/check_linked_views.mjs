@@ -203,11 +203,12 @@ const FLAT = { PROJECTION: 'equirectangular', rotate0_deg: 0, rotate1_deg: 0, ro
 
 console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
 
-{ // The time domain is a real range.
+{ // Histogram 1 opens on time, and its domain is a real range.
   const view = await open(compiled);
-  const [t0, t1] = view.signal('timeExtent').map(d => +d);
+  const [t0, t1] = view.signal('hist1Extent').map(d => +d);
   const iso = t => (Number.isFinite(t) ? new Date(t).toISOString() : t);
   say(`time domain: ${iso(t0)} -> ${iso(t1)}`);
+  if (view.signal('HIST1') !== 'time') fail('histogram 1 does not open on time');
   if (!Number.isFinite(t0) || !Number.isFinite(t1)) fail('the time domain is not a finite range');
 }
 
@@ -254,11 +255,10 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   // brush shift because its axis rescaled; the fixed domain under each brush,
   // pinned in tests/test_spec.py, and a look in a browser cover that.
   const view = await open(compiled, FLAT);
-  const [t0, t1] = view.signal('timeExtent').map(d => +d);
   setMapBrush(view, compiled);
-  setBrush(view, 'BRUSH_TIME', 'time_brush', 'time', t0 + (t1 - t0) / 4, t1 - (t1 - t0) / 4);
-  setBrush(view, 'BRUSH_HIST1', 'hist1_brush', 'hist1_norm', 0.2, 0.7);
-  setBrush(view, 'BRUSH_HIST2', 'hist2_brush', 'hist2_norm', 0.1, 0.9);
+  setBrush(view, 'BRUSH_HIST1', 'hist1_brush', 'hist1_norm', 0.25, 0.75);
+  setBrush(view, 'BRUSH_HIST2', 'hist2_brush', 'hist2_norm', 0.2, 0.7);
+  setBrush(view, 'BRUSH_HIST3', 'hist3_brush', 'hist3_norm', 0.1, 0.9);
   await view.runAsync();
   const stores = compiled.data.map(d => d.name).filter(n => n.endsWith('_store'));
   const held = () => JSON.stringify(stores.map(s => view.data(s).map(t => t._vgsid_ ?? t.values)));
@@ -304,19 +304,19 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   say(`blank values: ${drawn.join(', ')} of ${ROWS} quakes drawn as the pickers move; ${grey.length} with no magnitude drawn grey`);
 }
 
-{ // The time histogram: equal slices, as many as the slider says.
+{ // The time histogram: equal slices, as many as its slider says.
   const view = await open(compiled, FLAT);
-  const bars = () => items(view, 'time_all');
+  const bars = () => items(view, 'hist1_all');
   const dated = having('time');
   const seen = [];
   for (const bins of [32, 8, 1]) {
-    await set(view, { time_bins: bins });
+    await set(view, { hist1_bins: bins });
     seen.push(bars().length);
-    if (bars().length > bins) fail(`time_bins = ${bins} drew ${bars().length} bars`);
-    if (rowsIn(view, 'time_all') !== dated)
-      fail(`time_bins = ${bins}: the bars hold ${rowsIn(view, 'time_all')} quakes, not the ${dated} that have a time`);
+    if (bars().length > bins) fail(`${bins} time bins drew ${bars().length} bars`);
+    if (rowsIn(view, 'hist1_all') !== dated)
+      fail(`${bins} time bins: the bars hold ${rowsIn(view, 'hist1_all')} quakes, not the ${dated} that have a time`);
     // A quake with no time is left out, not drawn before the axis starts.
-    if (bars().some(b => !(b.x >= 0))) fail(`time_bins = ${bins}: a bar starts left of the axis`);
+    if (bars().some(b => !(b.x >= 0))) fail(`${bins} time bins: a bar starts left of the axis`);
   }
   say(`time bins 32, 8, 1: ${seen.join(', ')} bars over ${dated} dated quakes`);
   if (!(seen[1] < seen[0])) fail('fewer time bins did not draw fewer bars');
@@ -367,18 +367,17 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   say(`point pickers: ${moved.join(', ')} each redrew ${points().length} points; legends ${legends.map(l => l[0]).join(' | ')} stacked at x ${[...xs].join(', ')}`);
 }
 
-{ // The two histograms: any variable, any bin count, each with its own brush.
+{ // The three histograms: any variable, any bin count, each with its own brush.
   const view = await open(compiled, FLAT);
   const same = (got, want, what) => { if (got !== want) fail(`${what}: ${got}, expected ${want}`); };
-  // A quake missing a value is left out of the histogram of that value only.
-  same(rowsIn(view, 'hist1_all'), having('mag'), 'quakes in the magnitude histogram');
-  same(rowsIn(view, 'hist2_all'), having('depth'), 'quakes in the depth histogram');
-  same(rowsIn(view, 'time_all'), having('time'), 'quakes in the time histogram');
-
+  const OPENS_ON = { 1: 'time', 2: 'mag', 3: 'depth' };
+  const TITLE = { time: 'Time (UTC)', mag: 'Magnitude', depth: 'Depth (km)' };
   const report = [];
-  for (const n of [1, 2]) {
-    const [all, pick, bins, shown] = [`hist${n}_all`, `HIST${n}`, `hist${n}_bins`, n === 1 ? 'mag' : 'depth'];
+  for (const n of [1, 2, 3]) {
+    const [all, pick, bins, shown] = [`hist${n}_all`, `HIST${n}`, `hist${n}_bins`, OPENS_ON[n]];
     const other = shown === 'mag' ? 'depth' : 'mag';
+    // A quake missing a value is left out of the histogram of that value only.
+    same(rowsIn(view, all), having(shown), `quakes in histogram ${n}, which shows ${shown}`);
     const seen = [];
     for (const count of [10, 5, 1]) {
       await set(view, { [bins]: count });
@@ -396,19 +395,21 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
     const before = axes(view, `hist${n}_view`);
     await set(view, { [pick]: other });
     const after = axes(view, `hist${n}_view`);
-    const titled = v => (v === 'mag' ? 'Magnitude' : 'Depth (km)');
-    if (!before.titles.includes(titled(shown)) || !after.titles.includes(titled(other)) || after.titles.includes(titled(shown)))
+    if (!before.titles.includes(TITLE[shown]) || !after.titles.includes(TITLE[other]) || after.titles.includes(TITLE[shown]))
       fail(`histogram ${n} was titled ${before.titles} then ${after.titles}`);
     if (JSON.stringify(before.labels) === JSON.stringify(after.labels)) fail(`switching histogram ${n} left its tick labels as they were`);
     same(rowsIn(view, all), having(other), `quakes in histogram ${n} once it shows ${other}`);
     await set(view, { [pick]: shown });
-    const ticks = l => l.labels.filter(t => t !== '0').slice(0, 3).join(' ');
+    const ticks = l => l.labels.filter(t => t !== '0' && !/^[\d,]+$/.test(t) || Number(t) > 0).slice(0, 2).join(' ');
     report.push(`${seen.join(', ')} bars; ${before.titles[0]} (${ticks(before)}) -> ${after.titles[0]} (${ticks(after)})`);
   }
   say(`histograms at 10, 5, 1 bins: ${report.join(' | ')}`);
+  // A time axis reads as dates, not as milliseconds.
+  const dates = axes(view, 'hist1_view').labels.filter(l => /[A-Za-z]/.test(l));
+  if (dates.length < 2) fail(`the time histogram's axis reads ${axes(view, 'hist1_view').labels.join(' ')}`);
 
   // A brush on histogram 1 filters the other views.
-  const others = ['time_filtered', 'hist2_filtered', 'heat_filtered'];
+  const others = ['hist2_filtered', 'hist3_filtered', 'heat_filtered'];
   const unbrushed = others.map(n => rowsIn(view, n));
   setBrush(view, 'BRUSH_HIST1', 'hist1_brush', 'hist1_norm', 0, 0.5);
   await view.runAsync();
@@ -416,17 +417,17 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
     const now = rowsIn(view, name);
     if (!(now < unbrushed[i]) || now === 0) fail(`a brush on histogram 1 took ${name} from ${unbrushed[i]} to ${now}`);
   });
-  say(`brush on the lower half of histogram 1: ${others.map((n, i) => `${n} ${unbrushed[i]} -> ${rowsIn(view, n)}`).join(', ')}`);
+  say(`brush on the first half of histogram 1: ${others.map((n, i) => `${n} ${unbrushed[i]} -> ${rowsIn(view, n)}`).join(', ')}`);
 
   // A blank value is never inside a brush, even one that starts at 0 -- in any
-  // layer. The heatmap is set to axes that do not themselves need a depth.
-  for (const [n, brushed] of [[2, 'depth'], [1, 'mag']]) {
+  // layer. The heatmap is set to axes that do not themselves need the value.
+  for (const [n, brushed] of [[3, 'depth'], [2, 'mag']]) {
     const whole = await open(compiled, { ...FLAT, HEAT_X: 'lat', HEAT_Y: 'lon' });
     setBrush(whole, `BRUSH_HIST${n}`, `hist${n}_brush`, `hist${n}_norm`, 0, 1);
     await whole.runAsync();
     const under = `under a brush across all of histogram ${n}`;
-    same(rowsIn(whole, 'time_filtered'), having('time', brushed), `quakes in the time histogram ${under}`);
-    same(rowsIn(whole, `hist${3 - n}_filtered`), having('mag', 'depth'), `quakes in the other histogram ${under}`);
+    same(rowsIn(whole, 'hist1_filtered'), having('time', brushed), `quakes in the time histogram ${under}`);
+    same(rowsIn(whole, `hist${5 - n}_filtered`), having('mag', 'depth'), `quakes in the other histogram ${under}`);
     same(rowsIn(whole, 'heat_filtered'), having(brushed), `quakes in the heatmap ${under}`);
     same(items(whole, 'map_points').filter(i => i.fill !== 'grey').length, having(brushed), `coloured map points ${under}`);
   }
@@ -442,7 +443,7 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   };
   const spread = name => { const h = items(view, name).map(i => i.height); return Math.max(...h) / Math.min(...h); };
   const report = [];
-  for (const name of ['time', 'hist1', 'hist2']) {
+  for (const name of ['hist1', 'hist2', 'hist3']) {
     await set(view, { LOG_COUNTS: false });
     const linear = spread(`${name}_all`);
     if (JSON.stringify(tops(`${name}_all`)) !== JSON.stringify(tops(`${name}_filtered`))) fail(`${name}: coloured bars do not reach their grey totals`);
@@ -461,9 +462,9 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
 
 { // A time brush colours exactly the quakes inside it.
   const view = await open(compiled, FLAT);
-  const [t0, t1] = view.signal('timeExtent').map(d => +d);
+  const [t0, t1] = view.signal('hist1Extent').map(d => +d);
   const [lo, hi] = [t0 + (t1 - t0) / 3, t1 - (t1 - t0) / 3];
-  setBrush(view, 'BRUSH_TIME', 'time_brush', 'time', lo, hi);
+  setBrush(view, 'BRUSH_HIST1', 'hist1_brush', 'hist1_norm', 1 / 3, 2 / 3);
   await view.runAsync();
   const inside = spec.datasets.eq.filter(r => r.time != null && r.time >= lo && r.time <= hi).length;
   const coloured = items(view, 'map_points').filter(i => i.fill !== 'grey').length;
@@ -489,14 +490,11 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   };
   const cell = d => `${d.heat_x0},${d.heat_y0}`;
   let compared = 0;
-  for (const bins of [32, 7]) {
-    await set(view, { time_bins: bins });
-    agree('time', d => +d.time_bin_start, `time bars at ${bins} bins`); compared++;
-  }
-  for (const [h1, h2, b1, b2] of [['mag', 'depth', 10, 4], ['lat', 'lon', 3, 17], ['depth', 'sig', 20, 1]]) {
-    await set(view, { HIST1: h1, HIST2: h2, hist1_bins: b1, hist2_bins: b2 });
-    agree('hist1', d => d.bin_start, `histogram 1 bars (${h1}, ${b1} bins)`);
-    agree('hist2', d => d.bin_start, `histogram 2 bars (${h2}, ${b2} bins)`); compared += 2;
+  for (const [vars, bins] of [[['time', 'mag', 'depth'], [32, 10, 4]], [['lat', 'lon', 'time'], [3, 17, 7]], [['depth', 'sig', 'mag'], [20, 1, 9]]]) {
+    await set(view, Object.fromEntries([1, 2, 3].flatMap(n => [[`HIST${n}`, vars[n - 1]], [`hist${n}_bins`, bins[n - 1]]])));
+    for (const n of [1, 2, 3]) {
+      agree(`hist${n}`, d => d.bin_start, `histogram ${n} bars (${vars[n - 1]}, ${bins[n - 1]} bins)`); compared++;
+    }
   }
   for (const [x, y, bx, by] of [['time', 'depth', 30, 10], ['mag', 'lat', 5, 9], ['lon', 'time', 12, 3]]) {
     await set(view, { HEAT_X: x, HEAT_Y: y, heat_x_bins: bx, heat_y_bins: by });
@@ -519,12 +517,12 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
     const seen = (...columns) => spec.datasets.eq.filter(r =>
       facing(r, rotate0, rotate1) >= horizon && columns.every(c => r[c] != null)).length;
     const got = {
-      map_points: items(view, 'map_points').length, time_filtered: rowsIn(view, 'time_filtered'),
-      hist1_filtered: rowsIn(view, 'hist1_filtered'), hist2_filtered: rowsIn(view, 'hist2_filtered'),
+      map_points: items(view, 'map_points').length, hist1_filtered: rowsIn(view, 'hist1_filtered'),
+      hist2_filtered: rowsIn(view, 'hist2_filtered'), hist3_filtered: rowsIn(view, 'hist3_filtered'),
       heat_filtered: rowsIn(view, 'heat_filtered'),
     };
-    const want = { map_points: seen(), time_filtered: seen('time'), hist1_filtered: seen('mag'),
-      hist2_filtered: seen('depth'), heat_filtered: seen('time', 'depth') };
+    const want = { map_points: seen(), hist1_filtered: seen('time'), hist2_filtered: seen('mag'),
+      hist3_filtered: seen('depth'), heat_filtered: seen('time', 'depth') };
     for (const name of Object.keys(want))
       if (got[name] !== want[name]) fail(`${projection} at ${rotate0}, ${rotate1}: ${name} holds ${got[name]} quakes, ${want[name]} face the viewer`);
     report.push(`${projection} ${rotate0},${rotate1}: ${got.map_points}`);
@@ -643,8 +641,8 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   say(`heatmap time ticks over one day: ${ticks.join(', ')}`);
   if (ticks.length < 2 || new Set(ticks).size !== ticks.length) fail(`a one-day heatmap repeats its time labels: ${ticks.join(', ')}`);
   // The time histogram spans the quakes, not the whole days they fall in.
-  const [from, to] = view.signal('timeExtent').map(d => +d);
-  const bars = items(view, 'time_all').length;
+  const [from, to] = view.signal('hist1Extent').map(d => +d);
+  const bars = items(view, 'hist1_all').length;
   say(`one-day query: time axis spans ${((to - from) / 3600e3).toFixed(1)} h, ${bars} of 32 bars drawn`);
   if (to - from > 25 * 3600e3) fail(`a one-day query drew a time axis ${((to - from) / 3600e3).toFixed(0)} hours long`);
   if (bars < 30) fail(`a one-day query filled ${bars} of 32 time bars`);
@@ -657,12 +655,12 @@ const loneCompiled = compile(lone);
 {
   const logged = errors.length;
   const view = await open(loneCompiled, FLAT);
-  for (const name of ['hist1_all', 'hist2_all']) {
+  for (const name of ['hist1_all', 'hist2_all', 'hist3_all']) {
     const bars = items(view, name);
     if (bars.length !== 1 || ![bars[0].x, bars[0].width].every(Number.isFinite) || !(bars[0].width > 0))
       fail(`one quake drew ${bars.length} bars in ${name} (x ${bars[0]?.x}, width ${bars[0]?.width})`);
   }
-  const labels = [...axes(view, 'hist1_view').labels, ...axes(view, 'hist2_view').labels];
+  const labels = [...axes(view, 'hist2_view').labels, ...axes(view, 'hist3_view').labels];
   const numeric = labels.filter(l => Number.isFinite(Number(l)));
   if (numeric.length !== labels.length) fail(`one quake labelled a histogram axis ${labels.join(' ')}`);
   for (const name of ['heat_all', 'heat_filtered']) {
@@ -694,16 +692,22 @@ const loneCompiled = compile(lone);
   const drawnWidth = async view => parseFloat((await view.toSVG()).match(/<svg[^>]*\bwidth="([\d.]+)"/)[1]);
   const narrow = await open(compiled);
   const wide = await open(compile(buildSpec(ROWS, 1100)));
-  const [map, time] = [place(narrow, 'map_view'), place(narrow, 'time_view')];
+  const [map, time] = [place(narrow, 'map_view'), place(narrow, 'hist1_view')];
   const gap = time.y - (map.y + map.height);
   const above = narrow.origin()[1] + map.y;   // what sits above the map inside the chart's padding
   say(`layout: map ${map.width} x ${map.height}, ${above.toFixed(0)} px below the chart's top padding; ${gap.toFixed(0)} px gap under it`);
   if (above < 0 || above > 12) fail(`the map starts ${above.toFixed(0)} px down, but the control strip is placed for 0 to 12`);
-  if (gap < 136) fail(`the gap under the map is ${gap.toFixed(0)} px, too small for the 124 px control strip`);
+  if (gap < 150) fail(`the gap under the map is ${gap.toFixed(0)} px, too small for the camera's strip and, beside it, the heatmap's controls`);
+  // The heatmap is as tall as the map, which leaves the room under it that
+  // the page puts controls in.
+  const heat = place(narrow, 'heat_view');
+  if (heat.height !== map.height || Math.abs(heat.y - map.y) > 1) fail(`the heatmap is ${heat.height} px tall at ${heat.y}; the map is ${map.height} at ${map.y}`);
+  const rows = [1, 2, 3].map(n => place(narrow, `hist${n}_view`));
+  if (rows.some(r => r.height !== 50) || !(rows[0].y < rows[1].y && rows[1].y < rows[2].y)) fail(`the histograms are not three 50 px rows: ${JSON.stringify(rows)}`);
   // chart_fit.js finds each view in the drawn SVG by its group's class and
   // reads its plot from that group's background.
   const svg = await narrow.toSVG();
-  for (const name of ['map_view_group', 'heat_view_group'])
+  for (const name of ['map_view_group', 'heat_view_group', 'hist1_view_group', 'hist2_view_group', 'hist3_view_group'])
     if (!new RegExp(`<g class="[^"]*\\b${name}\\b[^"]*"[^>]*>\\s*<g[^>]*>\\s*<path class="background"`).test(svg))
       fail(`the drawn chart has no ${name} with a background for the page to measure`);
   const [w0, w1] = [await drawnWidth(narrow), await drawnWidth(wide)];
@@ -716,17 +720,29 @@ const loneCompiled = compile(lone);
 { // assets/chart_fit.js, run against a stand-in for the page.
   const page = { wellWidth: 1228, svgWidth: 0, sent: [] };
   const styled = {};
-  const drawn = { map: { left: 168, width: 500 }, heat: { left: 900, width: 300 } };
-  const well = {
-    clientWidth: 0,
-    scrollLeft: 0,
-    style: { setProperty: (name, value) => { styled[name] = value; } },
-    getBoundingClientRect: () => ({ left: 100 }),
+  // The page as a browser would report it: the wrapper the overlaid controls
+  // are positioned against starts at 114, 300, and each view's plot is where
+  // the chart drew it.
+  const drawn = {
+    map: { left: 168, top: 311, width: 500, height: 400 }, heat: { left: 900, top: 311, width: 300, height: 400 },
+    hist1: { left: 168, top: 877, width: 500, height: 50 }, hist2: { left: 168, top: 973, width: 500, height: 50 },
+    hist3: { left: 168, top: 1069, width: 500, height: 50 },
+  };
+  const stage = {
+    getBoundingClientRect: () => ({ left: 114, top: 300 }),
     querySelector: selector => {
       if (!page.svgWidth) return null;
-      if (selector === '.linked-views svg') return { getBoundingClientRect: () => ({ width: page.svgWidth }) };
       const view = Object.keys(drawn).find(v => selector.includes(`.${v}_view_group path.background`));
       return view ? { getBoundingClientRect: () => drawn[view] } : null;
+    },
+  };
+  const well = {
+    clientWidth: 0,
+    style: { setProperty: (name, value) => { styled[name] = value; } },
+    querySelector: selector => {
+      if (selector === '.chart-stage') return stage;
+      if (selector === '.linked-views svg' && page.svgWidth) return { getBoundingClientRect: () => ({ width: page.svgWidth }) };
+      return null;
     },
   };
   const NO_UPDATE = Symbol('no_update');
@@ -748,9 +764,11 @@ const loneCompiled = compile(lone);
   // Redrawn at 826 (spec 'b'): it fits, to within a few pixels. Leave it alone.
   page.svgWidth = 1196;
   expect(fit(1, { PLOT_WIDTH: 826 }, 826, 'b'), NO_UPDATE, 'a chart that fits');
-  // The stylesheet is told where the map and heatmap are, measured from the
-  // inside of the well's padding: the well starts at 100 and pads by 14.
-  expect(JSON.stringify(styled), JSON.stringify({ '--map-left': '54px', '--map-width': '500px', '--heat-left': '786px', '--heat-width': '300px' }), 'where the views are');
+  // The stylesheet is told where every view is, measured from that wrapper.
+  expect(Object.keys(styled).length, 20, 'positions reported: four sides of five views');
+  expect([styled['--map-left'], styled['--map-top'], styled['--map-width'], styled['--map-height']].join(' '), '54px 11px 500px 400px', 'where the map is');
+  expect([styled['--heat-left'], styled['--heat-top'], styled['--heat-width']].join(' '), '786px 11px 300px', 'where the heatmap is');
+  expect([styled['--hist1-top'], styled['--hist2-top'], styled['--hist3-top'], styled['--hist3-height']].join(' '), '577px 673px 769px 50px', 'where the histograms are');
   // A control moves and a legend grows 40 px. That must not redraw the chart:
   // a redraw is a new spec, and a new spec clears the brushes. The heatmap
   // moved along with the legend, though, and its controls should follow.
