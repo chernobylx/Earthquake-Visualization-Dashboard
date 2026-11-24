@@ -234,12 +234,14 @@ above where they differ.
 4. **Colour defaults.** Land `#3a2f4d`, borders `#b58ce8` and graticule `#4c78a8`: the
    Altair chart's on `main`, whose graticule was Vega-Lite's default mark colour. That
    chart drew no water, so its sea was the `#16121d` canvas showing through. Jonathan
-   asked for the two pulled apart until the water is eight times as luminous as the
-   canvas: water `#2a2334`, canvas `#09070e`. *My call: relative luminance, with the hue
-   kept by scaling linear-light channels up and down by the square root of eight.*
+   then set the canvas at `#09070e` and the water at four times its luminance and
+   bluer: `#17172b`, hue 240 where `main`'s colour is 265. *My calls: relative
+   luminance, and pure blue as how far "towards blue" goes.*
    Axis lines, ticks, grid lines and view frames follow the graticule's colour; labels,
    titles and the readout follow the borders'. Both move with their pickers.
-5. **Log counts.** One checkbox for all three histograms. *My call: one, not three.* A
+5. **Log counts.** One checkbox for all three histograms, ticked by default. *My call:
+   one, not three.* The size-contrast slider runs to 10, and the dashboard fetches its
+   default query when it opens. A
    scale's type cannot follow a param, so the count axis is `symlog` and the checkbox
    moves its constant.
 6. **Log zoom.** The slider runs from -2 to 8 and the zoom is 100 × 2 to that power, so

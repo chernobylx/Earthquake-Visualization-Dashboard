@@ -82,6 +82,9 @@ steps; click **Launch dashboard →**, or **Dashboard** in the header, to reach 
    **Linked views** chart draws itself from them; filtering the table narrows what it
    draws.
 
+The dashboard does step 3 for you when it opens: it arrives with the default query
+already loaded and charted, so the steps above are for changing the query.
+
 The controls in the **Linked views** card belong to the chart itself and redraw it as you
 move them. The camera's controls sit under the map, so the map stays in view while they
 move; the rest are grouped in the panel by what they change: the colours, the points, the

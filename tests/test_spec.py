@@ -7,6 +7,7 @@ things that break silently when that goes wrong: a time column the template's
 own expressions cannot read, a layer that reads its own copy of the data and
 so drops out of the brushes, and a spec that changes when nothing did.
 """
+import colorsys
 import copy
 import json
 
@@ -360,6 +361,8 @@ def test_pickers_choose_what_drives_each_point():
     for name, default in (('SIZE_VAR', 'mag'), ('COLOR_VAR', 'sig'), ('OPACITY_VAR', 'mag')):
         assert params[name]['value'] == default
         assert params[name]['bind']['options'] == POINT_VARS
+    assert params['SIZE_EXP']['bind'] == {
+        'input': 'range', 'name': 'Size contrast', 'min': 0.5, 'max': 10, 'step': 0.5}
     enc = layer(spec, 'map_points')['encoding']
     assert enc['size']['field'] == 'size_value'
     assert enc['size']['scale'] == {'type': 'pow', 'exponent': {'expr': 'SIZE_EXP'}}
@@ -521,7 +524,7 @@ def test_colour_inputs_set_the_canvas_and_every_part_of_the_basemap():
     """
     spec = load_template()
     params = {p['name']: p for p in spec['params']}
-    for name, default, label in (('CANVAS', '#09070e', 'Canvas'), ('WATER', '#2a2334', 'Water'),
+    for name, default, label in (('CANVAS', '#09070e', 'Canvas'), ('WATER', '#17172b', 'Water'),
                                  ('LAND', '#3a2f4d', 'Land'), ('BORDER', '#b58ce8', 'Borders'),
                                  ('GRATICULE', '#4c78a8', 'Graticule')):
         assert params[name]['value'] == default
@@ -544,15 +547,17 @@ def luminance(colour):
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
 
 
-def test_the_water_is_eight_times_as_luminous_as_the_canvas():
-    """So the globe stands clear of the background. Both are main's #16121d
-    with its linear-light channels scaled, up and down by the square root of
-    eight, which keeps the hue; eight-bit rounding leaves 8.03.
+def test_the_water_is_a_blue_four_times_as_luminous_as_the_canvas():
+    """So the globe stands clear of the background without glaring. The
+    canvas is main's purple-black #16121d darkened; the water sits at pure
+    blue, 240 degrees, where main's colour was 265.
     """
     params = {p['name']: p for p in load_template()['params']}
-    water, canvas = luminance(params['WATER']['value']), luminance(params['CANVAS']['value'])
-    assert water / canvas == pytest.approx(8, abs=0.05)
-    assert canvas < luminance('#16121d') < water
+    assert params['CANVAS']['value'] == '#09070e'
+    water = params['WATER']['value']
+    assert luminance(water) / luminance(params['CANVAS']['value']) == pytest.approx(4, abs=0.05)
+    hue = colorsys.rgb_to_hls(*(int(water[i:i + 2], 16) / 255 for i in (1, 3, 5)))[0] * 360
+    assert hue == pytest.approx(240, abs=3)
 
 
 def test_axes_follow_the_graticule_and_text_follows_the_borders():
@@ -604,7 +609,7 @@ def test_a_checkbox_puts_every_histogram_on_log_counts():
     """
     spec = load_template()
     box = next(p for p in spec['params'] if p['name'] == 'LOG_COUNTS')
-    assert box['value'] is False
+    assert box['value'] is True  # counts are skewed; log is the better first look
     assert box['bind'] == {'input': 'checkbox', 'name': 'Log counts'}
     for view in ('time', 'hist1', 'hist2'):
         for part in ('brush', 'all', 'filtered'):

@@ -340,7 +340,11 @@ def table_columns(df) -> list[dict]:
     State('latitude_range_slider', 'value'),
     State('longitude_range_slider', 'value'),
     Input('load_button', 'n_clicks'),
-    prevent_initial_call=True,
+    # Runs when the page opens as well as on Fetch Data, so the dashboard
+    # arrives with its default query already loaded. The table's data is also
+    # written by Clear Table, and Dash runs a callback with a shared output at
+    # page load only under this name.
+    prevent_initial_call='initial_duplicate',
 )
 def update_data_table(start_date, 
                         end_date,
@@ -350,31 +354,30 @@ def update_data_table(start_date,
                         latrange,
                         lonrange,
                         n_clicks):
-    if not n_clicks or n_clicks == 0:
-        raise PreventUpdate
-    else:
-        format = "%Y-%m-%d"
-        start_time = datetime.strptime(start_date, format)
-        start_time = datetime.strftime(start_time, DT_FORMAT)
-        end_time = datetime.strptime(end_date, format)
-        end_time = datetime.strftime(end_time, DT_FORMAT)
+    # No check on n_clicks: it is 0 on the call Dash makes as the page opens,
+    # which is the proactive load.
+    format = "%Y-%m-%d"
+    start_time = datetime.strptime(start_date, format)
+    start_time = datetime.strftime(start_time, DT_FORMAT)
+    end_time = datetime.strptime(end_date, format)
+    end_time = datetime.strftime(end_time, DT_FORMAT)
 
-        params = RequestParams(starttime=start_time, 
-                               endtime=end_time, 
-                               minmagnitude=magrange[0], 
-                               maxmagnitude=magrange[1],
-                               minsig=sigrange[0],
-                               maxsig=sigrange[1],
-                               mindepth=depthrange[0],
-                               maxdepth=depthrange[1],
-                               minlatitude=latrange[0],
-                               maxlatitude=latrange[1],
-                               minlongitude=lonrange[0],
-                               maxlongitude=lonrange[1])
-        dl = DataLoader(params)
-        dl.query()
-        df = dl.preprocess()
-        return df.to_dict('records'), table_columns(df)
+    params = RequestParams(starttime=start_time, 
+                           endtime=end_time, 
+                           minmagnitude=magrange[0], 
+                           maxmagnitude=magrange[1],
+                           minsig=sigrange[0],
+                           maxsig=sigrange[1],
+                           mindepth=depthrange[0],
+                           maxdepth=depthrange[1],
+                           minlatitude=latrange[0],
+                           maxlatitude=latrange[1],
+                           minlongitude=lonrange[0],
+                           maxlongitude=lonrange[1])
+    dl = DataLoader(params)
+    dl.query()
+    df = dl.preprocess()
+    return df.to_dict('records'), table_columns(df)
 
 @callback(
     Output('data_table', 'data', allow_duplicate=True),

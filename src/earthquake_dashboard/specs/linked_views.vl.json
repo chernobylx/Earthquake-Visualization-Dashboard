@@ -69,7 +69,7 @@
       "bind": {"input": "range", "name": "Roll", "min": -180, "max": 180, "step": 1, "element": "#map_controls"}
     },
     {"name": "CANVAS", "value": "#09070e", "bind": {"input": "color", "name": "Canvas"}},
-    {"name": "WATER", "value": "#2a2334", "bind": {"input": "color", "name": "Water"}},
+    {"name": "WATER", "value": "#17172b", "bind": {"input": "color", "name": "Water"}},
     {"name": "LAND", "value": "#3a2f4d", "bind": {"input": "color", "name": "Land"}},
     {"name": "BORDER", "value": "#b58ce8", "bind": {"input": "color", "name": "Borders"}},
     {"name": "GRATICULE", "value": "#4c78a8", "bind": {"input": "color", "name": "Graticule"}},
@@ -97,7 +97,7 @@
     {
       "name": "SIZE_EXP",
       "value": 1,
-      "bind": {"input": "range", "name": "Size contrast", "min": 0.5, "max": 4, "step": 0.5}
+      "bind": {"input": "range", "name": "Size contrast", "min": 0.5, "max": 10, "step": 0.5}
     },
     {
       "name": "COLOR_VAR",
@@ -124,7 +124,7 @@
       "value": 32,
       "bind": {"input": "range", "name": "Time bins", "min": 1, "max": 100, "step": 1}
     },
-    {"name": "LOG_COUNTS", "value": false, "bind": {"input": "checkbox", "name": "Log counts"}},
+    {"name": "LOG_COUNTS", "value": true, "bind": {"input": "checkbox", "name": "Log counts"}},
     {
       "name": "HIST1",
       "value": "mag",

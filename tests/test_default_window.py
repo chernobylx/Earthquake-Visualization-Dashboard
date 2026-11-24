@@ -163,3 +163,42 @@ def test_the_table_hides_the_event_url():
                        'mag': [1.0]})
     ids = [c['id'] for c in dashboard.table_columns(df)]
     assert ids == ['place', 'mag']
+
+
+# --- the page loads its default query without being asked ---------------------
+
+def test_opening_the_page_fetches_the_default_query(monkeypatch):
+    """Fetch Data has not been clicked when the page is first built -- its
+    n_clicks is 0 -- and the table and chart should fill anyway.
+    """
+    asked = {}
+
+    class Loader:
+        def __init__(self, params):
+            asked['params'] = params
+
+        def query(self):
+            asked['queried'] = True
+
+        def preprocess(self):
+            return pd.DataFrame({'time': [pd.Timestamp('2026-11-01', tz='UTC')], 'mag': [5.1]})
+
+    monkeypatch.setattr(dashboard, 'DataLoader', Loader)
+    rows, columns = dashboard.update_data_table(
+        '2026-10-26', '2026-11-26', [2.5, 10], [0, 3000], [-10, 800], [-90, 90], [-180, 180], 0)
+    assert asked.get('queried') and len(rows) == 1
+    assert asked['params'].minmagnitude == 2.5
+    assert [c['id'] for c in columns] == ['time', 'mag']
+
+
+def test_the_fetch_callback_is_allowed_to_run_when_the_page_opens():
+    """Its table output is shared with Clear Table, and Dash runs a callback
+    with a shared output at page load only if told to by name.
+    """
+    from dash._callback import GLOBAL_CALLBACK_LIST
+    fetch = [c for c in GLOBAL_CALLBACK_LIST
+             if any(i['id'] == 'load_button' for i in c['inputs'])]
+    assert len(fetch) == 1
+    # Dash records 'initial_duplicate' as "do not prevent the initial call".
+    assert fetch[0]['prevent_initial_call'] is False
+

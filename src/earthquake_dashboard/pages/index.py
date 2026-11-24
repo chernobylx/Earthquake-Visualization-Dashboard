@@ -18,7 +18,8 @@ STEPS = [
      'Asks USGS how many events match and downloads nothing.'),
     ('03', 'Fetch data',
      'Pulls the matching records into the table, up to 20,000 per request, and draws '
-     'the linked views from them.'),
+     'the linked views from them. The dashboard opens with the default query already '
+     'fetched.'),
     ('04', 'Filter the table',
      'Type into the table’s filter row and the chart redraws from the narrowed rows, '
      'not the full download.'),
