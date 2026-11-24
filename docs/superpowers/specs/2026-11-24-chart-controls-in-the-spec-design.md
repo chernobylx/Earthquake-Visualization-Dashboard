@@ -1,6 +1,6 @@
 # Chart controls in the spec
 
-Design, 2026-11-24. Status: awaiting approval.
+Design, 2026-11-24. Status: approved by Jonathan, 2026-11-24.
 
 ## Intent
 
