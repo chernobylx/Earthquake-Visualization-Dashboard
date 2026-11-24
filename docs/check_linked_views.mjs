@@ -182,6 +182,7 @@ function anotherValue(param) {
   const { bind, value } = param;
   if (bind.input === 'select') return bind.options.find(o => o !== value);
   if (bind.input === 'range') return value !== bind.min ? bind.min : bind.max;
+  if (bind.input === 'checkbox') return !value;
   return '#123456'; // a colour input
 }
 
@@ -215,7 +216,7 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
     return group ? [...group[1].matchAll(/<path[^>]*\bd="([^"]*)"/g)].map(m => m[1]) : [];
   };
   let last = await land();
-  for (const [name, value] of [['rotate0', 60], ['zoom', 400], ['PROJECTION', 'mercator']]) {
+  for (const [name, value] of [['rotate0', 60], ['zoom_log', 2.6], ['PROJECTION', 'mercator']]) {
     await set(view, { [name]: value });
     const now = await land();
     // Countries on the far side are empty paths before and after.
@@ -399,6 +400,30 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
     same(rowsIn(whole, 'heat_filtered'), having(brushed), `quakes in the heatmap ${under}`);
     same(items(whole, 'map_points').filter(i => i.fill !== 'grey').length, having(brushed), `coloured map points ${under}`);
   }
+}
+
+{ // Log counts: the tall bars give room to the short ones, in all three
+  // histograms, and the coloured stack still ends where its grey total does.
+  const view = await open(compiled, FLAT);
+  const tops = name => {
+    const top = new Map();
+    for (const i of items(view, name)) top.set(i.x.toFixed(1), Math.min(top.get(i.x.toFixed(1)) ?? Infinity, i.y));
+    return [...top].sort((a, b) => a[0] - b[0]).map(e => +e[1].toFixed(2));
+  };
+  const spread = name => { const h = items(view, name).map(i => i.height); return Math.max(...h) / Math.min(...h); };
+  const report = [];
+  for (const name of ['time', 'hist1', 'hist2']) {
+    await set(view, { LOG_COUNTS: false });
+    const linear = spread(`${name}_all`);
+    if (JSON.stringify(tops(`${name}_all`)) !== JSON.stringify(tops(`${name}_filtered`))) fail(`${name}: coloured bars do not reach their grey totals`);
+    await set(view, { LOG_COUNTS: true });
+    const log = spread(`${name}_all`);
+    if (JSON.stringify(tops(`${name}_all`)) !== JSON.stringify(tops(`${name}_filtered`))) fail(`${name}: on log counts, coloured bars do not reach their grey totals`);
+    if (!(log < linear)) fail(`log counts left the ${name} bars as uneven as before (${linear.toFixed(1)}x -> ${log.toFixed(1)}x)`);
+    report.push(`${name} ${linear.toFixed(1)}x -> ${log.toFixed(1)}x`);
+  }
+  say(`log counts, tallest bar over shortest: ${report.join(', ')}`);
+  if (Math.abs(view.signal('zoom') - Math.pow(10, view.signal('zoom_log'))) > 1e-6) fail('zoom is not ten to the power of its slider');
 }
 
 { // A time brush colours exactly the quakes inside it.

@@ -40,10 +40,11 @@
       }
     },
     {
-      "name": "zoom",
-      "value": 150,
-      "bind": {"input": "range", "name": "Zoom", "min": 10, "max": 1000, "step": 1}
+      "name": "zoom_log",
+      "value": 2.18,
+      "bind": {"input": "range", "name": "Zoom", "min": 1, "max": 3, "step": 0.01}
     },
+    {"name": "zoom", "expr": "pow(10, zoom_log)"},
     {
       "name": "rotate0",
       "value": 0,
@@ -115,6 +116,7 @@
       "value": 32,
       "bind": {"input": "range", "name": "Time bins", "min": 1, "max": 100, "step": 1}
     },
+    {"name": "LOG_COUNTS", "value": false, "bind": {"input": "checkbox", "name": "Log counts"}},
     {
       "name": "HIST1",
       "value": "mag",
@@ -430,7 +432,14 @@
                       "title": "date (UTC)",
                       "scale": {"type": "utc", "domain": {"expr": "timeExtent"}}
                     },
-                    "y": {"field": "*", "aggregate": "count", "title": "count"},
+                    "y": {
+                      "field": "*",
+                      "type": "quantitative",
+                      "aggregate": "count",
+                      "title": "count",
+                      "scale": {"type": "symlog", "constant": {"expr": "LOG_COUNTS ? 1 : 1e9"}},
+                      "axis": {"values": {"expr": "LOG_COUNTS ? [1, 10, 100, 1000, 10000] : null"}}
+                    },
                     "color": {"value": "grey"},
                     "fillOpacity": {"value": 0}
                   }
@@ -464,7 +473,12 @@
                       "scale": {"type": "utc", "domain": {"expr": "timeExtent"}}
                     },
                     "x2": {"field": "time_bin_end"},
-                    "y": {"aggregate": "count", "title": "count"},
+                    "y": {
+                      "aggregate": "count",
+                      "title": "count",
+                      "scale": {"type": "symlog", "constant": {"expr": "LOG_COUNTS ? 1 : 1e9"}},
+                      "axis": {"values": {"expr": "LOG_COUNTS ? [1, 10, 100, 1000, 10000] : null"}}
+                    },
                     "color": {"value": "grey"}
                   }
                 },
@@ -517,7 +531,12 @@
                       "scale": {"type": "utc", "domain": {"expr": "timeExtent"}}
                     },
                     "x2": {"field": "time_bin_end"},
-                    "y": {"aggregate": "count", "title": "count"},
+                    "y": {
+                      "aggregate": "count",
+                      "title": "count",
+                      "scale": {"type": "symlog", "constant": {"expr": "LOG_COUNTS ? 1 : 1e9"}},
+                      "axis": {"values": {"expr": "LOG_COUNTS ? [1, 10, 100, 1000, 10000] : null"}}
+                    },
                     "color": {
                       "field": "color_value",
                       "type": "quantitative",
@@ -570,7 +589,9 @@
                       "field": "*",
                       "type": "quantitative",
                       "aggregate": "count",
-                      "title": "count"
+                      "title": "count",
+                      "scale": {"type": "symlog", "constant": {"expr": "LOG_COUNTS ? 1 : 1e9"}},
+                      "axis": {"values": {"expr": "LOG_COUNTS ? [1, 10, 100, 1000, 10000] : null"}}
                     },
                     "color": {"value": "grey"},
                     "opacity": {"value": 0}
@@ -605,7 +626,12 @@
                       }
                     },
                     "x2": {"field": "bin_end"},
-                    "y": {"aggregate": "count", "title": "count"},
+                    "y": {
+                      "aggregate": "count",
+                      "title": "count",
+                      "scale": {"type": "symlog", "constant": {"expr": "LOG_COUNTS ? 1 : 1e9"}},
+                      "axis": {"values": {"expr": "LOG_COUNTS ? [1, 10, 100, 1000, 10000] : null"}}
+                    },
                     "color": {"value": "grey"}
                   }
                 },
@@ -654,7 +680,12 @@
                       }
                     },
                     "x2": {"field": "bin_end"},
-                    "y": {"aggregate": "count", "title": "count"},
+                    "y": {
+                      "aggregate": "count",
+                      "title": "count",
+                      "scale": {"type": "symlog", "constant": {"expr": "LOG_COUNTS ? 1 : 1e9"}},
+                      "axis": {"values": {"expr": "LOG_COUNTS ? [1, 10, 100, 1000, 10000] : null"}}
+                    },
                     "color": {
                       "field": "color_value",
                       "type": "quantitative",
@@ -707,7 +738,9 @@
                       "field": "*",
                       "type": "quantitative",
                       "aggregate": "count",
-                      "title": "count"
+                      "title": "count",
+                      "scale": {"type": "symlog", "constant": {"expr": "LOG_COUNTS ? 1 : 1e9"}},
+                      "axis": {"values": {"expr": "LOG_COUNTS ? [1, 10, 100, 1000, 10000] : null"}}
                     },
                     "color": {"value": "grey"},
                     "opacity": {"value": 0}
@@ -742,7 +775,12 @@
                       }
                     },
                     "x2": {"field": "bin_end"},
-                    "y": {"aggregate": "count", "title": "count"},
+                    "y": {
+                      "aggregate": "count",
+                      "title": "count",
+                      "scale": {"type": "symlog", "constant": {"expr": "LOG_COUNTS ? 1 : 1e9"}},
+                      "axis": {"values": {"expr": "LOG_COUNTS ? [1, 10, 100, 1000, 10000] : null"}}
+                    },
                     "color": {"value": "grey"}
                   }
                 },
@@ -791,7 +829,12 @@
                       }
                     },
                     "x2": {"field": "bin_end"},
-                    "y": {"aggregate": "count", "title": "count"},
+                    "y": {
+                      "aggregate": "count",
+                      "title": "count",
+                      "scale": {"type": "symlog", "constant": {"expr": "LOG_COUNTS ? 1 : 1e9"}},
+                      "axis": {"values": {"expr": "LOG_COUNTS ? [1, 10, 100, 1000, 10000] : null"}}
+                    },
                     "color": {
                       "field": "color_value",
                       "type": "quantitative",

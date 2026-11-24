@@ -119,6 +119,8 @@ def another_value(param):
         return next(o for o in bind['options'] if o != param['value'])
     if bind['input'] == 'range':
         return bind['min'] if param['value'] != bind['min'] else bind['max']
+    if bind['input'] == 'checkbox':
+        return not param['value']
     return '#123456'  # a colour input
 
 
@@ -143,7 +145,7 @@ def test_the_unused_variable_param_is_gone():
 def test_the_chart_opens_on_the_orthographic_globe():
     params = {p['name']: p for p in load_template()['params']}
     assert params['PROJECTION']['value'] == 'orthographic'
-    assert params['zoom']['value'] == 150
+    assert params['zoom_log']['value'] == 2.18  # 10 ** 2.18 is a zoom of 151
 
 
 def test_every_quake_layer_has_its_own_name():
@@ -240,7 +242,7 @@ def test_only_the_columns_the_template_reads_are_sent():
 
 
 def test_a_non_dict_camera_is_ignored():
-    assert build_spec(make_frame(), controls=['zoom', 3]) == build_spec(make_frame())
+    assert build_spec(make_frame(), controls=['zoom_log', 3]) == build_spec(make_frame())
 
 
 def test_row_order_does_not_change_the_spec():
@@ -252,22 +254,22 @@ def test_row_order_does_not_change_the_spec():
 
 
 def test_the_camera_carries_over():
-    camera = {'PROJECTION': 'mercator', 'zoom': 340, 'rotate0': -75}
+    camera = {'PROJECTION': 'mercator', 'zoom_log': 2.5, 'rotate0': -75}
     params = {p['name']: p for p in build_spec(make_frame(), controls=camera)['params']}
     assert params['PROJECTION']['value'] == 'mercator'
-    assert params['zoom']['value'] == 340
+    assert params['zoom_log']['value'] == 2.5
     assert params['rotate0']['value'] == -75
 
 
 def test_unknown_and_missing_camera_values_are_ignored():
     default = build_spec(make_frame())
-    spec = build_spec(make_frame(), controls={'zoom': None, 'BRUSH_MAP': {'x': 1}, 'nope': 3})
+    spec = build_spec(make_frame(), controls={'zoom_log': None, 'BRUSH_MAP': {'x': 1}, 'nope': 3})
     assert spec == default
 
 
 def test_the_template_itself_is_never_modified():
     before = copy.deepcopy(load_template())
-    build_spec(make_frame(), controls={'zoom': 999})
+    build_spec(make_frame(), controls={'zoom_log': 2.9})
     assert load_template() == before
 
 
@@ -524,3 +526,31 @@ def test_the_map_says_how_many_quakes_the_table_holds():
     unit = layer(load_template(), 'map_readout')
     assert unit['mark']['text'] == {'expr': "format(length(data('eq')), ',') + ' earthquakes'"}
     assert unit['data'] == {'values': [{}]}
+
+
+def test_the_zoom_slider_is_logarithmic():
+    """A linear slider from 10 to 1000 spends nine tenths of its travel on
+    zooms past 100. The slider sets the exponent; the camera reads `zoom`.
+    """
+    params = {p['name']: p for p in load_template()['params']}
+    assert params['zoom_log']['bind'] == {
+        'input': 'range', 'name': 'Zoom', 'min': 1, 'max': 3, 'step': 0.01}
+    assert params['zoom'] == {'name': 'zoom', 'expr': 'pow(10, zoom_log)'}
+
+
+COUNT_SCALE = {'type': 'symlog', 'constant': {'expr': 'LOG_COUNTS ? 1 : 1e9'}}
+
+
+def test_a_checkbox_puts_every_histogram_on_log_counts():
+    """A scale's type cannot follow a param, but symlog's constant can: at 1 it
+    is a log scale that still has a zero, and at a billion it is a straight
+    line over any count a query can return.
+    """
+    spec = load_template()
+    box = next(p for p in spec['params'] if p['name'] == 'LOG_COUNTS')
+    assert box['value'] is False
+    assert box['bind'] == {'input': 'checkbox', 'name': 'Log counts'}
+    for view in ('time', 'hist1', 'hist2'):
+        for part in ('brush', 'all', 'filtered'):
+            y = layer(spec, f'{view}_{part}')['encoding']['y']
+            assert y['scale'] == COUNT_SCALE, f'{view}_{part}'
