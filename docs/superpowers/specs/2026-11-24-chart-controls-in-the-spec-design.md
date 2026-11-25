@@ -503,7 +503,7 @@ above where they differ.
     `docs/check_layout.mjs` checks the rail and the banner at each width, and now
     tries 1100 px too, for the bar across the top.
 23. **Nothing in the template written twice that Vega-Lite can share.** Jonathan, after
-    an expression of 900 characters had to be explained to him: "Search the rest of
+    asking what an expression of 900 characters did: "Search the rest of
     the spec for places where you can apply DRY. Also search the spec for arbitrary
     constants that can be moved to the config." Then, of the three batches found:
     "Apply batches 1–3". No change in what is drawn.
@@ -516,7 +516,7 @@ above where they differ.
     - *What every view reads.* The chart names `eq` once, at the root, and every
       quake layer inherits it; the three `hist{n}_norm` fields are calculated there.
       The latitude a quake has once the globe is turned stays on its five layers:
-      at the root it would make the two static layers recompute on every turn.
+      at the root it would make the seven layers no brush filters recompute on every turn.
       The colour scheme and its extent are `config.range.ramp` and `.heatmap`.
     - *Named steps.* `horizonLat`, `{stem}TickRatio`, `{floor}Unit` and
       `{stem}TimeFormat`, as with the round-value count of item 21.

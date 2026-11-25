@@ -220,7 +220,7 @@ CONSTANTS = {
 
 
 def test_the_numbers_the_chart_was_tuned_with_are_named_in_its_config():
-    """A tolerance written out 66 times can be changed in 65 of them. Each
+    """A tolerance written out 49 times can be changed in 48 of them. Each
     such number has a name in the config's params -- constants: a value, and
     nothing that binds or computes it -- and the chart's expressions read the
     name. The two tables the expressions look things up in sit with them.
