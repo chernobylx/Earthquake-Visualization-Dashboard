@@ -502,3 +502,40 @@ above where they differ.
     statistic"), and a name that does not fit is cut short rather than wrapped.
     `docs/check_layout.mjs` checks the rail and the banner at each width, and now
     tries 1100 px too, for the bar across the top.
+23. **Nothing in the template written twice that Vega-Lite can share.** Jonathan, after
+    an expression of 900 characters had to be explained to him: "Search the rest of
+    the spec for places where you can apply DRY. Also search the spec for arbitrary
+    constants that can be moved to the config." Then, of the three batches found:
+    "Apply batches 1–3". No change in what is drawn.
+    - *What a view's layers share.* A view's `encoding` and `projection` go to every
+      layer in it. So the camera is on `map_view`; the heatmap's `x`, `x2`, `y` and
+      `y2` on `heat_view`; and each histogram's two bar layers sit in a layer of
+      their own, `hist{n}_bars`, that carries their `x`, `x2` and `y`. The brush's
+      layer plots another field and stays beside it. Bars are grey by
+      `config.bar.color`. `labelOverlap: true` is gone, being the default.
+    - *What every view reads.* The chart names `eq` once, at the root, and every
+      quake layer inherits it; the three `hist{n}_norm` fields are calculated there.
+      The latitude a quake has once the globe is turned stays on its five layers:
+      at the root it would make the two static layers recompute on every turn.
+      The colour scheme and its extent are `config.range.ramp` and `.heatmap`.
+    - *Named steps.* `horizonLat`, `{stem}TickRatio`, `{floor}Unit` and
+      `{stem}TimeFormat`, as with the round-value count of item 21.
+    - *Named constants.* `config.params` holds ten of them (`EPS`, `NUMBER_FORMAT`,
+      `TICK_TARGET`, `MONTH_LABELS_OVER`, `HOUR_LABELS_UNDER`, `TIP_TIME_FORMAT`,
+      `COUNT_TICKS`, `LINEAR_COUNTS`, `HORIZON`, `POINT_AREA`) and the two lookup
+      tables, `VAR_LABEL` and `LOG_TICKS`. A config param becomes a Vega signal
+      like any other, so an expression reads it by name.
+    *Left as it was, and why:* the projection cannot go in `config.projection`,
+    where Vega-Lite takes it as a default and fits the map to the data over it;
+    `config.point` would also restyle the legends' symbols; the view sizes, spacings
+    and slider bounds are read or rewritten by `spec.py` and `chart_fit.js`. The
+    three histograms, the heatmap's two axes and the pickers' option lists are
+    still copies of one another. JSON has no references and Vega-Lite no macros,
+    so only generating them would remove them, and the template would stop being a
+    spec that can be pasted into the Vega editor.
+    *How it was checked:* batch 1 compiles to the same Vega spec, node for node.
+    Batches 2 and 3 change the compiled spec, so the old and new templates were
+    each drawn in headless Vega under nine control settings and the SVGs compared
+    as text. `docs/check_brush.mjs` is new: it drags the mouse over the map and a
+    histogram in the browser, because the map brush depends on every layer reading
+    one dataset and that is what batch 2 rearranged.

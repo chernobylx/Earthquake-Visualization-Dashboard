@@ -275,7 +275,7 @@ layers:
 | Module | Responsibility |
 |---|---|
 | `data_loader.py` | `RequestParams`, a validated dataclass mirroring the USGS query parameters, and `DataLoader`, which counts, queries, and preprocesses against the live API and returns a typed GeoDataFrame |
-| `spec.py` + `specs/linked_views.vl.json` | The Dash app's chart: a hand-written Vega-Lite template, and `build_spec`, which inlines the table's rows as its `eq` dataset — times as UTC epoch milliseconds, which its own date expressions need — and carries every control's value over from the last view |
+| `spec.py` + `specs/linked_views.vl.json` | The Dash app's chart: a hand-written Vega-Lite template, and `build_spec`, which inlines the table's rows as its `eq` dataset — times as UTC epoch milliseconds, which its own date expressions need — and carries every control's value over from the last view. The numbers the chart was tuned with (its tolerance, formats, tick target and the like) are named constants in the template's `config.params` |
 | `visualizer.py` | `DataVisualizer` checks the input frame's columns and dtypes, then composes the marimo notebook's Altair chart: world map plus earthquake layer, per-variable histogram selectors, and a heatmap, all wired through shared selections |
 | `app.py` + `pages/` | The multi-page Dash app — layout, widgets, and the callbacks connecting the query and the table to the chart |
 
@@ -299,6 +299,7 @@ exercised directly by the test suite, without standing up a server.
 | `docs/cdp.mjs` | The DevTools Protocol client both figure scripts share |
 | `docs/check_linked_views.mjs` | Runs the Dash chart's spec headlessly under the Vega versions it ships to, and fails if a control or a brush stops working |
 | `docs/check_layout.mjs` | Loads the running app in headless Chrome and fails if a group of controls laid over the chart covers another, covers a plot, or leaves the chart |
+| `docs/check_brush.mjs` | Loads the running app in headless Chrome, drags the mouse over the map and then a histogram, and fails if the points left coloured are not the ones inside the box, or if a brush empties another view |
 | `docs/check_bins.mjs` | Loads the running app in headless Chrome and fails if a histogram does not open with the Freedman–Diaconis rule's bins, or a bin slider moved by hand is not kept through a redraw |
 | `scripts/bundle_plotly.py` | Flattens the package into a Plotly Cloud upload bundle (`pixi run bundle`) |
 | `scripts/embed_layout.py` | Re-embeds the marimo grid layout into the notebook (`pixi run layout`) |
