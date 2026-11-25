@@ -99,7 +99,7 @@ histogram; and the colours' in the chart's bottom right corner. Spin and tilt ea
 have a minutes slider under their degrees, for aiming at high zoom; a bin slider always
 sits directly under the selector for its axis, and a contrast slider under each of the
 points' size, colour and opacity pickers. A contrast slider moves in powers of ten: it
-reads from -3 to 1, for a contrast of 0.001 to 10, and opens at 0, a contrast of 1. Under
+reads from -1 to 1, for a contrast of 0.1 to 10, and opens at 0, a contrast of 1. Under
 each is a "No contrast" box that overrides it: ticked, the contrast is 0 and every point
 is drawn alike. Under the size and the opacity contrast is a floor slider, from 0 to 1: how
 opaque the faintest point is, and how large the smallest is as a share of the largest
@@ -122,7 +122,8 @@ you have moved. The map says how many earthquakes the filtered table holds,
 and a heatmap cell names its ranges, its count and its colour's statistic on hover.
 The heatmap is coloured by a variable of its own, any of the twelve an axis takes,
 with its own legend under the count legend beside it; it opens on `mmi`, shares the
-points' colour scale and contrast, and no longer follows the points' colour picker.
+points' colour scheme and floor but not their contrast, and no longer follows the points'
+colour picker.
 A box for each of its axes bins that axis evenly in sign(v) × log(1 + |v|) instead of
 in v, which spreads out a variable crowded near zero, such as depth or felt reports,
 and still has a place for zeros and for depths, which the chart holds as negatives.

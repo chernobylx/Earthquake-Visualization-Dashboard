@@ -592,3 +592,15 @@ above where they differ.
     at a floor of 0, 0.2 and 0.6 and counts one colour at 1, and sees the heatmap
     change and change back; the layout check moves the slider to both ends in the
     browser at four widths.
+27. **A narrower contrast, and none of it on the heatmap.** Jonathan: "Change the
+    range of the contrast sliders to [-1,1]" and "The heatmap color scale should
+    not be affected by the contrast sliders". The three sliders of item 25 now run
+    from -1 to 1, a contrast of 0.1 to 10, with 1 in the middle of the track. The
+    heatmap's fill scale was a pow scale with `COLOR_EXP` for its exponent; it is
+    a linear scale, which is what that was at a contrast of 1, so the heatmap
+    opens as it did and neither the colour contrast's slider nor its box moves it.
+    *My calls:* the heatmap keeps the points' scheme and their floor, which are
+    not contrasts; the histograms' bars keep the points' contrast, since they are
+    coloured on the points' own scale and the request named the heatmap.
+    *How it was checked:* the headless check moves the colour contrast's slider
+    and ticks its box and compares the cells' fills with what they were.

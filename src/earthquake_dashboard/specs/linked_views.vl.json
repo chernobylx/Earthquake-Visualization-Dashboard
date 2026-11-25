@@ -160,7 +160,7 @@
     {
       "name": "SIZE_EXP_LOG",
       "value": 0,
-      "bind": {"input": "range", "name": "Size contrast", "min": -3, "max": 1, "step": 0.1, "element": "#point_controls"}
+      "bind": {"input": "range", "name": "Size contrast", "min": -1, "max": 1, "step": 0.1, "element": "#point_controls"}
     },
     {"name": "SIZE_EXP_OFF", "value": false, "bind": {"input": "checkbox", "name": "No contrast", "element": "#point_controls"}},
     {"name": "SIZE_EXP", "expr": "SIZE_EXP_OFF ? 0 : pow(10, SIZE_EXP_LOG)"},
@@ -183,7 +183,7 @@
     {
       "name": "COLOR_EXP_LOG",
       "value": 0,
-      "bind": {"input": "range", "name": "Colour contrast", "min": -3, "max": 1, "step": 0.1, "element": "#point_controls"}
+      "bind": {"input": "range", "name": "Colour contrast", "min": -1, "max": 1, "step": 0.1, "element": "#point_controls"}
     },
     {"name": "COLOR_EXP_OFF", "value": false, "bind": {"input": "checkbox", "name": "No contrast", "element": "#point_controls"}},
     {"name": "COLOR_EXP", "expr": "COLOR_EXP_OFF ? 0 : pow(10, COLOR_EXP_LOG)"},
@@ -206,7 +206,7 @@
     {
       "name": "OPACITY_EXP_LOG",
       "value": 0,
-      "bind": {"input": "range", "name": "Opacity contrast", "min": -3, "max": 1, "step": 0.1, "element": "#point_controls"}
+      "bind": {"input": "range", "name": "Opacity contrast", "min": -1, "max": 1, "step": 0.1, "element": "#point_controls"}
     },
     {"name": "OPACITY_EXP_OFF", "value": false, "bind": {"input": "checkbox", "name": "No contrast", "element": "#point_controls"}},
     {"name": "OPACITY_EXP", "expr": "OPACITY_EXP_OFF ? 0 : pow(10, OPACITY_EXP_LOG)"},
@@ -813,8 +813,7 @@
                   "field": "cell_value",
                   "type": "quantitative",
                   "scale": {
-                    "type": "pow",
-                    "exponent": {"expr": "COLOR_EXP"},
+                    "type": "linear",
                     "domain": {"expr": "[heatColourFloor - heatColourShift, heatColourCeil - heatColourShift]"}
                   },
                   "legend": {

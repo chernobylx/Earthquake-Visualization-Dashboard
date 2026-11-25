@@ -657,9 +657,9 @@ def test_a_contrast_slider_moves_in_powers_of_ten_and_a_box_turns_it_off():
     """Under each picker, a slider for its scale's exponent: past 1 it spreads
     the top of the range apart, which is where the big quakes are.
 
-    The slider holds the exponent's logarithm, from -3 to 1, so the contrast
-    runs from a thousandth to ten with as much of the track below 1 as above
-    it. It opens at 0, a contrast of 1. No power of ten is zero, so a box under
+    The slider holds the exponent's logarithm, from -1 to 1, so the contrast
+    runs from a tenth to ten with as much of the track below 1 as above it. It
+    opens at 0, a contrast of 1, in the middle. No power of ten is zero, so a box under
     the slider overrides it: ticked, the contrast is 0 and every point is drawn
     alike, wherever the slider stands.
     """
@@ -670,7 +670,7 @@ def test_a_contrast_slider_moves_in_powers_of_ten_and_a_box_turns_it_off():
         slider, box = f'{name}_LOG', f'{name}_OFF'
         assert params[slider]['value'] == 0
         assert params[slider]['bind'] == {
-            'input': 'range', 'name': f'{label} contrast', 'min': -3, 'max': 1, 'step': 0.1,
+            'input': 'range', 'name': f'{label} contrast', 'min': -1, 'max': 1, 'step': 0.1,
             'element': '#point_controls'}
         assert params[box]['value'] is False
         assert params[box]['bind'] == {
@@ -1154,9 +1154,11 @@ def test_a_picker_chooses_what_colours_the_heatmap():
     assert enc['fill'] == {
         'field': 'cell_value',
         'type': 'quantitative',
-        # The points' scheme and contrast. Over the variable's whole range, not
-        # the cells on screen, so a brush does not rescale the legend.
-        'scale': {'type': 'pow', 'exponent': {'expr': 'COLOR_EXP'},
+        # The points' scheme and floor, but not their contrast: a cell's colour
+        # runs evenly along the scheme, whatever the points' slider says. Over
+        # the variable's whole range, not the cells on screen, so a brush does
+        # not rescale the legend.
+        'scale': {'type': 'linear',
                   'domain': {'expr': '[heatColourFloor - heatColourShift, heatColourCeil - heatColourShift]'}},
         'legend': {
             'title': {'signal': 'VAR_LABEL[HEAT_COLOR]'},

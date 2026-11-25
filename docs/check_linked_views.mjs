@@ -444,15 +444,15 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   // whatever its value. A pow scale with an exponent of exactly 0 does that by
   // itself, drawing everything at the middle of its range.
   //
-  // The slider holds the contrast's logarithm, from -3 to 1, and no power of
+  // The slider holds the contrast's logarithm, from -1 to 1, and no power of
   // ten is zero. A box beside it is what sets the contrast to 0, wherever the
   // slider stands.
   for (const exp of ['SIZE_EXP', 'COLOR_EXP', 'OPACITY_EXP']) {
     const slider = spec.params.find(p => p.name === `${exp}_LOG`), box = spec.params.find(p => p.name === `${exp}_OFF`);
     if (!slider || !box) { fail(`${exp} has no ${slider ? 'box' : 'slider'}`); continue; }
     const { min, max, step } = slider.bind;
-    if (min !== -3 || max !== 1 || step !== 0.1) fail(`${exp}'s slider runs from ${min} to ${max} by ${step}`);
-    for (const at of [min, -1.5, 0, 0.3, max]) {
+    if (min !== -1 || max !== 1 || step !== 0.1) fail(`${exp}'s slider runs from ${min} to ${max} by ${step}`);
+    for (const at of [min, -0.5, 0, 0.3, max]) {
       await set(view, { [`${exp}_LOG`]: at });
       if (Math.abs(view.signal(exp) - 10 ** at) > 1e-12) fail(`${exp}'s slider at ${at} gives a contrast of ${view.signal(exp)}, not ${10 ** at}`);
       if (points().length !== ROWS || points().some(p => !Number.isFinite(p.size) || !Number.isFinite(p.opacity))) fail(`${exp}'s slider at ${at} left a quake undrawn`);
@@ -512,7 +512,7 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
       say(`colour floor: the darkest quake's brightness is ${seen[0].darkest.toFixed(1)} at 0, ${seen[0.2].darkest.toFixed(1)} at 0.2 and ${seen[0.6].darkest.toFixed(1)} at 0.6; one colour at 1`);
     }
   }
-  say(`contrast sliders run from 0.001 to 10 in powers of ten; with the box ticked every point has size ${flat.size}, colour ${flat.brightness}, opacity ${flat.opacity}`);
+  say(`contrast sliders run from 0.1 to 10 in powers of ten; with the box ticked every point has size ${flat.size}, colour ${flat.brightness}, opacity ${flat.opacity}`);
   // A legend still reads in the variable's own units: depths, not offsets.
   await set(view, { SIZE_VAR: 'depth', COLOR_VAR: 'depth', OPACITY_VAR: 'depth' });
   const depths = [];
@@ -1013,10 +1013,14 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   await set(view, { CELL_METRIC: 'max' });
   if (cellFills() === before || labels().join(' ') !== read) fail(`the cell statistic left the cells ${cellFills() === before ? 'as they were' : 'changed'} and the legend reading ${labels().join(' ')}`);
   await set(view, { CELL_METRIC: 'mean' });
-  // It shares the points' contrast and scheme.
+  // The points' contrast is not the cells': neither its slider nor its box.
   await set(view, { COLOR_EXP_LOG: 0.5 });
-  if (cellFills() === before) fail('colour contrast did not change the heatmap');
-  await set(view, { COLOR_EXP_LOG: 0, COLOR_SCHEME: 'viridis' });
+  if (cellFills() !== before) fail('the colour contrast slider recoloured the heatmap');
+  await set(view, { COLOR_EXP_LOG: -1, COLOR_EXP_OFF: true });
+  if (cellFills() !== before) fail('the colour contrast box recoloured the heatmap');
+  await set(view, { COLOR_EXP_LOG: 0, COLOR_EXP_OFF: false });
+  // It shares their scheme.
+  await set(view, { COLOR_SCHEME: 'viridis' });
   if (cellFills() === before) fail('the colour scheme did not change the heatmap');
   // And their floor.
   const floored = cellFills();
