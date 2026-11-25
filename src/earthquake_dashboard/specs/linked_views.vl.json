@@ -189,17 +189,6 @@
       }
     },
     {
-      "name": "STROKE_VAR",
-      "value": "mag",
-      "bind": {
-        "input": "select",
-        "name": "Stroke width",
-        "element": "#point_controls",
-        "options": ["mag", "depth", "sig", "cdi", "felt", "mmi", "mag_sig", "pager_sig", "dyfi_sig"],
-        "labels": ["Magnitude", "Depth", "Significance", "CDI", "Felt reports", "MMI", "Mag sig", "Pager sig", "DYFI sig"]
-      }
-    },
-    {
       "name": "HIST1",
       "value": "time",
       "bind": {
@@ -310,7 +299,6 @@
     {"name": "fillByFlag", "expr": "FILL_VAR === 'tsunami' || FILL_VAR === 'is_sig'"},
     {"name": "fillExtent", "expr": "extent(pluck(data('eq'), FILL_VAR))"},
     {"name": "fillSpan", "expr": "(fillExtent[1] - fillExtent[0]) || 1"},
-    {"name": "strokeFloor", "expr": "extent(pluck(data('eq'), STROKE_VAR))[0] || 0"},
     {"name": "hist1Extent", "expr": "extent(pluck(data('eq'), HIST1))"},
     {"name": "hist1Span", "expr": "(hist1Extent[1] - hist1Extent[0]) || 1"},
     {"name": "hist1TickBase", "expr": "pow(10, floor(log(hist1Span / 6) / LN10))"},
@@ -494,8 +482,7 @@
                   "calculate": "fillByFlag ? (datum[FILL_VAR] === true ? 1 : 0) : isValid(datum[FILL_VAR]) ? (datum[FILL_VAR] - fillExtent[0]) / fillSpan : 0",
                   "as": "fill_level"
                 },
-                {"calculate": "fillByFlag && datum[FILL_VAR] === true ? 0 : 1", "as": "outline_level"},
-                {"calculate": "isValid(datum[STROKE_VAR]) ? datum[STROKE_VAR] : strokeFloor", "as": "stroke_value"}
+                {"calculate": "fillByFlag && datum[FILL_VAR] === true ? 0 : 1", "as": "outline_level"}
               ],
               "params": [{"name": "BRUSH_MAP", "select": {"type": "interval"}}],
               "projection": {
@@ -503,7 +490,7 @@
                 "rotate": {"expr": "[rotate0, rotate1, rotate2]"},
                 "scale": {"expr": "zoom"}
               },
-              "mark": {"type": "point", "filled": true, "cursor": "pointer"},
+              "mark": {"type": "point", "filled": true, "strokeWidth": 1.5, "cursor": "pointer"},
               "encoding": {
                 "latitude": {"field": "lat", "type": "quantitative"},
                 "longitude": {"field": "lon", "type": "quantitative"},
@@ -582,12 +569,6 @@
                     "value": {"expr": "datum.outline_level"}
                   },
                   "value": {"expr": "datum.outline_level / 2"}
-                },
-                "strokeWidth": {
-                  "field": "stroke_value",
-                  "type": "quantitative",
-                  "scale": {"range": [0.5, 4], "zero": false},
-                  "legend": null
                 },
                 "shape": {
                   "field": "shape_value",

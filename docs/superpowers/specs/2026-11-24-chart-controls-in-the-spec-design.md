@@ -380,3 +380,6 @@ above where they differ.
     opening on magnitude; neither has a contrast slider or a legend, the legends'
     column being full; the Points block is 180 px wider than the map so that five
     columns fit.
+15. **No stroke width picker.** Jonathan, on seeing item 14: "please remove the stroke
+    width dropdown." The outline is 1.5 px again and the Points block is as wide as
+    the map. Fill by a number stays.

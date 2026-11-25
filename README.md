@@ -26,8 +26,8 @@ others.
   every other view narrows to match, drawn over grey bars that keep the unfiltered
   totals in view.
 - **A chart that redraws as you move its controls** — fifteen projections with zoom,
-  spin, tilt and roll; the variable behind each point's size, colour, opacity, shape,
-  fill and outline width; the
+  spin, tilt and roll; the variable behind each point's size, colour, opacity, shape and
+  fill; the
   variable and bin count of each histogram, and whether their counts run on a log
   scale; the heatmap's two axes, its grid, and the statistic that colours a cell; the
   colour scale, and the colours of the canvas, water, land, borders and graticule. These are the
@@ -102,9 +102,7 @@ histogram or a heatmap axis takes time or any numeric field. A point's shape sho
 `tsunami`, `alert` or `is_sig`. The fill picker takes
 either kind: by `tsunami` or `is_sig` a point is filled where it is true and an outline
 in the same colour where it is false; by a numeric field every point keeps its outline
-and its fill runs from clear at the field's lowest value to solid at its highest. The
-outline is half a pixel wide at the lowest value of the field its own picker names and
-four at the highest. The points' size, colour,
+and its fill runs from clear at the field's lowest value to solid at its highest. The points' size, colour,
 shape and opacity legends are stacked beside the map. A histogram's brush keeps its place when you change its
 variable or its bin count. The map says how many earthquakes the filtered table holds,
 and a heatmap cell names its ranges, its count and its colour's statistic on hover.
@@ -202,7 +200,7 @@ loader enforces their types before the visualizer will accept a frame:
 | `mmi` | float | Modified Mercalli Intensity (instrumental shaking). A blank one is 0 where `cdi` is 0, and otherwise stays blank |
 | `mag_sig` | float | The magnitude part of `sig`: `mag² × 100 / 6.5`, to the nearest whole number |
 | `pager_sig` | float | The alert part of `sig`: red 2000, orange 1000, yellow 650, green 0 |
-| `dyfi_sig` | float | The felt-report part of `sig`: `sig` less the larger of `mag_sig` and `pager_sig` |
+| `dyfi_sig` | float | The felt-report part of `sig`: `sig` less the larger of `mag_sig` and `pager_sig`, and never less than 0 |
 | `is_sig` | bool | Whether `sig` is above 600 |
 | `url` | string | The event's page on earthquake.usgs.gov, which the map links each point to |
 
@@ -210,7 +208,10 @@ USGS scores a quake as the larger of a magnitude part and an alert part, plus a 
 felt reports ([its own account](https://earthquake.usgs.gov/earthquakes/browse/significant.php));
 `mag_sig`, `pager_sig` and `dyfi_sig` work those back out. That page gives a yellow alert
 as 500, but the scores in the feed are built with 650, which is what the loader uses. `dyfi_sig` is taken from the
-rounded `mag_sig`, so it is a whole number as well.
+rounded `mag_sig`, so it is a whole number as well. USGS sets some scores by hand: the
+M6.8 Kumamoto earthquake of July 2026 has a red alert and a `sig` of 723, fixed by a
+separate significance record. Such a score is below its own alert part, so `dyfi_sig`
+is held at 0 and not left far below it.
 
 A single request is capped at 20,000 records by the API.
 

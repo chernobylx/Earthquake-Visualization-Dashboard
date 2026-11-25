@@ -92,3 +92,14 @@ green". The fill no longer reads `sig`, so a blank alert always gives a `pager_s
 and a `dyfi_sig`. `pager_sig` and `dyfi_sig` are now blank only for an alert that is not
 a PAGER level, and `mag_sig` and `dyfi_sig` for a quake with no magnitude. This replaces
 step 1's "and `sig` < 500" and the call about blank alerts above.
+
+**`dyfi_sig` is held at zero.** Jonathan asked why the 2026 Kumamoto earthquake (M6.8,
+red alert) has a `sig` under 2000. Its record carries a `significance` product from
+source `admin` with the value 723, stamped the day of the quake; its PAGER and felt-report
+products are later and did not move the score. In two samples (321 quakes) every quake
+with that product misses USGS's formula and every quake without it fits. Subtracting the
+alert part from such a score gave a `dyfi_sig` of -1277. Jonathan: "clamping it at zero
+is probably the best we can do." So `dyfi_sig` is never less than 0, for every row, which
+also absorbs the -1 that rounding gives. This replaces "Nothing is rounded or clamped"
+for this column. Not done: telling such a quake apart in the table (the feed's `types`
+lists the product).

@@ -124,7 +124,8 @@ def add_significance_parts(df: pd.DataFrame) -> pd.DataFrame:
       at with an alert part of 0, whatever its `sig`.
     - `mag_sig`: mag squared, times 100, over 6.5, to the nearest whole number.
     - `pager_sig`: red 2000, orange 1000, yellow 650, green 0.
-    - `dyfi_sig`: what is left of `sig` above the larger of those two.
+    - `dyfi_sig`: what is left of `sig` above the larger of those two, and
+      never less than 0.
     - `cdi`: blank is 0. `felt`: blank is 0, and a whole number.
     - `mmi`: a blank one is 0 where `cdi` is 0; otherwise as USGS sent it.
     - `is_sig`: `sig` above 600.
@@ -147,8 +148,11 @@ def add_significance_parts(df: pd.DataFrame) -> pd.DataFrame:
     # puts some such halves a hair below.
     df['mag_sig'] = np.floor((number('mag') ** 2 * 100 / 6.5).round(9) + 0.5)
     df['pager_sig'] = df['alert'].map(PAGER_SIG).astype('float64')
-    # np.maximum, not a row-wise max: that one skips a blank.
-    df['dyfi_sig'] = df['sig'] - np.maximum(df['mag_sig'], df['pager_sig'])
+    # np.maximum, not a row-wise max: that one skips a blank. Held at zero:
+    # USGS sets some scores by hand, which leaves them below their own parts
+    # (a red-alert quake scored 723 would come to -1277), and a felt part
+    # below nothing means nothing.
+    df['dyfi_sig'] = (df['sig'] - np.maximum(df['mag_sig'], df['pager_sig'])).clip(lower=0)
     df['cdi'] = number('cdi').fillna(0.0)
     df['felt'] = number('felt').fillna(0).astype('int64')
     # A blank mmi is 0 where cdi is 0, filled-in zeros included. One USGS did

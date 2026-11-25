@@ -297,8 +297,10 @@ def test_dyfi_sig():
     # side leaves a blank: there is no saying which was the larger.
     # Above the whole-number mag_sig, so it is a whole number as well.
     dyfi_sig = parts()['dyfi_sig']
-    # The yellow row scores 601, under its own alert part: -49, not clamped to 0.
-    assert [None if v != v else v for v in dyfi_sig] == [114, 35, 100, 0, -49, 9, None, None]
+    # The yellow row scores 601, under its own alert part of 650. USGS sets
+    # some scores by hand (a red-alert quake at 723), and what is left over is
+    # then far below zero and means nothing: it is held at 0.
+    assert [None if v != v else v for v in dyfi_sig] == [114, 35, 100, 0, 0, 9, None, None]
     assert parts()['dyfi_sig'].dtype == 'float64'
 
 

@@ -414,7 +414,7 @@ def test_a_picker_chooses_what_sets_each_points_shape():
     assert names.index('SHAPE_VAR') == names.index('OPACITY_EXP') + 1
     unit = layer(spec, 'map_points')
     # A circle mark has one shape. A point mark is hollow unless told otherwise.
-    assert unit['mark'] == {'type': 'point', 'filled': True, 'cursor': 'pointer'}
+    assert unit['mark'] == {'type': 'point', 'filled': True, 'strokeWidth': 1.5, 'cursor': 'pointer'}
     calculated = {t.get('as'): t.get('calculate') for t in unit['transform']}
     # Booleans read yes and no; an alert reads as its level; a blank is its own kind.
     assert calculated['shape_value'] == (
@@ -477,25 +477,14 @@ def test_a_picker_chooses_how_much_of_each_point_is_filled():
         'value': {'expr': 'datum.outline_level / 2'}}
 
 
-def test_a_picker_chooses_what_sets_each_outlines_width():
+def test_the_outline_is_one_width():
+    """There was a picker for it; Jonathan had it taken out."""
     spec = load_template()
-    params = {p['name']: p for p in spec['params']}
-    assert params['STROKE_VAR']['value'] == 'mag'
-    assert params['STROKE_VAR']['bind'] == {
-        'input': 'select', 'name': 'Stroke width', 'element': '#point_controls',
-        'options': POINT_VARS, 'labels': POINT_LABELS}
-    names = [p['name'] for p in spec['params']]
-    assert names.index('STROKE_VAR') == names.index('FILL_VAR') + 1
-    assert params['strokeFloor']['expr'] == "extent(pluck(data('eq'), STROKE_VAR))[0] || 0"
+    assert not [p['name'] for p in spec['params'] if 'stroke' in p['name'].lower()]
     unit = layer(spec, 'map_points')
-    calculated = {t.get('as'): t.get('calculate') for t in unit['transform']}
-    # A quake with no value gets the thinnest outline, not none.
-    assert calculated['stroke_value'] == 'isValid(datum[STROKE_VAR]) ? datum[STROKE_VAR] : strokeFloor'
-    # From half a pixel at the variable's lowest to four at its highest. No
-    # legend: the legends' column beside the map is full.
-    assert unit['encoding']['strokeWidth'] == {
-        'field': 'stroke_value', 'type': 'quantitative',
-        'scale': {'range': [0.5, 4], 'zero': False}, 'legend': None}
+    assert 'strokeWidth' not in unit['encoding']
+    assert unit['mark']['strokeWidth'] == 1.5
+    assert 'stroke_value' not in {t.get('as') for t in unit['transform']}
 
 
 def test_every_variable_a_picker_offers_has_a_label():
@@ -879,7 +868,7 @@ CONTAINERS = {
     '#hist3_controls': ['HIST3', 'hist3_bins'],
     '#heat_controls': ['HEAT_X', 'heat_x_bins', 'HEAT_Y', 'heat_y_bins', 'CELL_METRIC'],
     '#point_controls': ['SIZE_VAR', 'SIZE_EXP', 'COLOR_VAR', 'COLOR_EXP', 'OPACITY_VAR', 'OPACITY_EXP',
-                        'SHAPE_VAR', 'FILL_VAR', 'STROKE_VAR'],
+                        'SHAPE_VAR', 'FILL_VAR'],
     '#colour_controls': ['CANVAS', 'WATER', 'LAND', 'BORDER', 'GRATICULE', 'COLOR_SCHEME'],
 }
 VIEW_WIDTHS = ('map_view', 'hist1_view', 'hist2_view', 'hist3_view', 'heat_view')
