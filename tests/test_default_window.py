@@ -223,7 +223,7 @@ def test_the_page_has_every_container_the_chart_draws_controls_into():
     collect(dashboard.build_visualizer())
     wanted = {p['bind']['element'].lstrip('#') for p in load_template()['params']
               if p.get('bind', {}).get('element')}
-    assert wanted == {'map_controls', 'heat_controls', 'point_controls', 'colour_controls',
+    assert wanted == {'map_controls', 'heat_controls', 'heat_contrast_controls', 'point_controls', 'colour_controls',
                       'hist1_controls', 'hist2_controls', 'hist3_controls'}
     assert wanted <= ids
 
@@ -232,7 +232,9 @@ def test_each_group_of_controls_sits_by_the_view_it_changes():
     """The points' over the map, in the flow of the page. Everything else is
     laid over the chart, in the wrapper those are positioned against: the
     camera's under the map, the heatmap's under the heatmap, each histogram's
-    beside it, the colours' in the bottom right corner.
+    beside it, the colours' in the bottom right corner. The heatmap's contrast
+    has a strip of its own under the heatmap's other controls, where the row
+    of the first histogram is otherwise empty.
     """
     order, parents, layouts = [], {}, {}
 
@@ -252,6 +254,7 @@ def test_each_group_of_controls_sits_by_the_view_it_changes():
     assert order.index('point_controls') < order.index('map')
     assert 'over-map' in parents['point_controls']
     over_chart = {'map_controls': None, 'heat_controls': 'under-heat', 'colour_controls': 'bottom-right',
+                  'heat_contrast_controls': None,
                   'hist1_controls': None, 'hist2_controls': None, 'hist3_controls': None}
     for name, wrapper in over_chart.items():
         assert 'chart-stage' in parents[name], name
@@ -259,6 +262,7 @@ def test_each_group_of_controls_sits_by_the_view_it_changes():
     for n in (1, 2, 3):
         assert layouts[f'hist{n}_controls'] == f'beside-hist beside-hist{n}'
     assert layouts['colour_controls'] == 'paired-controls swatch-controls'
+    assert layouts['heat_contrast_controls'] == 'heat-contrast'
     assert layouts['point_controls'] == layouts['heat_controls'] == 'paired-controls'
     # All of it inside the well, so it scrolls sideways with the chart.
     for name in ('point_controls', *over_chart):

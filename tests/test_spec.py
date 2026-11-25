@@ -686,6 +686,30 @@ def test_a_contrast_slider_moves_in_powers_of_ten_and_a_box_turns_it_off():
         assert names[at:at + 3] == [slider, box, name]
 
 
+def test_the_heatmap_has_a_contrast_of_its_own():
+    """The same pair the points' colour has, a slider in powers of ten and a
+    box that turns the contrast off, for the cells alone. They stand in a strip
+    of their own, under the heatmap's other controls.
+    """
+    spec = load_template()
+    params = {p['name']: p for p in spec['params']}
+    names = [p['name'] for p in spec['params']]
+    assert params['HEAT_EXP_LOG']['value'] == 0
+    assert params['HEAT_EXP_LOG']['bind'] == {
+        'input': 'range', 'name': 'Heatmap contrast', 'min': -1, 'max': 1, 'step': 0.1,
+        'element': '#heat_contrast_controls'}
+    assert params['HEAT_EXP_OFF']['value'] is False
+    assert params['HEAT_EXP_OFF']['bind'] == {
+        'input': 'checkbox', 'name': 'No contrast', 'element': '#heat_contrast_controls'}
+    assert params['HEAT_EXP'] == {'name': 'HEAT_EXP', 'expr': 'HEAT_EXP_OFF ? 0 : pow(10, HEAT_EXP_LOG)'}
+    at = names.index('HEAT_EXP_LOG')
+    assert names[at:at + 3] == ['HEAT_EXP_LOG', 'HEAT_EXP_OFF', 'HEAT_EXP']
+    # Nothing but the cells reads it, and the cells read no other contrast.
+    views = json.dumps(spec['vconcat'])
+    assert views.count('HEAT_EXP') == 2   # the scale's exponent, and the legend's HEAT_EXP_OFF
+    assert 'COLOR_EXP' not in json.dumps(layer(spec, 'heat_filtered'))
+
+
 def test_sliders_set_the_floor_of_size_and_of_opacity():
     """Where each scale's range starts, as a share of where it ends: 361 square
     pixels for size, which is Vega-Lite's own largest point, and fully opaque
@@ -1027,10 +1051,9 @@ def test_contrast_is_measured_from_the_bottom_of_a_range_below_zero():
     for name in ('hist1_filtered', 'hist2_filtered', 'hist3_filtered'):
         calculated = {t.get('as'): t.get('calculate') for t in layer(spec, name)['transform']}
         assert calculated['color_value'] == 'isValid(datum[COLOR_VAR]) ? datum[COLOR_VAR] - colourShift : null'
-    # The heatmap's cells have their own variable, and so their own offset; a
-    # time is offset by the first one. The cells take no contrast now, and on
-    # their linear scale the offset changes no colour. It stays because the
-    # legend and the tooltip add it back.
+    # The heatmap's cells have their own variable, and so their own offset. A
+    # time is offset by the first one, so that the heatmap's contrast has
+    # something to work on.
     assert params['heatColourFloor']['expr'] == "extent(pluck(data('eq'), HEAT_COLOR))[0] || 0"
     assert params['heatColourCeil']['expr'] == "extent(pluck(data('eq'), HEAT_COLOR))[1] || 0"
     assert params['heatColourShift']['expr'] == (
@@ -1160,15 +1183,15 @@ def test_a_picker_chooses_what_colours_the_heatmap():
     assert enc['fill'] == {
         'field': 'cell_value',
         'type': 'quantitative',
-        # The points' scheme and floor, but not their contrast: a cell's colour
-        # runs evenly along the scheme, whatever the points' slider says. Over
-        # the variable's whole range, not the cells on screen, so a brush does
-        # not rescale the legend.
-        'scale': {'type': 'linear',
+        # The points' scheme and floor, but a contrast of its own, not theirs.
+        # Over the variable's whole range, not the cells on screen, so a brush
+        # does not rescale the legend.
+        'scale': {'type': 'pow', 'exponent': {'expr': 'HEAT_EXP'},
                   'domain': {'expr': '[heatColourFloor - heatColourShift, heatColourCeil - heatColourShift]'}},
+        # With the contrast off the bar is one colour and bare, as the points' is.
         'legend': {
             'title': {'signal': 'VAR_LABEL[HEAT_COLOR]'},
-            'labelExpr': "HEAT_COLOR === 'time' ? utcFormat(datum.value + heatColourShift, '%b %d') : "
+            'labelExpr': "HEAT_EXP_OFF ? '' : HEAT_COLOR === 'time' ? utcFormat(datum.value + heatColourShift, '%b %d') : "
                          + REAL_UNITS.format('heatColourShift')},
     }
     assert 'COLOR_VAR' not in json.dumps(layer(spec, 'heat_view'))
@@ -1451,6 +1474,7 @@ CONTAINERS = {
                         'COLOR_VAR', 'COLOR_EXP_LOG', 'COLOR_EXP_OFF', 'COLOR_MIN',
                         'OPACITY_VAR', 'OPACITY_EXP_LOG', 'OPACITY_EXP_OFF', 'OPACITY_MIN',
                         'SHAPE_VAR', 'FILL_VAR'],
+    '#heat_contrast_controls': ['HEAT_EXP_LOG', 'HEAT_EXP_OFF'],
     '#colour_controls': ['CANVAS', 'BORDER', 'GRATICULE', 'WATER_H', 'WATER_S', 'WATER_L',
                          'LAND_H', 'LAND_S', 'LAND_L', 'COLOR_SCHEME'],
 }

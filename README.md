@@ -123,8 +123,8 @@ you have moved. The map says how many earthquakes the filtered table holds,
 and a heatmap cell names its ranges, its count and its colour's statistic on hover.
 The heatmap is coloured by a variable of its own, any of the twelve an axis takes,
 with its own legend under the count legend beside it; it opens on `mmi`, shares the
-points' colour scheme and floor but not their contrast, and no longer follows the points'
-colour picker.
+points' colour scheme and floor, and no longer follows the points' colour picker. It has a
+contrast slider and a "No contrast" box of its own, in a strip under its other controls.
 A box for each of its axes bins that axis evenly in sign(v) × log(1 + |v|) instead of
 in v, which spreads out a variable crowded near zero, such as depth or felt reports,
 and still has a place for zeros and for depths, which the chart holds as negatives.

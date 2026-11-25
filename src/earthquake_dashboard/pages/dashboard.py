@@ -322,6 +322,9 @@ def build_visualizer():
                 # has to fit above the histograms' rows.
                 html.Div(html.Div(id='heat_controls', className='paired-controls'),
                          className='under-heat'),
+                # The heatmap's contrast, in a strip of its own: under its other
+                # controls, in the first histogram's row, which is empty there.
+                html.Div(id='heat_contrast_controls', className='heat-contrast'),
                 # One row per histogram, beside it and as tall: its variable and
                 # its bins, and beside the first the box that sets all three's
                 # counts to a log scale.

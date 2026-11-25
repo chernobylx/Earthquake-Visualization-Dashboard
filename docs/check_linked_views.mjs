@@ -1056,6 +1056,21 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   await set(view, { COLOR_EXP_LOG: -1, COLOR_EXP_OFF: true });
   if (cellFills() !== before) fail('the colour contrast box recoloured the heatmap');
   await set(view, { COLOR_EXP_LOG: 0, COLOR_EXP_OFF: false });
+  // The cells have a contrast of their own: a slider in powers of ten, and a
+  // box that makes them one colour and leaves their legend bare. Neither
+  // touches the points.
+  const dotFills = () => JSON.stringify(items(view, 'map_points').map(i => i.fill));
+  const dots = dotFills();
+  await set(view, { HEAT_EXP_LOG: 0.5 });
+  if (cellFills() === before) fail('the heatmap contrast slider did not recolour the heatmap');
+  if (Math.abs(view.signal('HEAT_EXP') - 10 ** 0.5) > 1e-12) fail(`the heatmap contrast slider at 0.5 gives ${view.signal('HEAT_EXP')}`);
+  await set(view, { HEAT_EXP_OFF: true });
+  const one = new Set(cells().map(i => i.fill));
+  if (view.signal('HEAT_EXP') !== 0 || one.size !== 1) fail(`the heatmap contrast box ticked gives a contrast of ${view.signal('HEAT_EXP')} and cells in ${one.size} colours`);
+  if (labels().some(t => t.trim())) fail(`with the heatmap's contrast off its legend still reads ${labels().join(' ')}`);
+  if (dotFills() !== dots) fail('the heatmap contrast recoloured the points');
+  await set(view, { HEAT_EXP_OFF: false, HEAT_EXP_LOG: 0 });
+  if (cellFills() !== before || labels().join(' ') !== read) fail('back at a contrast of 1 the heatmap is not as it was');
   // It shares their scheme.
   await set(view, { COLOR_SCHEME: 'viridis' });
   if (cellFills() === before) fail('the colour scheme did not change the heatmap');

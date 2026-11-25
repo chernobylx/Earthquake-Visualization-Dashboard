@@ -517,20 +517,20 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
     min-width: 0;
 }
 .chart-controls .vega-bind:hover { background: #1d1826; }
-:is(.chart-controls, .paired-controls, .beside-hist, .map-controls) .vega-bind label {
+:is(.chart-controls, .paired-controls, .beside-hist, .map-controls, .heat-contrast) .vega-bind label {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 6px 4px;
 }
-:is(.chart-controls, .paired-controls, .beside-hist, .map-controls) .vega-bind-name {
+:is(.chart-controls, .paired-controls, .beside-hist, .map-controls, .heat-contrast) .vega-bind-name {
     grid-column: 1 / -1;
     font-size: 10px;
     letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--ink-4);
 }
-:is(.chart-controls, .paired-controls, .beside-hist, .map-controls) input[type='range'] {
+:is(.chart-controls, .paired-controls, .beside-hist, .map-controls, .heat-contrast) input[type='range'] {
     width: 100%;
     margin: 0;
     accent-color: var(--lilac-2);
@@ -539,14 +539,14 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
     padding: 0;
 }
 /* The live value vega-embed prints after each slider. */
-:is(.chart-controls, .paired-controls, .beside-hist, .map-controls) input[type='range'] + span {
+:is(.chart-controls, .paired-controls, .beside-hist, .map-controls, .heat-contrast) input[type='range'] + span {
     /* No wider than the longest number it shows, so the slider gets the rest. */
     min-width: 3ch;
     text-align: right;
     font-size: 11px;
     color: var(--ink-2);
 }
-:is(.chart-controls, .paired-controls, .beside-hist, .map-controls) select {
+:is(.chart-controls, .paired-controls, .beside-hist, .map-controls, .heat-contrast) select {
     grid-column: 1 / -1;
     width: 100%;
     background: var(--field);
@@ -557,7 +557,7 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
     font-size: 12px;
     padding: 6px 9px;
 }
-:is(.chart-controls, .paired-controls, .beside-hist, .map-controls) select:hover { border-color: #46395d; }
+:is(.chart-controls, .paired-controls, .beside-hist, .map-controls, .heat-contrast) select:hover { border-color: #46395d; }
 :is(.chart-controls, .paired-controls) input[type='color'] {
     grid-column: 1 / -1;
     width: 100%;
@@ -569,7 +569,7 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
     cursor: pointer;
 }
 :is(.chart-controls, .paired-controls) input[type='color']:hover { border-color: #46395d; }
-:is(.chart-controls, .paired-controls, .beside-hist) input[type='checkbox'] {
+:is(.chart-controls, .paired-controls, .beside-hist, .heat-contrast) input[type='checkbox'] {
     width: 16px;
     height: 16px;
     margin: 0;
@@ -708,6 +708,27 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
 .beside-hist .vega-bind label { gap: 5px 4px; }
 .beside-hist input[type='range'] { width: 100px; }
 .beside-hist input[type='range'] + span { width: 22px; min-width: 0; }
+
+/* The heatmap's contrast and the box that turns it off, in a strip of their
+   own: under the heatmap's other controls, in the row of the first histogram,
+   over the colours and as wide as they are. That row is empty there; the
+   heatmap's own strip has no room for a third row above the histograms. */
+.heat-contrast {
+    left: var(--chart-right, 100%);
+    top: var(--hist1-top);
+    height: var(--hist1-height);
+    width: 272px;
+    transform: translateX(calc(-100% - 12px));
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 12px;
+    align-items: center;
+}
+.heat-contrast .vega-bind { min-width: 0; padding: 0; }
+.heat-contrast input[type='range'] + span { width: 4ch; min-width: 0; }
+.heat-contrast .vega-bind:has(input[type='checkbox']) .vega-bind-name { grid-column: auto; }
+.heat-contrast .vega-bind:has(input[type='checkbox']) label { cursor: pointer; }
+.heat-contrast:has([name='HEAT_EXP_OFF']:checked) .vega-bind:has([name='HEAT_EXP_LOG']) { opacity: 0.4; }
 
 /* The colours', in the bottom right corner: four rows of three, all one width.
    The canvas's, the borders' and the graticule's inputs; the water's hue,

@@ -37,7 +37,7 @@ const WIDTHS = (process.env.WIDTHS || '1920,1366,1200,1100').split(',').map(Numb
 // by 1160 the colours are still 5 px short of their gap. So: from 1200.
 const RAIL_FROM = 1200;
 // Laid over the chart, so each must stay inside it...
-const OVER = ['.map-controls', '.under-heat', '.beside-hist1', '.beside-hist2', '.beside-hist3', '.bottom-right'];
+const OVER = ['.map-controls', '.under-heat', '.heat-contrast', '.beside-hist1', '.beside-hist2', '.beside-hist3', '.bottom-right'];
 // ...and what none of them may cover: each other and the plots.
 const INSET = 12;   // px between the colours and the chart's right and bottom edges
 const PLOTS = ['map', 'heat', 'hist1', 'hist2', 'hist3'].map(v => `.linked-views svg .${v}_view_group path.background`);
@@ -265,6 +265,35 @@ try {
 
     const before = JSON.parse(await page.evalJs(DRAWN));
     if (before.past > 0) fail(`"${before.what}" is drawn ${before.past} px outside the chart`);
+    // The heatmap's own contrast, in the strip under its other controls: the
+    // slider recolours the cells, the box makes them one colour, no plot moves.
+    // Before any picker is touched, while the cells are still in many colours.
+    if (!(await page.evalJs(`!!document.querySelector('.heat-contrast input[type="range"][name="HEAT_EXP_LOG"]') && !!document.querySelector('.heat-contrast input[type="checkbox"][name="HEAT_EXP_OFF"]')`))) fail('the heatmap has no contrast slider or no box');
+    else {
+      const cells = () => page.evalJs(`[...document.querySelectorAll('.linked-views svg .heat_filtered_marks path')].map(p => p.getAttribute('fill')).join('|')`);
+      const still = async what => { const after = JSON.parse(await page.evalJs(DRAWN)); if (after.plots.join(' ') !== before.plots.join(' ')) fail(`${what} moved a plot: ${before.plots.join(' ')} -> ${after.plots.join(' ')}`); if (after.past > 0) fail(`${what}: "${after.what}" is drawn ${after.past} px outside the chart`); };
+      const opened = await cells();
+      await page.evalJs(slide('HEAT_EXP_LOG', 1));
+      await sleep(2000);
+      const spread = await cells();
+      if (spread === opened) fail('the heatmap contrast slider at 1 left the cells as they were');
+      await still('HEAT_EXP_LOG = 1');
+      // The box, ticked with the slider back at 0, where the cells differ: a
+      // contrast of 10 may already have drawn them alike.
+      await page.evalJs(slide('HEAT_EXP_LOG', 0));
+      await sleep(2000);
+      const many = new Set((await cells()).split('|')).size;
+      await page.evalJs(tick('HEAT_EXP_OFF'));
+      await sleep(2000);
+      const flat = new Set((await cells()).split('|')).size;
+      if (!(flat === 1 && many > 1)) fail(`with the heatmap's contrast off its cells are in ${flat} colours, and in ${many} with it on`);
+      await still('HEAT_EXP_OFF ticked');
+      await page.evalJs(tick('HEAT_EXP_OFF'));
+      await page.evalJs(slide('HEAT_EXP_LOG', 0));
+      await sleep(2000);
+      if ((await cells()) !== opened) fail('the heatmap contrast back at 0 did not put the cells back');
+      console.log(`  ${width} px: heatmap contrast: ${new Set(opened.split('|')).size} colours at 10^0, ${new Set(spread.split('|')).size} at 10^1, ${flat} with the box ticked`);
+    }
     for (const [name, label] of PICKS) {
       await page.evalJs(pick(name, label));
       await sleep(2000);

@@ -639,3 +639,22 @@ above where they differ.
     grey, black and white and round the hue to 360; the layout check moves the
     sliders in the browser at four widths, reads the basemap's fill, and asserts
     the block's four rows. I looked at screenshots at 1366 and 1100 px.
+30. **A contrast for the heatmap.** Jonathan: "Add a contrast slider for the heatmap
+    color please." `HEAT_EXP_LOG`, a slider from -1 to 1 named "Heatmap contrast",
+    `HEAT_EXP_OFF`, a "No contrast" box, and `HEAT_EXP`, worked out from the two as
+    the points' contrasts are. The heatmap's fill scale is a pow scale again, with
+    `HEAT_EXP` for its exponent, so item 27 still holds: the points' contrast does
+    not move the cells. With the box ticked the heatmap's legend is bare, as the
+    points' is in item 28.
+    *My calls:* a box as well as the slider, since the other three contrasts have
+    one and a slider in powers of ten cannot reach 0. The pair has a container of
+    its own, `#heat_contrast_controls`: the strip under the heatmap has room for
+    two rows above the histograms and both are full, and a fifth column there
+    would squeeze its pickers to about 75 px in a narrow window. The new strip
+    is in the first histogram's row, over the Colours block and as wide, which
+    was empty.
+    *How it was checked:* the headless check moves the slider and ticks the box
+    and reads the cells, the legend and the points; the layout check does the
+    same in the browser at four widths, and includes the strip among the groups
+    that may not cover one another or a plot. I looked at screenshots at 1366 and
+    1100 px.
