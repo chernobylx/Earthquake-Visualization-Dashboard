@@ -1,0 +1,63 @@
+# Significance preprocessing: design
+
+Approved by Jonathan on 2026-11-24.
+
+## Intent
+
+USGS's significance score is the larger of a magnitude part and a PAGER alert part, plus
+a "Did You Feel It?" part. The table should show those parts, the two USGS fields the
+third is built from (`felt`, `mmi` alongside the existing `cdi`), and a flag for
+significant quakes. Jonathan asked for the rules below; why he wants the columns was
+not said.
+
+## Approaches
+
+1. **In `DataLoader.preprocess()`, with the columns declared in `COL_TYPES`.** Chosen.
+   The table, the type checks in `DataVisualizer` and the marimo app all read that list,
+   so every consumer gets the same frame.
+2. In the Dash page's callback only. Rejected: marimo would not get the columns, and the
+   two front-ends would show different data from the same loader.
+
+## The rules, in order
+
+| Step | Column | Rule | Type |
+|---|---|---|---|
+| 1 | `alert` | blank and `sig` < 500 becomes `green`; otherwise unchanged | object |
+| 2 | `mag_sig` | `mag ** 2 * 100 / 6.5` | float64 |
+| 3 | `pager_sig` | red 2000, orange 1000, yellow 500, green 0 | float64 |
+| 4 | `dyfi_sig` | `sig - max(mag_sig, pager_sig)` | float64 |
+| 5 | `cdi` | blank becomes 0 | float64 |
+| 6 | `felt` | from USGS; blank becomes 0 | int64 |
+| 7 | `mmi` | from USGS; blank stays blank | float64 |
+| 8 | `is_sig` | `sig > 600` | bool |
+
+Step 3 reads the alert as step 1 left it. Jonathan first asked for a calculated
+`n_responses` (`min(1000, dyfi_sig * 10 / cdi)`); it reproduced `felt` to within 4 on
+live data, and he chose to pull `felt` in instead.
+
+## Calls Claude made, shown to Jonathan with the design
+
+- A blank `felt` becomes 0, the meaning the dropped `n_responses` had with no `cdi`.
+- A blank `mmi` stays blank: no fill rule was given.
+- A quake with no alert and `sig` of 500 or more keeps a blank alert, so its `pager_sig`
+  and `dyfi_sig` are blank. A blank `mag` likewise leaves `mag_sig` and `dyfi_sig` blank.
+- Nothing is rounded or clamped. `sig` is a whole number, so `dyfi_sig` can come out a
+  fraction below zero.
+- The six new columns follow `alert` in the table: `felt`, `mmi`, `mag_sig`,
+  `pager_sig`, `dyfi_sig`, `is_sig`.
+
+## What else changes
+
+- The Dash chart: nothing. `spec.chart_rows` sends it only the columns it plots.
+- The marimo app builds its variable pickers from the numeric entries of `COL_TYPES`, so
+  the five new numeric columns appear there.
+
+## Non-goals
+
+Adding the new columns to the Dash chart's pickers. Rounding for display.
+
+## Verification
+
+A test per rule on a hand-made frame, written before the code, covering a blank alert on
+each side of 500, each alert level, a blank `mag`, a blank `cdi`, `felt` and `mmi`, and
+`sig` at 600 and 601. `pixi run check` stays green.
