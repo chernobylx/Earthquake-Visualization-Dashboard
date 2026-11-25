@@ -71,3 +71,9 @@ first, because published magnitudes land on exact halves (5.85 gives 526.5) that
 floating point puts a hair to either side; and `dyfi_sig` is taken from the rounded
 `mag_sig`, as step 4 reads, so it is a whole number too. This replaces "Nothing is
 rounded" above for these two columns.
+
+Jonathan, next: "Impute mmi to zero when cdi is 0." A blank `mmi` is now 0 where `cdi`
+is 0, read after `cdi`'s own blanks are filled, so a quake with neither gets 0 for both.
+*Claude's call:* "impute" fills blanks only. An `mmi` USGS did send is kept even beside a
+`cdi` of 0, and a blank `mmi` beside any other `cdi` stays blank. This replaces "A blank
+`mmi` stays blank" above.

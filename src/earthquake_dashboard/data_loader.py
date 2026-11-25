@@ -121,7 +121,7 @@ def add_significance_parts(df: pd.DataFrame) -> pd.DataFrame:
     - `pager_sig`: red 2000, orange 1000, yellow 500, green 0.
     - `dyfi_sig`: what is left of `sig` above the larger of those two.
     - `cdi`: blank is 0. `felt`: blank is 0, and a whole number.
-    - `mmi`: as USGS sent it.
+    - `mmi`: a blank one is 0 where `cdi` is 0; otherwise as USGS sent it.
     - `is_sig`: `sig` above 600.
 
     `dyfi_sig` is taken from the rounded `mag_sig`, so it is a whole number
@@ -147,7 +147,10 @@ def add_significance_parts(df: pd.DataFrame) -> pd.DataFrame:
     df['dyfi_sig'] = df['sig'] - np.maximum(df['mag_sig'], df['pager_sig'])
     df['cdi'] = number('cdi').fillna(0.0)
     df['felt'] = number('felt').fillna(0).astype('int64')
-    df['mmi'] = number('mmi')
+    # A blank mmi is 0 where cdi is 0, filled-in zeros included. One USGS did
+    # send is kept, and a blank beside any other cdi stays blank.
+    mmi = number('mmi')
+    df['mmi'] = mmi.where(~(mmi.isna() & (df['cdi'] == 0)), 0.0)
     df['is_sig'] = (df['sig'] > 600).astype(bool)
     return df
 

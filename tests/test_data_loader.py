@@ -307,8 +307,11 @@ def test_blank_cdi_and_felt_are_zero():
     assert df['felt'].dtype == 'int64'
 
 
-def test_mmi_is_carried_as_it_came():
-    same(parts()['mmi'], [NAN, 4.4, 9.1, 6.0, NAN, 3.2, NAN, NAN])
+def test_a_blank_mmi_is_zero_where_cdi_is_zero():
+    # cdi here is 0, 3.1, 9, 0, 4.2, 0, 2, 0 once its own blanks are filled.
+    # A blank mmi beside a cdi of 0 is 0; beside any other cdi it stays blank;
+    # and an mmi USGS did send is kept, whatever the cdi.
+    same(parts()['mmi'], [0, 4.4, 9.1, 6.0, NAN, 3.2, NAN, 0])
     assert parts()['mmi'].dtype == 'float64'
 
 
@@ -329,6 +332,7 @@ def test_columns_with_nothing_in_them_keep_their_types():
     for column in ('alert', 'cdi', 'felt', 'mmi', 'mag_sig', 'pager_sig', 'dyfi_sig', 'is_sig'):
         assert df[column].dtype == COL_TYPES[column], column
     assert list(df['felt']) == [0, 0] and list(df['cdi']) == [0.0, 0.0]
+    assert list(df['mmi']) == [0.0, 0.0]
 
 
 def test_the_parts_leave_the_frame_they_were_given_alone():
