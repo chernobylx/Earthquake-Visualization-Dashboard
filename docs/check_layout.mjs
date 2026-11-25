@@ -28,7 +28,13 @@
 import { openPage, sleep } from './cdp.mjs';
 
 const BASE = process.env.BASE || 'http://127.0.0.1:8050';
-const WIDTHS = (process.env.WIDTHS || '1920,1366,1200').split(',').map(Number);
+// 1200 is the narrowest window with the rail; 1100 is one without it, where
+// the nav goes back across the top.
+const WIDTHS = (process.env.WIDTHS || '1920,1366,1200,1100').split(',').map(Number);
+// The chart is never narrower than its plots' floor and what stands around
+// them, about 955 px. Beside a 172 px rail that needs a window of 1145, and
+// by 1160 the colours are still 5 px short of their gap. So: from 1200.
+const RAIL_FROM = 1200;
 // Laid over the chart, so each must stay inside it...
 const OVER = ['.map-controls', '.under-heat', '.beside-hist1', '.beside-hist2', '.beside-hist3', '.bottom-right'];
 // ...and what none of them may cover: each other and the plots.
@@ -188,7 +194,12 @@ try {
     // one under another, and the page beside it.
     const frame = JSON.parse(await page.evalJs(FRAME));
     if (!frame.rail || !frame.page || frame.links.length !== 2) fail(`the page has ${frame.links.length} nav links${frame.rail ? '' : ' and no nav'}`);
-    else {
+    else if (width < RAIL_FROM) {
+      // Too narrow for a rail and the chart both: the nav is across the top.
+      const [l, t, r, b] = frame.rail;
+      if (l !== 0 || t !== 0 || r !== width || b > 90 || frame.page[1] < b || frame.page[0] !== 0) fail(`in a window narrower than ${RAIL_FROM} px the nav is at ${frame.rail.join(',')} and the page at ${frame.page.join(',')}, not a bar across the top`);
+      if (frame.sideways > 0) fail(`the page is ${frame.sideways} px wider than the window`);
+    } else {
       const [l, t, r, b] = frame.rail;
       if (l !== 0 || t !== 0 || r > 220 || b < frame.tall - 1) fail(`the nav is at ${frame.rail.join(',')} in a window ${frame.tall} px tall, not a rail down its left side`);
       if (frame.page[0] < r) fail(`the page starts at ${frame.page[0]} px, under the nav, which ends at ${r}`);

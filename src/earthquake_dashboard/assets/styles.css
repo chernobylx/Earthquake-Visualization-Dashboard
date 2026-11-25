@@ -853,8 +853,13 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
 
 /* ---- narrow screens ----------------------------------------------------- */
 
-/* No room for a rail: the nav goes back across the top. */
-@media (max-width: 900px) {
+/* No room for a rail: the nav goes back across the top. The chart is never
+   narrower than about 955 px -- its plots' floor and what stands around them
+   -- and beside the rail that takes a window of 1145. Below that it would
+   scroll sideways in a window it fitted without the rail, and just above it
+   the colours crowd the histograms' controls.
+   docs/check_layout.mjs tries a width either side of this. */
+@media (max-width: 1199px) {
     .shell { display: block; }
     .site-header { height: auto; border-right: 0; border-bottom: 1px solid #2a2338; }
     .header-inner { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 14px; padding: 10px 16px; }
@@ -862,6 +867,9 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
     .brand-dot { margin-top: 0; }
     .brand-name { white-space: nowrap; }
     .nav { flex-direction: row; }
+}
+
+@media (max-width: 900px) {
     .query-status .status-range { display: none; }
 }
 

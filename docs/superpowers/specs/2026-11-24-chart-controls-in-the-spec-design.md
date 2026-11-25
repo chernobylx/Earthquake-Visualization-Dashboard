@@ -487,11 +487,15 @@ above where they differ.
     catalog's status stands at the right of the Query card's banner. *My calls:* the
     query's date span moves with the other two, not being asked for by name but having
     nowhere else to go; the status is the card's first child, laid over the banner,
-    since the panel maps its eight children to grid areas by position; under 900 px
-    the nav goes back across the top, where a rail would take a fifth of the window.
+    since the panel maps its eight children to grid areas by position; in a window
+    narrower than 1200 px the nav goes back across the top. The chart is never
+    narrower than about 955 px, which beside the rail takes a window of 1145; at
+    1100 it scrolled sideways where it had fitted, and at 1160 the colours stood 5 px
+    too near the histograms' controls. The first cut put this at 900.
     The rail costs the chart 172 px, and at a 1200 px window that left the heatmap's
     strip too narrow for its names, which wrapped into a third row over the first
     histogram's controls. So its controls are renamed "X bins", "Y bins", "Colour"
     and "Statistic" (item 20 called the last two "Heatmap colour" and "Cell
     statistic"), and a name that does not fit is cut short rather than wrapped.
-    `docs/check_layout.mjs` checks the rail and the banner at each width.
+    `docs/check_layout.mjs` checks the rail and the banner at each width, and now
+    tries 1100 px too, for the bar across the top.

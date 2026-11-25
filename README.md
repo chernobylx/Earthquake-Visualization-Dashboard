@@ -39,7 +39,8 @@ others.
   to the second in UTC, magnitude, depth, significance and coordinates to four
   decimals; click it to open its record on earthquake.usgs.gov in a new tab.
 - **A dark, card-based interface** — a rail down the left side names the app and its two
-  pages, and the dashboard is laid out as Query, Loaded records, and Linked views cards.
+  pages (a bar across the top in a window narrower than 1200 px), and the dashboard is
+  laid out as Query, Loaded records, and Linked views cards.
   The Query card's banner shows the query window and how many events are loaded.
 
 ![The dashboard: a sticky header showing the query window and 1,892 loaded events, above the Query card's range sliders and buttons, the Loaded records table, and the Linked views card's projection, zoom, spin, tilt, roll and magnitude-bin controls](docs/figures/app-ui.png)
