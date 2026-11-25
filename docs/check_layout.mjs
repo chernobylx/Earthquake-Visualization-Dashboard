@@ -188,6 +188,22 @@ try {
     console.log(`  ${width} px: chart ${chart[2] - chart[0]} wide; colours ${colours[0] - beside[2]} px clear of the histogram controls, `
       + `${chart[2] - colours[2]} px from the chart's right edge and ${chart[3] - colours[3]} px from its bottom`);
 
+    // The colours' controls: four rows. Three inputs; the water's hue,
+    // saturation and lightness; the land's; and the scale's dropdown.
+    const SWATCH_ROWS = [['CANVAS', 'BORDER', 'GRATICULE'], ['WATER_H', 'WATER_S', 'WATER_L'], ['LAND_H', 'LAND_S', 'LAND_L'], ['COLOR_SCHEME']];
+    const swatch = JSON.parse(await page.evalJs(`(() => { const out = {}; for (const name of ${JSON.stringify(SWATCH_ROWS.flat())}) {
+      const el = document.querySelector('#colour_controls [name="' + name + '"]'); const b = el && el.closest('.vega-bind').getBoundingClientRect();
+      out[name] = b ? [b.left, b.top, b.right, b.bottom].map(Math.round) : null; } return JSON.stringify(out); })()`));
+    const lacking = SWATCH_ROWS.flat().filter(name => !swatch[name]);
+    if (lacking.length) fail(`the colours' controls lack ${lacking.join(', ')}`);
+    else SWATCH_ROWS.forEach((row, i) => {
+      const cells = row.map(name => swatch[name]);
+      if (cells.some(c => c[1] !== cells[0][1])) fail(`${row.join(', ')} are not on one row: tops ${cells.map(c => c[1]).join(', ')}`);
+      if (cells.some((c, j) => j && c[0] < cells[j - 1][2])) fail(`${row.join(', ')} do not run left to right`);
+      if (i && cells[0][1] < swatch[SWATCH_ROWS[i - 1][0]][3]) fail(`${row[0]} is not under ${SWATCH_ROWS[i - 1][0]}`);
+      if (cells.some(c => c[0] < colours[0] || c[2] > colours[2] + 1)) fail(`${row.join(', ')} reach outside the colours' block`);
+    });
+
     // The points' controls: four columns of a picker, its contrast, the box
     // that turns the contrast off and its floor, where it has them; the last
     // column is the two pickers without.
@@ -335,6 +351,25 @@ try {
       const back = JSON.parse(await page.evalJs(KINDS));
       if (back[channel] !== varied[channel]) fail(`${box} unticked and the slider back at 0: ${back[channel]} ${channel.toLowerCase()}s, where there were ${varied[channel]}`);
       console.log(`  ${width} px: ${channel} contrast: ${varied[channel]} kinds at 10^0, ${spread[channel]} at 10^1, ${flat[channel]} with the box ticked`);
+    }
+    // The water's and the land's sliders, moved in the page: the basemap is
+    // repainted, no plot moves, and a track keeps its length from "0" to "360".
+    for (const [name, mark] of [['WATER', 'water'], ['LAND', 'land']]) {
+      const fill = () => page.evalJs(`document.querySelector('.linked-views svg .${mark}_marks path').getAttribute('fill')`);
+      const track = () => page.evalJs(`document.querySelector('input[type="range"][name="${name}_H"]').getBoundingClientRect().width`);
+      if (!(await page.evalJs(`['H', 'S', 'L'].every(part => !!document.querySelector('input[type="range"][name="${name}_' + part + '"]'))`))) { fail(`${name} lacks a slider`); continue; }
+      const opened = await fill(), tracks = [+(await track())];
+      for (const [part, value] of [['H', 120], ['S', 100], ['L', 50]]) await page.evalJs(slide(`${name}_${part}`, value));
+      await sleep(2000);
+      tracks.push(+(await track()));
+      const moved = JSON.parse(await page.evalJs(DRAWN));
+      if ((await fill()) !== 'rgb(0, 255, 0)') fail(`${name}'s sliders at 120, 100, 50 fill the ${mark} ${await fill()}, not rgb(0, 255, 0)`);
+      if (moved.plots.join(' ') !== before.plots.join(' ')) fail(`${name}'s sliders moved a plot: ${before.plots.join(' ')} -> ${moved.plots.join(' ')}`);
+      await page.evalJs(slide(`${name}_H`, 0));
+      await sleep(1000);
+      tracks.push(+(await track()));
+      if (Math.max(...tracks) - Math.min(...tracks) > 0.5) fail(`${name}_H's track is ${tracks.map(t => t.toFixed(1)).join(', ')} px long as its number changes`);
+      console.log(`  ${width} px: ${mark} ${opened} -> ${await fill()} with its sliders at 0, 100, 50; hue track ${tracks[0].toFixed(0)} px`);
     }
     // The colour floor, to both ends: at 1 every quake has the scheme's last
     // colour, and neither end moves a plot.

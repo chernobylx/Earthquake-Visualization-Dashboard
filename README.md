@@ -31,7 +31,8 @@ others.
   variable and bin count of each histogram, and whether their counts run on a log
   scale; the heatmap's two axes and whether each is logarithmic, its grid, and the
   variable and statistic that colour a cell; the
-  colour scale, and the colours of the canvas, water, land, borders and graticule. These are the
+  colour scale, and the colours of the canvas, water, land, borders and graticule (the water's
+  and the land's each by a hue, a saturation and a lightness slider). These are the
   chart's own controls rather than the app's, so moving one redraws at once with no
   trip to the server. On the orthographic, gnomonic and stereographic projections the
   far side of the globe is hidden rather than drawn through.

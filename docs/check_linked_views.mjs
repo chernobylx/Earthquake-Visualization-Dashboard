@@ -1177,20 +1177,41 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   if (errors.length > logged) fail('one quake on log axes made the dataflow log errors');
 }
 
-{ // The colour inputs repaint the basemap and the canvas.
+{ // The colour inputs repaint the basemap and the canvas. The water and the
+  // land have no input: three sliders each, a hue in degrees and a saturation
+  // and a lightness in percent.
   const view = await open(compiled);
-  const land = () => items(view, 'land')[0].fill;
+  const land = () => items(view, 'land')[0].fill, water = () => items(view, 'water')[0].fill;
   const before = [land(), view.background()];
-  await set(view, { LAND: '#ff0000', CANVAS: '#000000' });
+  // They open within one step of 255 of the colours their inputs had.
+  const near = (fill, r, g, b) => { const m = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(fill); return !!m && [r, g, b].every((c, i) => Math.abs(+m[i + 1] - c) <= 1); };
+  if (!near(water(), 0x17, 0x17, 0x2b)) fail(`the water opens filled ${water()}, not #17172b`);
+  if (!near(land(), 0x3a, 0x2f, 0x4d)) fail(`the land opens filled ${land()}, not #3a2f4d`);
+  for (const [name, read] of [['WATER', water], ['LAND', land]]) {
+    const opens = Object.fromEntries(['H', 'S', 'L'].map(part => [`${name}_${part}`, view.signal(`${name}_${part}`)]));
+    const at = async signals => { await set(view, { ...opens, ...signals }); return read(); };
+    const seen = {
+      red: await at({ [`${name}_H`]: 0, [`${name}_S`]: 100, [`${name}_L`]: 50 }),
+      round: await at({ [`${name}_H`]: 360, [`${name}_S`]: 100, [`${name}_L`]: 50 }),
+      green: await at({ [`${name}_H`]: 120, [`${name}_S`]: 100, [`${name}_L`]: 50 }),
+      grey: await at({ [`${name}_S`]: 0, [`${name}_L`]: 50 }),
+      black: await at({ [`${name}_L`]: 0 }),
+      white: await at({ [`${name}_L`]: 100 }),
+    };
+    const want = { red: 'rgb(255, 0, 0)', round: 'rgb(255, 0, 0)', green: 'rgb(0, 255, 0)', grey: 'rgb(128, 128, 128)', black: 'rgb(0, 0, 0)', white: 'rgb(255, 255, 255)' };
+    for (const [what, fill] of Object.entries(want)) if (seen[what] !== fill) fail(`${name}'s sliders at ${what} fill it ${seen[what]}, not ${fill}`);
+    await set(view, opens);
+  }
+  await set(view, { LAND_H: 0, LAND_S: 100, LAND_L: 50, CANVAS: '#000000' });
   const after = [land(), view.background()];
-  say(`colours: land ${before[0]} -> ${after[0]}, canvas ${before[1]} -> ${after[1]}`);
-  if (after[0] !== '#ff0000') fail(`the land is filled ${after[0]} after setting LAND to #ff0000`);
+  say(`colours: land ${before[0]} -> ${after[0]}, canvas ${before[1]} -> ${after[1]}; hue, saturation and lightness each reach their ends`);
+  if (after[0] !== 'rgb(255, 0, 0)') fail(`the land is filled ${after[0]} with its sliders at 0, 100, 50`);
   if (after[1] !== '#000000') fail(`the canvas is ${after[1]} after setting CANVAS to #000000`);
   const stroke = items(view, 'land')[0].stroke;
   await set(view, { BORDER: '#00ff00' });
   if (stroke === items(view, 'land')[0].stroke) fail('BORDER did not change the country borders');
-  await set(view, { WATER: '#0000ff', GRATICULE: '#ffff00' });
-  if (items(view, 'water')[0].fill !== '#0000ff') fail(`the water is filled ${items(view, 'water')[0].fill} after setting WATER to #0000ff`);
+  await set(view, { WATER_H: 240, WATER_S: 100, WATER_L: 50, GRATICULE: '#ffff00' });
+  if (water() !== 'rgb(0, 0, 255)') fail(`the water is filled ${water()} with its sliders at 240, 100, 50`);
   if (items(view, 'graticule')[0].stroke !== '#ffff00') fail('GRATICULE did not change the graticule');
   // Axes are drawn in the graticule's colour and text in the borders'.
   const painted = (role, key) => {

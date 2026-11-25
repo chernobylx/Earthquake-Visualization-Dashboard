@@ -709,8 +709,11 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
 .beside-hist input[type='range'] { width: 100px; }
 .beside-hist input[type='range'] + span { width: 22px; min-width: 0; }
 
-/* The colours', in the bottom right corner: two rows of three, all one width,
-   the colour scale's dropdown in the sixth cell. 272 px in all, which
+/* The colours', in the bottom right corner: four rows of three, all one width.
+   The canvas's, the borders' and the graticule's inputs; the water's hue,
+   saturation and lightness; the land's; and the colour scale's dropdown, which
+   has the last row to itself. They fill row by row, in the order the template
+   declares them. 272 px in all, which
    chart_fit.js allows for when it sizes the histograms. The corner is the
    drawn chart's, which chart_fit.js measures: the heatmap's legend stands to
    the right of the heatmap, so the heatmap's edge is not the chart's. They
@@ -720,7 +723,10 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
     top: var(--chart-bottom, 100%);
     transform: translate(calc(-100% - 12px), calc(-100% - 12px));
 }
-.swatch-controls { grid-template-columns: repeat(3, 84px); grid-auto-columns: 84px; gap: 8px 10px; }
+.swatch-controls { grid-auto-flow: row; grid-template-rows: none; grid-template-columns: repeat(3, 84px); gap: 8px 10px; }
+.swatch-controls .vega-bind:has([name='COLOR_SCHEME']) { grid-column: 1 / -1; }
+/* A readout as wide as "360" whatever it shows, so a track keeps its length. */
+.swatch-controls input[type='range'] + span { width: 3ch; min-width: 0; }
 .swatch-controls .vega-bind-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .swatch-controls select { padding: 4px 4px; }
 

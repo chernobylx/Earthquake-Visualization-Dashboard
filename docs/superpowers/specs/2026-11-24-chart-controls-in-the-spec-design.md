@@ -618,3 +618,24 @@ above where they differ.
     one place; it failed for all nine colour variables before the change. In the
     browser the labels read 0, 2, 4, 6, then nothing, then 0, 2, 4, 6 again, and
     I looked at the ticked legend.
+29. **Hue, saturation and lightness for the water and the land.** Jonathan: "Can
+    you add HSL sliders for the water and land colors?" Asked whether the sliders
+    should replace the two colour inputs or stand beside them, Jonathan chose to
+    replace them. `WATER` and `LAND` are no longer bound: each is
+    `'' + hsl(WATER_H, WATER_S / 100, WATER_L / 100)`, from three sliders, a hue
+    from 0 to 360 and a saturation and a lightness from 0 to 100. `hsl()` returns
+    a colour object, and the `'' +` makes it the string a mark's fill is.
+    *Approaches:* replacing the inputs keeps one control per value and stays in
+    the spec. Keeping an input beside its sliders would need page script to hold
+    the two in step, since a param has one binding. Sliders for all five colours
+    would be fifteen, which do not fit over the chart.
+    *My calls:* whole degrees and percents, so the water opens on #17172b exactly
+    and the land on #392f4c, one step of 255 from its #3a2f4d in red and in blue.
+    The Colours block is four rows of three, filled row by row: the three
+    remaining inputs, the water's sliders, the land's, and the scale's dropdown
+    across the last. It is 90 px taller and grows upward into free room. The
+    names are "Water hue", "Water sat" and "Water light", to fit an 84 px cell.
+    *How it was checked:* the headless check takes each colour to red, green,
+    grey, black and white and round the hue to 360; the layout check moves the
+    sliders in the browser at four widths, reads the basemap's fill, and asserts
+    the block's four rows. I looked at screenshots at 1366 and 1100 px.

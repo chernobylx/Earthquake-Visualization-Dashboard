@@ -1278,11 +1278,13 @@ def test_colour_inputs_set_the_canvas_and_every_part_of_the_basemap():
     main used; its graticule was Vega-Lite's default mark colour. That chart
     drew no water, so its sea was the #16121d canvas showing through. Here
     the two are that colour pulled apart; see the luminance test below.
+
+    The canvas, the borders and the graticule each have a colour input. The
+    water and the land have three sliders each; see the test after this one.
     """
     spec = load_template()
     params = {p['name']: p for p in spec['params']}
-    for name, default, label in (('CANVAS', '#09070e', 'Canvas'), ('WATER', '#17172b', 'Water'),
-                                 ('LAND', '#3a2f4d', 'Land'), ('BORDER', '#b58ce8', 'Borders'),
+    for name, default, label in (('CANVAS', '#09070e', 'Canvas'), ('BORDER', '#b58ce8', 'Borders'),
                                  ('GRATICULE', '#4c78a8', 'Graticule')):
         assert params[name]['value'] == default
         assert params[name]['bind'] == {'input': 'color', 'name': label, 'element': '#colour_controls'}
@@ -1293,6 +1295,48 @@ def test_colour_inputs_set_the_canvas_and_every_part_of_the_basemap():
     assert marks['Geoshape']['fill'] == {'expr': 'LAND'}
     assert marks['Geoshape']['stroke'] == {'expr': 'BORDER'}
     assert marks['graticule']['stroke'] == {'expr': 'GRATICULE'}
+
+
+# Where the water's and the land's sliders open: a hue in degrees, then a
+# saturation and a lightness in percent. And the colours their inputs opened on
+# before there were sliders.
+OPENS_AT = {'WATER': (240, 30, 13), 'LAND': (262, 24, 24)}
+WAS = {'WATER': '#17172b', 'LAND': '#3a2f4d'}
+
+
+def hex_of(hue, saturation, lightness):
+    """The sRGB hex colour of a hue in degrees and two percentages."""
+    rgb = colorsys.hls_to_rgb(hue / 360, lightness / 100, saturation / 100)
+    return '#' + ''.join(f'{round(c * 255):02x}' for c in rgb)
+
+
+def test_water_and_land_are_each_set_by_a_hue_a_saturation_and_a_lightness():
+    """Three sliders where a colour input was, for each of the two: a hue
+    from 0 to 360 degrees, and a saturation and a lightness from 0 to 100
+    percent. What the basemap is filled with is worked out from the three and
+    has no control of its own. They open on the colours the inputs had.
+    """
+    spec = load_template()
+    params = {p['name']: p for p in spec['params']}
+    names = [p['name'] for p in spec['params']]
+    for name, label in (('WATER', 'Water'), ('LAND', 'Land')):
+        parts = [f'{name}_H', f'{name}_S', f'{name}_L']
+        for part, word, top, opens in zip(parts, ('hue', 'sat', 'light'), (360, 100, 100),
+                                          OPENS_AT[name], strict=True):
+            assert params[part]['value'] == opens
+            assert params[part]['bind'] == {
+                'input': 'range', 'name': f'{label} {word}', 'min': 0, 'max': top, 'step': 1,
+                'element': '#colour_controls'}
+        # A string, not the colour object hsl() returns: it is a mark's fill.
+        assert params[name] == {
+            'name': name, 'expr': f"'' + hsl({name}_H, {name}_S / 100, {name}_L / 100)"}
+        # The three sliders, then what they make.
+        at = names.index(parts[0])
+        assert names[at:at + 4] == [*parts, name]
+        # Whole degrees and percents land within one step of 255 of the old colour.
+        now, was = hex_of(*OPENS_AT[name]), WAS[name]
+        assert all(abs(int(now[i:i + 2], 16) - int(was[i:i + 2], 16)) <= 1 for i in (1, 3, 5)), (now, was)
+    assert hex_of(*OPENS_AT['WATER']) == WAS['WATER']
 
 
 def luminance(colour):
@@ -1311,7 +1355,8 @@ def test_the_water_is_a_blue_four_times_as_luminous_as_the_canvas():
     """
     params = {p['name']: p for p in load_template()['params']}
     assert params['CANVAS']['value'] == '#09070e'
-    water = params['WATER']['value']
+    water = hex_of(*(params[f'WATER_{part}']['value'] for part in 'HSL'))
+    assert params['WATER_H']['value'] == 240
     assert luminance(water) / luminance(params['CANVAS']['value']) == pytest.approx(4, abs=0.05)
     hue = colorsys.rgb_to_hls(*(int(water[i:i + 2], 16) / 255 for i in (1, 3, 5)))[0] * 360
     assert hue == pytest.approx(240, abs=3)
@@ -1406,7 +1451,8 @@ CONTAINERS = {
                         'COLOR_VAR', 'COLOR_EXP_LOG', 'COLOR_EXP_OFF', 'COLOR_MIN',
                         'OPACITY_VAR', 'OPACITY_EXP_LOG', 'OPACITY_EXP_OFF', 'OPACITY_MIN',
                         'SHAPE_VAR', 'FILL_VAR'],
-    '#colour_controls': ['CANVAS', 'WATER', 'LAND', 'BORDER', 'GRATICULE', 'COLOR_SCHEME'],
+    '#colour_controls': ['CANVAS', 'BORDER', 'GRATICULE', 'WATER_H', 'WATER_S', 'WATER_L',
+                         'LAND_H', 'LAND_S', 'LAND_L', 'COLOR_SCHEME'],
 }
 VIEW_WIDTHS = ('map_view', 'hist1_view', 'hist2_view', 'hist3_view', 'heat_view')
 
@@ -1514,7 +1560,7 @@ def test_the_chart_reports_the_width_it_was_drawn_with():
 
 
 def test_a_dropdown_picks_the_colour_scale():
-    """It fills the sixth cell of the colours' two rows of three."""
+    """It has the last of the colours' four rows to itself."""
     scheme = next(p for p in load_template()['params'] if p['name'] == 'COLOR_SCHEME')
     assert scheme['value'] == 'turbo'
     assert scheme['bind'] == {
