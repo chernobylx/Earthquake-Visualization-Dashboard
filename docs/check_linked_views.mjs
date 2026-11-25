@@ -490,6 +490,28 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
       await set(view, { [`${exp}_OFF`]: false, [`${exp}_LOG`]: 0 });
     }
   }
+  { // The colour floor: how far down its scheme the colour scale starts. It
+    // opens at 0.2, leaving out the darkest fifth; at 0 the lowest quake is
+    // darker, further up it is lighter, and at 1 every quake has one colour.
+    const floor = spec.params.find(p => p.name === 'COLOR_MIN');
+    if (!floor) fail('there is no colour floor');
+    else {
+      if (floor.value !== 0.2 || floor.bind.min !== 0 || floor.bind.max !== 1 || floor.bind.step !== 0.01) fail(`the colour floor opens at ${floor.value} and runs from ${floor.bind.min} to ${floor.bind.max} by ${floor.bind.step}`);
+      const shades = () => points().map(p => brightness(p.fill)).filter(Number.isFinite);
+      const seen = {};
+      await set(view, { COLOR_VAR: 'mag', COLOR_SCHEME: 'magma' });
+      for (const at of [0.2, 0, 0.6, 1]) {
+        await set(view, { COLOR_MIN: at });
+        if (points().length !== ROWS || !shades().length) fail(`a colour floor of ${at} left no quake coloured`);
+        seen[at] = { darkest: Math.min(...shades()), kinds: new Set(shades().map(s => s.toFixed(3))).size };
+      }
+      if (!(seen[0].darkest < seen[0.2].darkest && seen[0.2].darkest < seen[0.6].darkest))
+        fail(`the darkest quake's brightness is ${seen[0].darkest.toFixed(1)}, ${seen[0.2].darkest.toFixed(1)} and ${seen[0.6].darkest.toFixed(1)} at a colour floor of 0, 0.2 and 0.6: it should rise`);
+      if (seen[1].kinds !== 1 || seen[0.2].kinds < 2) fail(`at a colour floor of 1 the quakes have ${seen[1].kinds} colours, and ${seen[0.2].kinds} at 0.2`);
+      await set(view, { COLOR_MIN: 0.2 });
+      say(`colour floor: the darkest quake's brightness is ${seen[0].darkest.toFixed(1)} at 0, ${seen[0.2].darkest.toFixed(1)} at 0.2 and ${seen[0.6].darkest.toFixed(1)} at 0.6; one colour at 1`);
+    }
+  }
   say(`contrast sliders run from 0.001 to 10 in powers of ten; with the box ticked every point has size ${flat.size}, colour ${flat.brightness}, opacity ${flat.opacity}`);
   // A legend still reads in the variable's own units: depths, not offsets.
   await set(view, { SIZE_VAR: 'depth', COLOR_VAR: 'depth', OPACITY_VAR: 'depth' });
@@ -996,6 +1018,12 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   if (cellFills() === before) fail('colour contrast did not change the heatmap');
   await set(view, { COLOR_EXP_LOG: 0, COLOR_SCHEME: 'viridis' });
   if (cellFills() === before) fail('the colour scheme did not change the heatmap');
+  // And their floor.
+  const floored = cellFills();
+  await set(view, { COLOR_MIN: 0 });
+  if (cellFills() === floored) fail('the colour floor did not change the heatmap');
+  await set(view, { COLOR_MIN: 0.2 });
+  if (cellFills() !== floored) fail('the colour floor back at 0.2 did not put the heatmap back');
   say(`heatmap colour: ${options.length} variables, each cell at the mean of its quakes; legend by magnitude reads ${read}`);
 }
 

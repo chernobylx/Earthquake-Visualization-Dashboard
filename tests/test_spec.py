@@ -576,7 +576,9 @@ def test_no_rows_is_empty(data):
 
 # `signal`, not `expr`: Vega-Lite 5.20 rejects an expr for a scheme's name and
 # passes a signal through to Vega, which takes one.
-RAMP = {'scheme': {'signal': 'COLOR_SCHEME'}, 'extent': [0.2, 1]}
+# The same for where along the scheme the scale starts: a number in Vega-Lite's
+# schema, a signal in what Vega takes.
+RAMP = {'scheme': {'signal': 'COLOR_SCHEME'}, 'extent': [{'signal': 'COLOR_MIN'}, 1]}
 # A legend's ticks are labelled in the variable's own units; see the shifts.
 REAL_UNITS = "{0} ? format(datum.value + {0}, NUMBER_FORMAT) : datum.label"
 
@@ -585,14 +587,16 @@ def test_every_data_colour_uses_trimmed_magma_on_the_picked_variable():
     """One shared colour scale, one scheme, one legend title.
 
     The layers that colour by the picked variable share a scale and a single
-    legend, so they have to agree. Magma's darkest fifth is dropped because it
-    is close to the chart's #0e0435 background, and most quakes sit at the low
-    end of any variable: they would all but vanish at the black end.
+    legend, so they have to agree. As the chart opens, the scheme's darkest
+    fifth is left out: magma's is close to the chart's #0e0435 background, and
+    most quakes sit at the low end of any variable, so they would all but
+    vanish at the black end. A slider moves that floor.
     """
     # The scheme and how much of it is used: once, in the config, for every
     # scale that runs along a ramp -- `heatmap` is the ramp a rect is given.
     assert load_template()['config']['range'] == {'ramp': RAMP, 'heatmap': RAMP}
     assert json.dumps(load_template()['vconcat']).count('COLOR_SCHEME') == 0
+    assert json.dumps(load_template()['vconcat']).count('COLOR_MIN') == 0
     colours = []
     for node in nodes(load_template()):
         colour = node.get('encoding', {}).get('color')
@@ -700,6 +704,27 @@ def test_sliders_set_the_floor_of_size_and_of_opacity():
         # Last in its column of the Points block, under the contrast's slider
         # and box.
         assert names.index(name) == names.index(above) + 1
+
+
+def test_a_slider_sets_how_far_down_its_scheme_the_colour_scale_starts():
+    """The colour's floor, as size and opacity have theirs: the share of the
+    scheme left out at its dark end. It opens at 0.2, where it was fixed before
+    there was a slider, and goes down to 0, the whole scheme. At 1 every quake
+    has the scheme's last colour. The heatmap's cells and the histograms' bars
+    follow, since every colour scale takes its range from the one place.
+    """
+    spec = load_template()
+    params = {p['name']: p for p in spec['params']}
+    names = [p['name'] for p in spec['params']]
+    assert params['COLOR_MIN']['value'] == 0.2
+    assert params['COLOR_MIN']['bind'] == {
+        'input': 'range', 'name': 'Colour floor', 'min': 0, 'max': 1, 'step': 0.01,
+        'element': '#point_controls'}
+    # Last in the colour's column of the Points block, as the other floors are
+    # in theirs.
+    assert names.index('COLOR_MIN') == names.index('COLOR_EXP') + 1
+    for ramp in spec['config']['range'].values():
+        assert ramp['extent'] == [{'signal': 'COLOR_MIN'}, 1]
 
 
 def test_a_picker_chooses_what_sets_each_points_shape():
@@ -1360,7 +1385,7 @@ def test_a_heatmap_cell_says_what_it_holds():
 # histograms' and the heatmap's fill column by column, two rows deep, so the
 # members of a pair sit one above the other at any width. The points' fill
 # four rows deep: a picker, its contrast, the box that turns the contrast off
-# and, for size and opacity, its floor.
+# and its floor.
 CONTAINERS = {
     '#map_controls': ['PROJECTION', 'zoom_log', 'rotate0_deg', 'rotate0_min',
                       'rotate1_deg', 'rotate1_min', 'rotate2_deg'],
@@ -1370,7 +1395,7 @@ CONTAINERS = {
     '#heat_controls': ['HEAT_X', 'heat_x_bins', 'HEAT_Y', 'heat_y_bins', 'HEAT_COLOR', 'CELL_METRIC',
                        'HEAT_X_LOG', 'HEAT_Y_LOG'],
     '#point_controls': ['SIZE_VAR', 'SIZE_EXP_LOG', 'SIZE_EXP_OFF', 'SIZE_MIN',
-                        'COLOR_VAR', 'COLOR_EXP_LOG', 'COLOR_EXP_OFF',
+                        'COLOR_VAR', 'COLOR_EXP_LOG', 'COLOR_EXP_OFF', 'COLOR_MIN',
                         'OPACITY_VAR', 'OPACITY_EXP_LOG', 'OPACITY_EXP_OFF', 'OPACITY_MIN',
                         'SHAPE_VAR', 'FILL_VAR'],
     '#colour_controls': ['CANVAS', 'WATER', 'LAND', 'BORDER', 'GRATICULE', 'COLOR_SCHEME'],

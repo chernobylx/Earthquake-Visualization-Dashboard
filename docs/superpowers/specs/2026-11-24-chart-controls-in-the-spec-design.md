@@ -575,3 +575,20 @@ above where they differ.
     `docs/check_layout.mjs` moves each slider to both ends and ticks each box in
     the browser at four window widths, and counts the sizes, colours and
     opacities the quakes are drawn in.
+26. **A floor for colour.** Jonathan: "Allow the color scale to go below .2." Every
+    colour scale took the scheme from 0.2 of the way along it to its end, a number
+    written in `config.range`. That number is now a param, `COLOR_MIN`, bound to a
+    "Colour floor" slider from 0 to 1 that opens at 0.2, and the two ramps in
+    `config.range` read it: `"extent": [{"signal": "COLOR_MIN"}, 1]`. A signal
+    there is outside Vega-Lite's schema, as the scheme's name beside it already
+    was; Vega takes both.
+    *My calls:* "allow" read as a control that can be taken below 0.2, not as a
+    new fixed number, so the chart opens as it did; the slider fills the empty
+    fourth cell of the colour's column, where size and opacity have their floors;
+    it runs up to 1 as they do, where every quake has the scheme's last colour.
+    The heatmap's cells and the histograms' bars follow it, since they take their
+    ramp from the same place.
+    *How it was checked:* the headless check reads the darkest quake's brightness
+    at a floor of 0, 0.2 and 0.6 and counts one colour at 1, and sees the heatmap
+    change and change back; the layout check moves the slider to both ends in the
+    browser at four widths.

@@ -103,7 +103,9 @@ reads from -3 to 1, for a contrast of 0.001 to 10, and opens at 0, a contrast of
 each is a "No contrast" box that overrides it: ticked, the contrast is 0 and every point
 is drawn alike. Under the size and the opacity contrast is a floor slider, from 0 to 1: how
 opaque the faintest point is, and how large the smallest is as a share of the largest
-point's area. Opacity opens at 0.01 and size at 0.3. Size, colour and opacity take any numeric field but latitude and longitude; a
+point's area. Opacity opens at 0.01 and size at 0.3. Colour has a floor too: the share of
+its scheme left out at the dark end. It opens at 0.2 and goes down to 0, the whole scheme;
+the heatmap's cells and the histograms' bars follow it. Size, colour and opacity take any numeric field but latitude and longitude; a
 histogram or a heatmap axis takes time or any numeric field. A point's shape shows
 `tsunami`, `alert` or `is_sig`. The chart opens with size by magnitude, colour by `mmi`
 on the turbo scale, opacity by `cdi`, shape by `alert` and fill by `sig`. The fill picker takes

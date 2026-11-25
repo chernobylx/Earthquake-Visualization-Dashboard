@@ -105,7 +105,7 @@ const POINTS = `(() => {
   return JSON.stringify({ n: marks.length, narrowest: Math.min(...widths), widest: Math.max(...widths), faintest: Math.min(...faint) });
 })()`;
 // The points' controls, each with the box of the label and input Vega drew.
-const POINT_CONTROLS = ['SIZE_VAR', 'SIZE_EXP_LOG', 'SIZE_EXP_OFF', 'SIZE_MIN', 'COLOR_VAR', 'COLOR_EXP_LOG', 'COLOR_EXP_OFF',
+const POINT_CONTROLS = ['SIZE_VAR', 'SIZE_EXP_LOG', 'SIZE_EXP_OFF', 'SIZE_MIN', 'COLOR_VAR', 'COLOR_EXP_LOG', 'COLOR_EXP_OFF', 'COLOR_MIN',
   'OPACITY_VAR', 'OPACITY_EXP_LOG', 'OPACITY_EXP_OFF', 'OPACITY_MIN', 'SHAPE_VAR', 'FILL_VAR'];
 // How many different sizes, colours and opacities the quakes are drawn in, and
 // how solid a contrast's slider is drawn. A point's width depends on its shape
@@ -194,7 +194,7 @@ try {
     const missing = POINT_CONTROLS.filter(name => !grid.at[name]);
     if (missing.length) fail(`the points' controls lack ${missing.join(', ')}`);
     else {
-      const columns = [['SIZE_VAR', 'SIZE_EXP_LOG', 'SIZE_EXP_OFF', 'SIZE_MIN'], ['COLOR_VAR', 'COLOR_EXP_LOG', 'COLOR_EXP_OFF'], ['OPACITY_VAR', 'OPACITY_EXP_LOG', 'OPACITY_EXP_OFF', 'OPACITY_MIN'], ['SHAPE_VAR', 'FILL_VAR']];
+      const columns = [['SIZE_VAR', 'SIZE_EXP_LOG', 'SIZE_EXP_OFF', 'SIZE_MIN'], ['COLOR_VAR', 'COLOR_EXP_LOG', 'COLOR_EXP_OFF', 'COLOR_MIN'], ['OPACITY_VAR', 'OPACITY_EXP_LOG', 'OPACITY_EXP_OFF', 'OPACITY_MIN'], ['SHAPE_VAR', 'FILL_VAR']];
       columns.forEach((column, i) => {
         const [head, ...under] = column.map(name => grid.at[name]);
         if (head[1] !== grid.at.SIZE_VAR[1]) fail(`${column[0]} is not on the top row of the points' controls`);
@@ -320,6 +320,22 @@ try {
       const back = JSON.parse(await page.evalJs(KINDS));
       if (back[channel] !== varied[channel]) fail(`${box} unticked and the slider back at 0: ${back[channel]} ${channel.toLowerCase()}s, where there were ${varied[channel]}`);
       console.log(`  ${width} px: ${channel} contrast: ${varied[channel]} kinds at 10^0, ${spread[channel]} at 10^1, ${flat[channel]} with the box ticked`);
+    }
+    // The colour floor, to both ends: at 1 every quake has the scheme's last
+    // colour, and neither end moves a plot.
+    if (!(await page.evalJs(`!!document.querySelector('input[type="range"][name="COLOR_MIN"]')`))) fail('there is no COLOR_MIN slider');
+    else {
+      const colours = {};
+      for (const value of [0, 1, 0.2]) {
+        await page.evalJs(slide('COLOR_MIN', value));
+        await sleep(2000);
+        const after = JSON.parse(await page.evalJs(DRAWN));
+        if (after.past > 0) fail(`COLOR_MIN = ${value}: "${after.what}" is drawn ${after.past} px outside the chart`);
+        if (after.plots.join(' ') !== before.plots.join(' ')) fail(`COLOR_MIN = ${value} moved a plot: ${before.plots.join(' ')} -> ${after.plots.join(' ')}`);
+        colours[value] = JSON.parse(await page.evalJs(KINDS)).COLOR;
+      }
+      if (!(colours[1] === 1 && colours[0] > 1 && colours[0.2] === varied.COLOR)) fail(`the quakes are drawn in ${colours[0]}, ${colours[1]} and ${colours[0.2]} colours at a colour floor of 0, 1 and 0.2; there were ${varied.COLOR}`);
+      console.log(`  ${width} px: colour floor: ${colours[0]} colours at 0, ${colours[1]} at 1, ${colours[0.2]} at 0.2`);
     }
   }
 } finally {
