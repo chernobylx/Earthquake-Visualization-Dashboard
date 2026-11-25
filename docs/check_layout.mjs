@@ -189,6 +189,10 @@ try {
       if (after.past > 0) fail(`${name} = ${label}: "${after.what}" is drawn ${after.past} px outside the chart`);
       if (after.plots.join(' ') !== before.plots.join(' ')) fail(`${name} = ${label} moved a plot: ${before.plots.join(' ')} -> ${after.plots.join(' ')}`);
     }
+    // On an axis that has a logarithm to draw: time ignores its box. Felt
+    // reports run from zero into the thousands, so its labels are the widest.
+    await page.evalJs(pick('HEAT_X', 'Felt reports'));
+    await page.evalJs(pick('HEAT_Y', 'Felt reports'));
     for (const name of TICKS) {
       if (!(await page.evalJs(`!!document.querySelector('input[type="checkbox"][name="${name}"]')`))) { fail(`there is no ${name} box`); continue; }
       await page.evalJs(tick(name));
