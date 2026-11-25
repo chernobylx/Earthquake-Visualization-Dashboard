@@ -16,10 +16,11 @@
 // stranded below the chart's last line. Nothing may move, and nothing drawn
 // may fall outside the chart.
 //
-// And it reads where the points' controls landed. They fill a grid three rows
-// deep, and only size and opacity have a third control, so a floor slider is
-// under its own contrast slider only if the stylesheet starts each column
-// where it should.
+// And it reads where the points' controls landed. They fill a grid four rows
+// deep: a picker, its contrast slider, the box that turns the contrast off and
+// its floor. Shape has only a second picker, so each column is as it should be
+// only if the stylesheet starts it where it should. It moves each contrast
+// slider and ticks each box, and counts what the quakes are drawn in.
 //
 // And the page around the chart: the nav is a rail down the left side, and the
 // catalog's status stands in the Query card's banner.
@@ -297,15 +298,24 @@ try {
       };
       // A readout that widened with its number would shorten the track under
       // the hand that is dragging it: "-1" is two characters and "-0.3" four.
+      // What the page's own slider says, not what this check asked of it: a
+      // slider told to go past its end stops there without complaint.
+      const reads = () => page.evalJs(`(() => { const s = document.querySelector('input[type="range"][name="${slider}"]'); return [s.min, s.max, s.step, s.value].join(' '); })()`);
+      if (!(await reads()).startsWith('-1 1 0.1 ')) fail(`${slider} runs "${await reads()}" (min, max, step, value), not from -1 to 1 by 0.1`);
       const tracks = [];
       for (const value of [-1, -0.3, 1]) {
         await page.evalJs(slide(slider, value));
         await sleep(2000);
         await unmoved(`${slider} = ${value}`);
+        if (+(await reads()).split(' ')[3] !== value) fail(`${slider} slid to ${value} reads ${(await reads()).split(' ')[3]}`);
         tracks.push(+(await page.evalJs(`document.querySelector('input[type="range"][name="${slider}"]').getBoundingClientRect().width`)));
       }
       if (Math.max(...tracks) - Math.min(...tracks) > 0.5) fail(`${slider}'s track is ${tracks.map(t => t.toFixed(1)).join(', ')} px long at -1, -0.3 and 1`);
       const spread = JSON.parse(await page.evalJs(KINDS));
+      // The box, ticked with the slider at 0, where the quakes differ most: a
+      // contrast of 10 has already drawn most of them alike.
+      await page.evalJs(slide(slider, 0));
+      await sleep(2000);
       await page.evalJs(tick(box));
       await sleep(2000);
       const flat = JSON.parse(await page.evalJs(KINDS));
@@ -314,6 +324,11 @@ try {
       const most = channel === 'SIZE' ? 4 : 1;
       if (!(flat.n > 0 && flat[channel] <= most && varied[channel] > most)) fail(`${box} ticked: the quakes are drawn in ${flat[channel]} ${channel.toLowerCase()}s, and in ${varied[channel]} with the slider at 0`);
       if (!(flat.solid[channel] < 1 && spread.solid[channel] === 1)) fail(`${box} ticked: its slider is drawn at ${flat.solid[channel]} of solid, and at ${spread.solid[channel]} unticked`);
+      // And while it is ticked the slider changes nothing.
+      await page.evalJs(slide(slider, 1));
+      await sleep(2000);
+      const held = JSON.parse(await page.evalJs(KINDS));
+      if (held[channel] !== flat[channel]) fail(`${box} ticked: moving the slider to 1 changed the quakes from ${flat[channel]} ${channel.toLowerCase()}s to ${held[channel]}`);
       await page.evalJs(tick(box));
       await page.evalJs(slide(slider, 0));
       await sleep(2000);
