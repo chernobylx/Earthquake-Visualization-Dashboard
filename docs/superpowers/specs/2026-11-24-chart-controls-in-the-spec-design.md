@@ -539,3 +539,16 @@ above where they differ.
     as text. `docs/check_brush.mjs` is new: it drags the mouse over the map and a
     histogram in the browser, because the map brush depends on every layer reading
     one dataset and that is what batch 2 rearranged.
+24. **Fill always, or never.** Jonathan: "Add always and none as options for point
+    fill." The fill picker now offers "Always" and "None" ahead of the two booleans
+    and the nine numbers. Neither reads a column: a param, `fillFixed`, is 1 for
+    `always`, 0 for `none` and null for a variable, and `fill_level` and
+    `outline_level` take it before they look at the data. This is the "all filled"
+    option item 13 left out.
+    *My calls:* "Always" draws every quake as a boolean draws a true one, solid
+    with no outline, and not as a number draws its highest value, solid inside an
+    outline; "None" draws every quake as a false one. The two come first in the
+    list, fixed choices before variables. The chart still opens on `sig`.
+    *How it was checked:* the headless check sets each and reads every point's fill
+    and outline opacity; in the browser, picking each in the dropdown put all 467
+    points at fill 1 and outline 0, then at fill 0 and outline 1.

@@ -628,12 +628,25 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
 { // The fill picker. By a boolean, a quake is filled where it is true and an
   // outline where it is false. By a number, every quake keeps its outline and
   // its fill runs from nothing at the lowest value to solid at the highest.
+  // "Always" fills every quake and "None" leaves every one an outline.
   const view = await open(compiled, FLAT);
   const points = () => items(view, 'map_points');
   const offered = spec.params.find(p => p.name === 'FILL_VAR').bind.options;
-  if (offered.length !== 11) fail(`the fill picker offers ${offered.join(', ')}`);
+  const FIXED = { always: [1, 0], none: [0, 1] }, FLAGS = ['tsunami', 'is_sig'];
+  const numbers = offered.filter(v => !(v in FIXED) && !FLAGS.includes(v));
+  if (offered.length !== 13 || numbers.length !== 9) fail(`the fill picker offers ${offered.join(', ')}`);
   const said = [];
-  for (const variable of ['tsunami', 'is_sig']) {
+  // The two that read no column: every quake alike, in the colour it had.
+  for (const [variable, [fill, outline]] of Object.entries(FIXED)) {
+    if (!offered.includes(variable)) { fail(`the fill picker does not offer ${variable}`); continue; }
+    await set(view, { FILL_VAR: variable });
+    if (points().length !== ROWS) fail(`fill ${variable} drew ${points().length} of ${ROWS} quakes`);
+    const off = points().filter(p => p.fillOpacity !== fill || p.strokeOpacity !== outline);
+    if (off.length) fail(`fill ${variable}: ${off.length} quakes are not at fill ${fill} and outline ${outline}; one is at ${off[0].fillOpacity} and ${off[0].strokeOpacity}`);
+    if (points().some(p => p.stroke !== p.fill || p.strokeWidth !== 1.5)) fail(`fill ${variable}: a point's outline is not its fill colour at 1.5 px`);
+    said.push(`${variable} ${points().length - off.length} of ${ROWS} at fill ${fill}, outline ${outline}`);
+  }
+  for (const variable of FLAGS) {
     await set(view, { FILL_VAR: variable });
     if (points().length !== ROWS) fail(`fill by ${variable} drew ${points().length} of ${ROWS} quakes`);
     const filled = points().filter(p => p.fillOpacity === 1 && p.strokeOpacity === 0);
@@ -658,13 +671,13 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
     return blank.length;
   };
   let blanks = 0;
-  for (const variable of offered.slice(2)) {
+  for (const variable of numbers) {
     await set(view, { FILL_VAR: variable });
     if (points().length !== ROWS) fail(`fill by ${variable} drew ${points().length} of ${ROWS} quakes`);
     if (points().some(p => p.strokeOpacity !== 1 || p.stroke !== p.fill || p.strokeWidth !== 1.5)) fail(`fill by ${variable}: a quake has lost its 1.5 px outline`);
     blanks += inStep(variable, p => p.fillOpacity, 0, 1, 'fill opacity');
   }
-  said.push(`${offered.length - 2} numbers each run the fill from 0 to 1 (${blanks} blank values left unfilled)`);
+  said.push(`${numbers.length} numbers each run the fill from 0 to 1 (${blanks} blank values left unfilled)`);
   // Recoloured, the outlines follow.
   await set(view, { COLOR_VAR: 'depth', COLOR_SCHEME: 'viridis', COLOR_EXP: 2.5 });
   if (points().some(p => p.stroke !== p.fill)) fail('after recolouring, a point\'s outline and fill differ');

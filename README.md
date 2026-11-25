@@ -107,7 +107,8 @@ histogram or a heatmap axis takes time or any numeric field. A point's shape sho
 on the turbo scale, opacity by `cdi`, shape by `alert` and fill by `sig`. The fill picker takes
 either kind: by `tsunami` or `is_sig` a point is filled where it is true and an outline
 in the same colour where it is false; by a numeric field every point keeps its outline
-and its fill runs from clear at the field's lowest value to solid at its highest. The points' size, colour,
+and its fill runs from clear at the field's lowest value to solid at its highest. Two more
+choices read no field: "Always" fills every point and "None" leaves every one an outline. The points' size, colour,
 shape and opacity legends are stacked beside the map. A histogram's brush keeps its place when you change its
 variable or its bin count. Each histogram opens with the number of bins the
 [Freedman–Diaconis rule](https://en.wikipedia.org/wiki/Freedman%E2%80%93Diaconis_rule)

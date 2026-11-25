@@ -710,6 +710,8 @@ def test_a_picker_chooses_how_much_of_each_point_is_filled():
     """By a boolean, a quake is filled where it is true and an outline where
     it is false. By a number, every quake has its outline and the fill's
     opacity runs from nothing at the variable's lowest to solid at its highest.
+    "Always" draws every quake as a boolean draws a true one and "None" as it
+    draws a false one, whatever the data says.
 
     Vega-Lite's `filled` belongs to the whole mark, not to a point, so every
     point carries a fill and an outline in the same colour and the two
@@ -721,11 +723,14 @@ def test_a_picker_chooses_how_much_of_each_point_is_filled():
     assert params['FILL_VAR']['value'] == 'sig'
     assert params['FILL_VAR']['bind'] == {
         'input': 'select', 'name': 'Point fill', 'element': '#point_controls',
-        'options': ['tsunami', 'is_sig', *POINT_VARS],
-        'labels': ['Tsunami', 'Significant', *POINT_LABELS]}
+        'options': ['always', 'none', 'tsunami', 'is_sig', *POINT_VARS],
+        'labels': ['Always', 'None', 'Tsunami', 'Significant', *POINT_LABELS]}
     # Straight after the shape picker, so it sits under it in the fourth column.
     names = [p['name'] for p in spec['params']]
     assert names.index('FILL_VAR') == names.index('SHAPE_VAR') + 1
+    # The two that read no column: a fill level of their own, or null.
+    assert params['fillFixed']['expr'] == "FILL_VAR === 'always' ? 1 : FILL_VAR === 'none' ? 0 : null"
+    assert names.index('fillFixed') > names.index('FILL_VAR')
     assert params['fillByFlag']['expr'] == "FILL_VAR === 'tsunami' || FILL_VAR === 'is_sig'"
     assert params['fillExtent']['expr'] == "extent(pluck(data('eq'), FILL_VAR))"
     assert params['fillSpan']['expr'] == '(fillExtent[1] - fillExtent[0]) || 1'
@@ -733,10 +738,13 @@ def test_a_picker_chooses_how_much_of_each_point_is_filled():
     calculated = {t.get('as'): t.get('calculate') for t in unit['transform']}
     # How solid the fill is, from 0 to 1. A quake with no value has no fill.
     assert calculated['fill_level'] == (
+        'isValid(fillFixed) ? fillFixed : '
         'fillByFlag ? (datum[FILL_VAR] === true ? 1 : 0) : '
         'isValid(datum[FILL_VAR]) ? (datum[FILL_VAR] - fillExtent[0]) / fillSpan : 0')
-    # And the outline: only the unfilled ones by a boolean, every one by a number.
-    assert calculated['outline_level'] == 'fillByFlag && datum[FILL_VAR] === true ? 0 : 1'
+    # And the outline: only the unfilled ones by a boolean, every one by a
+    # number, none of them for "Always" and all of them for "None".
+    assert calculated['outline_level'] == (
+        'isValid(fillFixed) ? 1 - fillFixed : fillByFlag && datum[FILL_VAR] === true ? 0 : 1')
     enc = unit['encoding']
     # The outline is the colour over again: same test, same field, same scale,
     # and no second legend for it.

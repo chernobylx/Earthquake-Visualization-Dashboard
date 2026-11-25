@@ -222,8 +222,8 @@
         "input": "select",
         "name": "Point fill",
         "element": "#point_controls",
-        "options": ["tsunami", "is_sig", "mag", "depth", "sig", "cdi", "felt", "mmi", "mag_sig", "pager_sig", "dyfi_sig"],
-        "labels": ["Tsunami", "Significant", "Magnitude", "Depth", "Significance", "CDI", "Felt reports", "MMI", "Mag sig", "Pager sig", "DYFI sig"]
+        "options": ["always", "none", "tsunami", "is_sig", "mag", "depth", "sig", "cdi", "felt", "mmi", "mag_sig", "pager_sig", "dyfi_sig"],
+        "labels": ["Always", "None", "Tsunami", "Significant", "Magnitude", "Depth", "Significance", "CDI", "Felt reports", "MMI", "Mag sig", "Pager sig", "DYFI sig"]
       }
     },
     {
@@ -348,6 +348,7 @@
     {"name": "colourShift", "expr": "colourFloor < 0 ? floor(colourFloor / colourFloorUnit) * colourFloorUnit : 0"},
     {"name": "heatColourFloorUnit", "expr": "pow(10, floor(log(abs(heatColourFloor)) / LN10))"},
     {"name": "heatColourShift", "expr": "HEAT_COLOR === 'time' ? heatColourFloor : heatColourFloor < 0 ? floor(heatColourFloor / heatColourFloorUnit) * heatColourFloorUnit : 0"},
+    {"name": "fillFixed", "expr": "FILL_VAR === 'always' ? 1 : FILL_VAR === 'none' ? 0 : null"},
     {"name": "fillByFlag", "expr": "FILL_VAR === 'tsunami' || FILL_VAR === 'is_sig'"},
     {"name": "fillExtent", "expr": "extent(pluck(data('eq'), FILL_VAR))"},
     {"name": "fillSpan", "expr": "(fillExtent[1] - fillExtent[0]) || 1"},
@@ -533,10 +534,10 @@
                   "as": "shape_value"
                 },
                 {
-                  "calculate": "fillByFlag ? (datum[FILL_VAR] === true ? 1 : 0) : isValid(datum[FILL_VAR]) ? (datum[FILL_VAR] - fillExtent[0]) / fillSpan : 0",
+                  "calculate": "isValid(fillFixed) ? fillFixed : fillByFlag ? (datum[FILL_VAR] === true ? 1 : 0) : isValid(datum[FILL_VAR]) ? (datum[FILL_VAR] - fillExtent[0]) / fillSpan : 0",
                   "as": "fill_level"
                 },
-                {"calculate": "fillByFlag && datum[FILL_VAR] === true ? 0 : 1", "as": "outline_level"}
+                {"calculate": "isValid(fillFixed) ? 1 - fillFixed : fillByFlag && datum[FILL_VAR] === true ? 0 : 1", "as": "outline_level"}
               ],
               "params": [{"name": "BRUSH_MAP", "select": {"type": "interval"}}],
               "mark": {"type": "point", "filled": true, "strokeWidth": 1.5, "cursor": "pointer"},
