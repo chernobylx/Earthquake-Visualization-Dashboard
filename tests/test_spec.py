@@ -438,6 +438,27 @@ def test_every_variable_a_picker_offers_has_a_label():
             assert labels.get(option), f'{name} offers {option}, which has no axis or legend title'
 
 
+def test_no_picker_moves_a_plot():
+    """The chart keeps the size it was first drawn at, and the page's controls
+    are placed from where the plots were measured. So a legend or an axis that
+    changes with a picker must not push anything: each has room set aside.
+    """
+    spec = load_template()
+    top = spec['vconcat'][0]
+    # The heatmap starts a fixed 200 px right of the map: the legends' column
+    # and the heatmap's own axis go in between.
+    assert (top['bounds'], top['spacing']) == ('flush', 200)
+    # ...so a legend is kept to the column: a long title is cut short.
+    assert spec['config']['legend'] == {'titleLimit': 112, 'labelLimit': 80}
+    # And the four point legends are kept above the histograms: at most a
+    # handful of sizes and opacities. The colour bar is left at its own length;
+    # shortened, it labelled the raw ends of its range, not round numbers.
+    enc = layer(spec, 'map_points')['encoding']
+    assert enc['size']['legend']['tickCount'] == 4
+    assert enc['opacity']['legend']['tickCount'] == 4
+    assert 'gradientLength' not in enc['color']['condition']['legend']
+
+
 def test_the_chart_is_a_top_row_over_the_histograms():
     """The map and the heatmap side by side, and under them the histograms,
     which are then free to be wider than the map.
@@ -830,10 +851,11 @@ def test_the_map_controls_are_drawn_under_the_map():
     """
     spec = load_template()
     # The gap under the map: room for the camera's two-row strip on the left
-    # and, beside it, for the heatmap's controls. Vega measures it from the
-    # bottom of the top row, which the heatmap's axis and the legends push
-    # about 40 px below the map, so the gap comes to some 160 px.
-    assert spec['spacing'] == 120
+    # and, beside it, for the heatmap's controls. Measured from the top of the
+    # map, not from the bottom of whatever hangs lowest in the top row: with
+    # flush bounds the histograms start 560 px down, 160 px under the 400 px
+    # map, however tall the legends beside it grow.
+    assert (spec['bounds'], spec['spacing']) == ('flush', 560)
     # The heatmap is as tall as the map beside it; its controls go underneath.
     assert layer(spec, 'heat_view')['height'] == 400
 

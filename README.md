@@ -108,8 +108,9 @@ beside them by their controls and the colours. Vega-Lite cannot size a concatena
 to its container, so the page measures the room and the server writes the widths into the
 spec: the first chart is drawn from a guess and redrawn once to fit, and a window resize
 redraws it again. Like any new spec, that clears the brushes, so a control never causes
-one: a picker that lengthens a legend leaves the chart a few pixels over or under until
-the next resize or the next rows.
+one. Nor does a control move a plot: the legends and the heatmap's axis have room set
+aside, so the histograms and the heatmap stay where they were drawn whatever a picker
+does to a legend.
 
 New rows from the table rebuild the chart, which clears any brushes but keeps every
 control where you left it; sorting the table changes nothing the chart draws, so it

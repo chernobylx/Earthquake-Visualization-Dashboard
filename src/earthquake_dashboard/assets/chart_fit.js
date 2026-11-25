@@ -9,10 +9,11 @@
    or the legends change enough to matter.
 
    A redraw is a new spec, which clears the brushes, so it may follow only a
-   window resize or a chart that has just been drawn -- never a control. A
-   control can change how wide the chart draws, by relabelling an axis or a
-   legend; the chart is then left a little over or under its well until the
-   next resize or the next rows.
+   window resize or a chart that has just been drawn -- never a control.
+   The template sets room aside for the legends and the heatmap's axis, so a
+   control that relabels one moves no plot and should not change how wide the
+   chart draws; if one ever did, the chart would be left a little over or
+   under its well until the next resize or the next rows.
 
    It also tells the stylesheet where each view was drawn, so the groups of
    controls around and over the chart line up with the view each one changes.

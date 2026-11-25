@@ -10,6 +10,12 @@
 // right edge while the histograms were sized as if they ended at the chart's,
 // and they sat on the histograms' controls.
 //
+// It also moves the pickers that change a legend's height. The chart keeps the
+// size it was first drawn at, so if a taller legend pushed the histograms down
+// the bottom axis ran off the end of it, and a shorter one left the colours
+// stranded below the chart's last line. Nothing may move, and nothing drawn
+// may fall outside the chart.
+//
 // Env overrides: CHROME, BASE (app url), WIDTHS (window widths, comma separated).
 import { openPage, sleep } from './cdp.mjs';
 
@@ -28,6 +34,27 @@ const MEASURE = `(() => {
   const all = {}; for (const s of ${JSON.stringify([...OVER, ...PLOTS, '.linked-views svg'])}) all[s] = box(s);
   return JSON.stringify({ boxes: all, scrolls: well.scrollWidth - well.clientWidth });
 })()`;
+
+// Where the plots are and how far any text reaches past the chart's edges.
+const DRAWN = `(() => {
+  const svg = document.querySelector('.linked-views svg'), box = svg.getBoundingClientRect();
+  let past = 0, what = '';
+  for (const t of svg.querySelectorAll('text')) {
+    const r = t.getBoundingClientRect();
+    const out = Math.max(box.left - r.left, box.top - r.top, r.right - box.right, r.bottom - box.bottom);
+    if (out > past) { past = out; what = t.textContent; }
+  }
+  const plots = ${JSON.stringify(PLOTS)}.map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round).join(','); });
+  return JSON.stringify({ past: Math.round(past), what, plots });
+})()`;
+const pick = (name, label) => `(() => {
+  const s = document.querySelector('select[name="${name}"]');
+  s.value = [...s.options].find(o => o.textContent.trim() === '${label}').value;
+  s.dispatchEvent(new Event('change', { bubbles: true }));
+  return true;
+})()`;
+// A taller shape legend; a shorter size legend; a longer size legend.
+const PICKS = [['SHAPE_VAR', 'Alert'], ['SIZE_VAR', 'Pager sig'], ['SIZE_VAR', 'Felt reports'], ['OPACITY_VAR', 'DYFI sig']];
 
 const failures = [];
 const page = await openPage({ port: 9334, width: WIDTHS[0], height: 1000, scale: 1 });
@@ -69,6 +96,16 @@ try {
     if (Math.abs(colours[0] - beside[2] - 18) > 2) fail(`the colours are ${colours[0] - beside[2]} px from the histogram controls, not 18`);
     console.log(`  ${width} px: chart ${chart[2] - chart[0]} wide; colours ${colours[0] - beside[2]} px clear of the histogram controls, `
       + `${chart[2] - colours[2]} px from the chart's right edge and ${chart[3] - colours[3]} px from its bottom`);
+
+    const before = JSON.parse(await page.evalJs(DRAWN));
+    if (before.past > 0) fail(`"${before.what}" is drawn ${before.past} px outside the chart`);
+    for (const [name, label] of PICKS) {
+      await page.evalJs(pick(name, label));
+      await sleep(2000);
+      const after = JSON.parse(await page.evalJs(DRAWN));
+      if (after.past > 0) fail(`${name} = ${label}: "${after.what}" is drawn ${after.past} px outside the chart`);
+      if (after.plots.join(' ') !== before.plots.join(' ')) fail(`${name} = ${label} moved a plot: ${before.plots.join(' ')} -> ${after.plots.join(' ')}`);
+    }
   }
 } finally {
   page.close();

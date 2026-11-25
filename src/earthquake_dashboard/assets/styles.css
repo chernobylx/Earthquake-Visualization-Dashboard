@@ -607,9 +607,10 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
 .over-map { margin-left: var(--map-left); width: var(--map-width); }
 
 /* Everything else is laid over the chart. It is one SVG, so nothing can be put
-   inside it; the template leaves room instead -- a 160 px gap under the map
-   (the left column's "spacing"), and a heatmap only as tall as the map, with
-   the space under it empty -- and these are positioned into that room. */
+   inside it; the template leaves room instead -- the histograms start a
+   fixed 560 px below the top of the 400 px map, whatever hangs beside it,
+   and the heatmap is only as tall as the map, with the space under it
+   empty -- and these are positioned into that room. */
 .chart-stage { position: relative; }
 .chart-stage > :not(.linked-views) { position: absolute; }
 

@@ -341,6 +341,18 @@ above where they differ.
     *My calls:* shape opens on `tsunami`, the first listed; a boolean reads yes or no;
     short names in the dropdowns ("Mag sig", "Pager sig", "DYFI sig") so they fit their
     110 px, with full titles on axes and legends; a value outside the domain (an alert
-    that is not a PAGER level) is drawn as a circle. The fourth legend makes the
-    legends taller than the map, which pushes the histograms down about 50 px, and
-    30 px more when shape is by alert; left as it is.
+    that is not a PAGER level) is drawn as a circle.
+12. **No picker moves a plot.** The rows were spaced from the bottom of whatever hung
+    lowest in the top row, and the heatmap from the right of the widest legend. A
+    picker that changed a legend therefore moved the histograms up or down and the
+    heatmap sideways, while the SVG kept its first size and the controls their first
+    places: the bottom axis title was cut off and the heatmap's legend ran off the
+    right. The fourth legend made it happen on every shape pick, but size by
+    significance already did it. Both concatenations now use flush bounds with fixed
+    spacing: the histograms start 560 px below the top of the map and the heatmap
+    200 px right of it. The legends are kept to that room: titles are cut at 112 px
+    and the size and opacity legends show about four entries. `docs/check_layout.mjs`
+    moves the pickers in a browser and fails if a plot moves or anything is drawn
+    outside the chart; `docs/check_linked_views.mjs` tries every option of every
+    dropdown. *My call*, found by the review of item 11. A shorter colour bar was
+    tried and dropped: it labelled the raw ends of its range.

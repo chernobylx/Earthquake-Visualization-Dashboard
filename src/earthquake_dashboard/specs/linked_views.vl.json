@@ -15,6 +15,7 @@
       "gridColor": {"expr": "GRATICULE"},
       "tickColor": {"expr": "GRATICULE"}
     },
+    "legend": {"titleLimit": 112, "labelLimit": 80},
     "padding": 10,
     "font": "monospace",
     "autosize": "pad",
@@ -340,10 +341,13 @@
       "expr": "HEAT_Y === 'time' ? sequence(0, 1 + 1e-9, 0.2) : sequence((ceil(heatYExtent[0] / heatYTickStep - 1e-9) * heatYTickStep - heatYExtent[0]) / heatYSpan, 1 + 1e-9, heatYTickStep / heatYSpan)"
     }
   ],
-  "spacing": 120,
+  "bounds": "flush",
+  "spacing": 560,
   "vconcat": [
     {
       "description": "Map and heatmap",
+      "bounds": "flush",
+      "spacing": 200,
       "resolve": {
         "scale": {"opacity": "independent"},
         "legend": {"color": "independent", "size": "independent", "shape": "independent"}
@@ -475,13 +479,13 @@
                   "field": "size_value",
                   "type": "quantitative",
                   "scale": {"type": "pow", "exponent": {"expr": "SIZE_EXP"}},
-                  "legend": {"title": {"signal": "VAR_LABEL[SIZE_VAR]"}, "labelExpr": "sizeShift ? format(datum.value + sizeShift, '.4~g') : datum.label"}
+                  "legend": {"title": {"signal": "VAR_LABEL[SIZE_VAR]"}, "tickCount": 4, "labelExpr": "sizeShift ? format(datum.value + sizeShift, '.4~g') : datum.label"}
                 },
                 "opacity": {
                   "field": "opacity_value",
                   "type": "quantitative",
                   "scale": {"type": "pow", "exponent": {"expr": "OPACITY_EXP"}, "range": [0.01, 1]},
-                  "legend": {"title": {"signal": "VAR_LABEL[OPACITY_VAR]"}, "labelExpr": "opacityShift ? format(datum.value + opacityShift, '.4~g') : datum.label"}
+                  "legend": {"title": {"signal": "VAR_LABEL[OPACITY_VAR]"}, "tickCount": 4, "labelExpr": "opacityShift ? format(datum.value + opacityShift, '.4~g') : datum.label"}
                 },
                 "color": {
                   "condition": {

@@ -292,6 +292,46 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
     width = now;
   }
   say(`controls that change the chart's drawn width by more than 8 px: ${resizers.join(', ') || 'none'}`);
+  // The chart keeps the size it was first drawn at, and the page places its
+  // controls from where the plots were. So no picker may move a plot: not by
+  // a taller legend pushing the histograms down, nor a wider one the heatmap.
+  // Each plot's own corner, not its bounds: an axis may grow into its margin.
+  const spots = () => {
+    const out = [];
+    (function down(mark, ox, oy) {
+      for (const item of mark.items || []) {
+        const [x, y] = mark.marktype === 'group' ? [ox + (item.x || 0), oy + (item.y || 0)] : [ox, oy];
+        if (mark.marktype === 'group' && /^(map|heat|hist[123])_view_group$/.test(mark.name || '')) out.push(`${mark.name} ${x.toFixed(0)},${y.toFixed(0)}`);
+        for (const child of item.items || []) down(child, x, y);
+      }
+    })(view.scenegraph().root, 0, 0);
+    return out.join(' | ');
+  };
+  // The point legends' column, from its top to the bottom of the lowest: it
+  // has to end above the histograms, 560 px below the top of the map.
+  const legendsBottom = () => {
+    let bottom = 0;
+    walk(view.scenegraph().root, n => {
+      if (n.role === 'legend') for (const legend of n.items) if (texts(legend, 'legend-title')[0] !== 'Quakes per cell') bottom = Math.max(bottom, legend.bounds.y2);
+    });
+    return bottom;
+  };
+  let tallest = 0;
+  const movers = [];
+  for (const param of bound.filter(p => p.bind.input === 'select' && p.name !== 'PROJECTION')) {
+    const home = param.value;
+    for (const option of param.bind.options) {
+      await set(view, { [param.name]: home });
+      const was = spots();
+      await set(view, { [param.name]: option });
+      if (spots() !== was) movers.push(`${param.name} = ${option}`);
+      tallest = Math.max(tallest, legendsBottom());
+    }
+    await set(view, { [param.name]: home });
+  }
+  if (movers.length) fail(`these picks moved a plot: ${movers.join(', ')}`);
+  if (!(tallest > 300 && tallest < 540)) fail(`the point legends reach ${tallest.toFixed(0)} px down; the histograms start at 560`);
+  say(`no option of ${bound.filter(p => p.bind.input === 'select' && p.name !== 'PROJECTION').length} dropdowns moves a plot; the point legends reach ${tallest.toFixed(0)} px down at most`);
   say(`${bound.length} controls moved with ${stores.length} brushes set: ` +
       (culprits.length ? `${culprits.join(', ')} changed a brush` : 'every brush kept its selection'));
   for (const name of culprits) fail(`moving ${name} changed a brush's selection`);
