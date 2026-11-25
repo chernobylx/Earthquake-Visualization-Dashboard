@@ -34,7 +34,10 @@ try {
   for (const width of WIDTHS) {
     await page.S('Emulation.setDeviceMetricsOverride', { width, height: 1000, deviceScaleFactor: 1, mobile: false });
     // Not awaited: Chrome does not always answer Page.navigate, though the
-    // page loads. The chart appearing is the evidence that it did.
+    // page loads. The chart appearing is the evidence that it did. Through a
+    // blank page first, so that it is this width's chart and not the last's.
+    page.goto('about:blank').catch(() => {});
+    await page.waitFor(`location.href === 'about:blank'`, 'a blank page', 30000);
     page.goto(`${BASE}/dashboard`).catch(() => {});
     await sleep(1000);
     await page.waitFor(`location.pathname === '/dashboard' && document.querySelector('.linked-views svg .hist3_view_group')`,
