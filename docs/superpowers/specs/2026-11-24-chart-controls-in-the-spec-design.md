@@ -479,6 +479,9 @@ above where they differ.
     round values in a range are counted from its two ends by rank in the 1-2-5
     series; the first version guessed from the range's width, a factor of ten, and
     so gave `mmi` and `cdi`, 0 to 8, uneven ticks though 0, 1, 2 and 5 lie in it.
+    Each step of the count is a param of its own, per axis and per end of the
+    range (`heatXLowAbs`, `…Decade`, `…Lead`, `…Rank`, `…IsRound`), because an
+    expression cannot name a value and the count was unreadable written as one.
     Where labels crowd, Vega drops every other one; the ticks and grid lines stay.
 22. **The nav down the left side.** Jonathan: "Move the nav bar to the left side of the
     screen. Place the catalog live indicator and earthquakes loaded readout to the

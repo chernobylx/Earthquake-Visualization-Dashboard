@@ -947,18 +947,6 @@ def unlog(t: str) -> str:
     return f'({t} < 0 ? -1 : 1) * (exp(abs({t})) - 1)'
 
 
-def round_rank(v: str) -> str:
-    """How many of 1, 2, 5, 10, 20, 50... are no greater than `v`."""
-    lead = f'{v} / pow(10, floor(log({v}) / LN10 + 1e-9))'
-    return (f'{v} < 1 ? 0 : 3 * floor(log({v}) / LN10 + 1e-9) + '
-            f'({lead} >= 5 ? 3 : {lead} >= 2 ? 2 : 1)')
-
-
-def is_round(v: str) -> str:
-    lead = f'{v} / pow(10, floor(log({v}) / LN10 + 1e-9))'
-    return f'({v} >= 1 && ({lead} === 1 || {lead} === 2 || {lead} === 5) ? 1 : 0)'
-
-
 def test_a_box_puts_each_heatmap_axis_on_a_log_scale():
     """Bins of equal width in sign(v) * log(1 + |v|): most of these variables
     have zeros, and depth is handed over negative, so a plain logarithm would
@@ -995,12 +983,29 @@ def test_a_box_puts_each_heatmap_axis_on_a_log_scale():
         round_ = f'heat{upper}Round'
         inside = f'datum.value >= {lo} - 1e-9 && datum.value <= {lo} + {reach} + 1e-9'
         low, high, count = f'heat{upper}LowRank', f'heat{upper}HighRank', f'heat{upper}RoundCount'
-        assert params[low]['expr'] == round_rank(f'abs({ext}[0])')
-        assert params[high]['expr'] == round_rank(f'abs({ext}[1])')
+        # Each end of the range, by its distance from zero. An expression can
+        # name nothing of its own, so each step is a param the next one reads:
+        # the end's power of ten, its leading digits, how many of 1, 2, 5, 10,
+        # 20, 50... are no greater than it, and whether it is one of them.
+        for end, at in (('Low', 0), ('High', 1)):
+            size, decade, lead = (f'heat{upper}{end}{part}' for part in ('Abs', 'Decade', 'Lead'))
+            assert params[size]['expr'] == f'abs({ext}[{at}])'
+            assert params[decade]['expr'] == f'floor(log({size}) / LN10 + 1e-9)'
+            assert params[lead]['expr'] == f'{size} / pow(10, {decade})'
+            assert params[f'heat{upper}{end}Rank']['expr'] == (
+                f'{size} < 1 ? 0 : 3 * {decade} + ({lead} >= 5 ? 3 : {lead} >= 2 ? 2 : 1)')
+            assert params[f'heat{upper}{end}IsRound']['expr'] == (
+                f'{size} >= 1 && ({lead} === 1 || {lead} === 2 || {lead} === 5)')
         # All above zero, all below, or either side of it, where zero is one more.
+        # An end that is itself round is one the difference in ranks leaves out.
         assert params[count]['expr'] == (
-            f"{ext}[0] > 0 ? {high} - {low} + {is_round(f'abs({ext}[0])')} : "
-            f"{ext}[1] < 0 ? {low} - {high} + {is_round(f'abs({ext}[1])')} : {low} + {high} + 1")
+            f"{ext}[0] > 0 ? {high} - {low} + (heat{upper}LowIsRound ? 1 : 0) : "
+            f"{ext}[1] < 0 ? {low} - {high} + (heat{upper}HighIsRound ? 1 : 0) : {low} + {high} + 1")
+        # A param reads only the ones above it, which is the order Vega needs.
+        order = [p['name'] for p in spec['params']]
+        steps = [f'heat{upper}{end}{part}' for end in ('Low', 'High')
+                 for part in ('Abs', 'Decade', 'Lead', 'Rank', 'IsRound')]
+        assert sorted(steps + [count, round_], key=order.index) == steps + [count, round_]
         assert params[round_]['expr'] == f'{log} && {count} >= 3'
         assert params[f'heat{upper}Ticks']['expr'].startswith(
             f"{var} === 'time' ? sequence(0, 1 + 1e-9, 0.2) : {round_} ? LOG_TICKS : "
