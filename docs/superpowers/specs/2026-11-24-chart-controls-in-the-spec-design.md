@@ -356,3 +356,13 @@ above where they differ.
     outside the chart; `docs/check_linked_views.mjs` tries every option of every
     dropdown. *My call*, found by the review of item 11. A shorter colour bar was
     tried and dropped: it labelled the raw ends of its range.
+13. **A fill picker.** Jonathan: "Add a dropdown that binds either of the booleans to
+    the filled property of the points." A fifth point picker, under the shape picker,
+    over `tsunami` and `is_sig`: a quake is filled where the picked one is true and an
+    outline where it is false. Vega-Lite's `filled` belongs to the whole mark, so
+    every point carries a fill and a 1.5 px outline in one colour (a `stroke` channel
+    that repeats the colour channel, with no legend) and `fillOpacity` and
+    `strokeOpacity` decide which shows; the brush's fade halves whichever that is.
+    *My calls:* it opens on `is_sig`, since shape opens on `tsunami`; a blank counts
+    as false; there is no legend for it, and no "all filled" option, which the request
+    did not list. This ends "filled by default for now" from item 11.

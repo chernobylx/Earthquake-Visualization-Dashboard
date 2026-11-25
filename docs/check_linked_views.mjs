@@ -482,8 +482,8 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
     const used = [...shapes.values()].map(s => [...s][0]);
     if (new Set(used).size !== shapes.size || shapes.size !== levels.length)
       fail(`shape by ${variable}: ${shapes.size} levels (${[...shapes.keys()].join(', ')}) drawn in ${new Set(used).size} shapes (${used.join(', ')})`);
-    // Filled, in the colour its colour variable gives it: not an outline.
-    if (points().some(p => !p.fill || p.fill === 'transparent' || p.stroke)) fail(`shape by ${variable}: a point is hollow or outlined`);
+    // Every one has a colour to be filled or outlined in.
+    if (points().some(p => !p.fill || p.fill === 'transparent')) fail(`shape by ${variable}: a point has no colour`);
     // The legend names the variable and lists its levels in their own order,
     // in a colour that shows on the canvas.
     let labels = null, fills = [];
@@ -505,6 +505,33 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
     said.push(`${variable}: ${[...shapes].map(([l, s]) => `${l} ${[...s][0]}`).join(', ')}`);
   }
   say(`point shape: ${said.join(' | ')}`);
+}
+
+{ // The fill picker: a quake is filled where the picked boolean is true and
+  // an outline where it is false. Every point carries both, in one colour, and
+  // the two opacities decide which shows.
+  const view = await open(compiled, FLAT);
+  const points = () => items(view, 'map_points');
+  const said = [];
+  for (const variable of spec.params.find(p => p.name === 'FILL_VAR').bind.options) {
+    await set(view, { FILL_VAR: variable });
+    if (points().length !== ROWS) fail(`fill by ${variable} drew ${points().length} of ${ROWS} quakes`);
+    const filled = points().filter(p => p.fillOpacity === 1 && p.strokeOpacity === 0);
+    const hollow = points().filter(p => p.fillOpacity === 0 && p.strokeOpacity === 1);
+    const wanted = spec.datasets.eq.filter(r => r[variable] === true).length;
+    if (filled.length !== wanted || hollow.length !== ROWS - wanted)
+      fail(`fill by ${variable}: ${filled.length} filled and ${hollow.length} hollow; ${wanted} of ${ROWS} quakes are true`);
+    if (filled.some(p => p.datum[variable] !== true) || hollow.some(p => p.datum[variable] === true)) fail(`fill by ${variable}: the wrong quakes are filled`);
+    // An outline in the colour the fill would have been, and wide enough to see.
+    if (hollow.some(p => p.stroke !== p.fill || p.strokeWidth !== 1.5))
+      fail(`fill by ${variable}: a hollow point's outline is ${hollow[0].stroke} at ${hollow[0].strokeWidth} px; its fill colour is ${hollow[0].fill}`);
+    said.push(`${variable} ${filled.length} filled, ${hollow.length} hollow`);
+  }
+  if (said.length !== 2) fail(`the fill picker offers ${said.length} variables, not the two booleans`);
+  // Recoloured, the outlines follow.
+  await set(view, { COLOR_VAR: 'depth', COLOR_SCHEME: 'viridis', COLOR_EXP: 2.5 });
+  if (points().some(p => p.stroke !== p.fill)) fail('after recolouring, a point\'s outline and fill differ');
+  say(`point fill: ${said.join(' | ')}`);
 }
 
 { // The three histograms: any variable, any bin count, each with its own brush.
@@ -615,11 +642,15 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   const coloured = items(view, 'map_points').filter(i => i.fill !== 'grey').length;
   say(`time brush over the middle third: ${coloured} of ${ROWS} map points coloured`);
   if (coloured !== inside) fail(`a time brush holding ${inside} quakes coloured ${coloured} map points`);
-  // A point outside the brush is grey and half as opaque; one inside is neither.
-  const faded = items(view, 'map_points').filter(i => i.fillOpacity === 0.5);
-  if (faded.length !== ROWS - inside || faded.some(i => i.fill !== 'grey'))
+  // A point outside the brush is grey and half as opaque; one inside is
+  // neither. Its strength is its fill's if it is filled, its outline's if not.
+  const strength = i => i.fillOpacity + i.strokeOpacity;
+  const faded = items(view, 'map_points').filter(i => strength(i) === 0.5);
+  if (faded.length !== ROWS - inside || faded.some(i => i.fill !== 'grey' || i.stroke !== 'grey'))
     fail(`${faded.length} points are at half opacity; ${ROWS - inside} are outside the brush`);
-  if (items(view, 'map_points').some(i => i.fill !== 'grey' && i.fillOpacity !== 1)) fail('a point inside the brush is faded');
+  if (items(view, 'map_points').some(i => i.fill !== 'grey' && strength(i) !== 1)) fail('a point inside the brush is faded');
+  const kinds = new Set(items(view, 'map_points').map(i => `${i.fillOpacity}/${i.strokeOpacity}`));
+  if (!['1/0', '0/1', '0.5/0', '0/0.5'].every(k => kinds.has(k)) || kinds.size !== 4) fail(`filled and hollow points, inside and outside the brush, have opacities ${[...kinds].join(' ')}`);
 }
 
 { // With nothing brushed and every quake in view, each coloured layer holds
