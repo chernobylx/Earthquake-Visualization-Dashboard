@@ -1023,8 +1023,10 @@ def test_contrast_is_measured_from_the_bottom_of_a_range_below_zero():
     for name in ('hist1_filtered', 'hist2_filtered', 'hist3_filtered'):
         calculated = {t.get('as'): t.get('calculate') for t in layer(spec, name)['transform']}
         assert calculated['color_value'] == 'isValid(datum[COLOR_VAR]) ? datum[COLOR_VAR] - colourShift : null'
-    # The heatmap's cells have their own variable, and so their own offset. A
-    # time is offset by the first one, so that contrast has something to work on.
+    # The heatmap's cells have their own variable, and so their own offset; a
+    # time is offset by the first one. The cells take no contrast now, and on
+    # their linear scale the offset changes no colour. It stays because the
+    # legend and the tooltip add it back.
     assert params['heatColourFloor']['expr'] == "extent(pluck(data('eq'), HEAT_COLOR))[0] || 0"
     assert params['heatColourCeil']['expr'] == "extent(pluck(data('eq'), HEAT_COLOR))[1] || 0"
     assert params['heatColourShift']['expr'] == (
