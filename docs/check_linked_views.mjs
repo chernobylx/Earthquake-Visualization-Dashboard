@@ -175,7 +175,28 @@ function axes(view, name) {
   let group;
   walk(view.scenegraph().root, n => { if (n.marktype === 'group' && n.name === `${name}_group`) group = n; });
   if (!group) throw new Error(`no view named ${name}`);
-  return { titles: texts(group, 'axis-title'), labels: texts(group, 'axis-label') };
+  // A log axis is handed every round tick there is and blanks the ones outside its range.
+  return { titles: texts(group, 'axis-title'), labels: texts(group, 'axis-label').filter(l => l !== '') };
+}
+
+/** What one axis of the view called `name` draws: the values at its visible
+ *  ticks and grid lines, and its visible labels. `orient` is bottom or left. */
+function axisOf(view, name, orient) {
+  let group;
+  walk(view.scenegraph().root, n => { if (n.marktype === 'group' && n.name === `${name}_group`) group = n; });
+  const out = { ticks: [], grid: [], labels: [], hidden: 0 };
+  walk(group, n => {
+    if (n.role !== 'axis') return;
+    for (const axis of n.items) {
+      if (axis.orient !== orient) continue;
+      walk(axis, m => {
+        const into = { 'axis-tick': out.ticks, 'axis-grid': out.grid }[m.role];
+        if (into) for (const i of m.items) { if (i.opacity === 0) out.hidden++; else into.push(i.datum.value); }
+        if (m.role === 'axis-label') for (const i of m.items) if (i.opacity !== 0 && i.text !== '') out.labels.push(String(i.text));
+      });
+    }
+  });
+  return out;
 }
 
 /** The compiled spec's layer names, and the dataset each one's marks read. */
@@ -982,20 +1003,50 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
     if (![x0, x1, y0, y1].every((v, i) => close(v, want[i]))) { fail(`a log cell reads ${cell.tooltip.X} and ${cell.tooltip.Y}; its edges are at ${want.map(v => v.toPrecision(4)).join(', ')}`); break; }
     tips++;
   }
-  // Six evenly spaced ticks, each reading the value it stands at: from the
-  // lowest to the highest, and further apart in value the further along.
+  // Round ticks: 0, then 1, 2 and 5 times each power of ten, either side of
+  // zero -- every one inside the axis's range and none outside it, each with
+  // its tick and its grid line. Worked out here from the rows.
+  const round = [0]; for (let k = 0; k < 8; k++) for (const c of [1, 2, 5]) round.push(c * 10 ** k, -c * 10 ** k);
+  const within = v => { const xs = rows.map(r => r[v]).filter(x => x != null), [lo, hi] = [Math.min(...xs), Math.max(...xs)]; return round.filter(c => c >= lo && c <= hi).sort((a, b) => a - b); };
+  const number = l => asNumber(l.replace(/,/g, ''));
+  const plot = name => { let g; walk(view.scenegraph().root, n => { if (n.marktype === 'group' && n.name === `${name}_group`) g = n.items[0]; }); return g; };
+  const seen = [];
+  for (const [x, y] of [['felt', 'depth'], ['lat', 'sig'], ['dyfi_sig', 'lon'], ['pager_sig', 'felt']]) {
+    await set(view, { HEAT_X: x, HEAT_Y: y, HEAT_X_LOG: true, HEAT_Y_LOG: true });
+    for (const [variable, orient] of [[x, 'bottom'], [y, 'left']]) {
+      const axis = axisOf(view, 'heat_view', orient), want = within(variable);
+      const at = values => JSON.stringify(values.map(t => Math.round(U(t) * 1e6) / 1e6).sort((a, b) => a - b));
+      if (at(axis.ticks) !== JSON.stringify(want) || at(axis.grid) !== JSON.stringify(want))
+        fail(`a log axis for ${variable} has ticks at ${at(axis.ticks)} and grid lines at ${at(axis.grid)}; the round values in its range are ${want.join(' ')}`);
+      const read = axis.labels.map(number);
+      if (read.length < 3 || read.some(v => !want.includes(v)) || new Set(read).size !== read.length) fail(`a log axis for ${variable} is labelled ${axis.labels.join(' ')}; the round values in its range are ${want.join(' ')}`);
+      if (!axis.hidden) fail(`a log axis for ${variable} hides no tick outside its range`);
+      if (orient === 'bottom') seen.push(`${variable} ${axis.labels.join(' ')}`);
+    }
+    // The cells are where they were binned: each a slice of the plot.
+    const { width, height } = plot('heat_view');
+    const astray = items(view, 'heat_all').filter(c => Math.abs(c.x - c.datum.heat_x0 * width) > 1e-6 || Math.abs(c.y - (1 - c.datum.heat_y1) * height) > 1e-6
+      || Math.abs(c.width - width / 12) > 1e-6 || Math.abs(c.height - height / 8) > 1e-6);
+    if (astray.length) fail(`on log axes ${astray.length} ${x} by ${y} cells are not drawn where they were binned`);
+  }
+  // An axis spanning less than a factor of ten has too few round values: six
+  // evenly spaced ticks instead, each reading the value it stands at.
+  await set(view, { HEAT_X: 'mag', HEAT_Y: 'time' });
+  const narrow = axisOf(view, 'heat_view', 'bottom'), read = narrow.labels.map(number);
+  const mags = rows.map(r => r.mag).filter(v => v != null), stand = narrow.ticks.map(U).sort((a, b) => a - b);
+  const gaps = stand.slice(1).map((v, i) => v - stand[i]);
+  // Six ticks from the lowest to the highest, further apart in value the
+  // further along. At this width Vega may drop every other label for room.
+  if (stand.length !== 6 || Math.abs(stand[0] - Math.min(...mags)) > 1e-6 || Math.abs(stand[5] - Math.max(...mags)) > 1e-6 || gaps.some((g, i) => !(g > 0) || (i && !(g > gaps[i - 1]))))
+    fail(`a log axis for magnitude, ${Math.min(...mags)} to ${Math.max(...mags)}, has ticks at ${stand.map(v => v.toFixed(2)).join(' ')}`);
+  if (read.length < 3 || read.some(v => !stand.some(t => Math.abs(t - v) < 0.006))) fail(`a log axis for magnitude with ticks at ${stand.map(v => v.toFixed(2)).join(' ')} is labelled ${narrow.labels.join(' ')}`);
   await set(view, { HEAT_X: 'felt', HEAT_Y: 'time' });
-  const read = axes(view, 'heat_view').labels.map(l => asNumber(l.replace(/,/g, ''))).filter(Number.isFinite);
-  const felt = rows.map(r => r.felt).filter(v => v != null);
-  const gaps = read.slice(1).map((v, i) => v - read[i]);
-  if (read.length !== 6 || read[0] !== Math.min(...felt) || read[5] !== Math.max(...felt) || gaps.some((g, i) => !(g > 0) || (i && !(g > gaps[i - 1]))))
-    fail(`a log axis for felt reports, ${Math.min(...felt)} to ${Math.max(...felt)}, is labelled ${read.join(' ')}`);
   // Time has no logarithm worth drawing: its box does nothing.
   const dated = drawn('heat_all');
   if (dated !== expected('felt', T, 12, 'time', same_, 8)) fail('with Log Y ticked, a time axis is not binned evenly in time');
   await set(view, { HEAT_X: 'depth', HEAT_Y: 'felt', HEAT_X_LOG: false, HEAT_Y_LOG: false });
   if (drawn('heat_all') !== linear) fail('unticking the log boxes did not bring the cells back');
-  say(`log axes: depth by felt reports binned evenly in log(1 + |v|), ${tips} tooltips at their cells' edges; felt reports ticks ${read.join(', ')}`);
+  say(`log axes: depth by felt reports binned evenly in log(1 + |v|), ${tips} tooltips at their cells' edges; round ticks ${seen.join(' | ')}; magnitude ${narrow.labels.join(' ')}`);
 }
 
 { // One quake, on log axes and coloured by time: nothing has any range.

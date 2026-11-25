@@ -10,6 +10,7 @@ so drops out of the brushes, and a spec that changes when nothing did.
 import colorsys
 import copy
 import json
+import math
 
 import pandas as pd
 import pytest
@@ -862,8 +863,10 @@ def test_the_heatmap_picks_both_axes_and_their_bins():
     for name in ('heat_all', 'heat_filtered'):
         unit = layer(spec, name)
         enc = unit['encoding']
-        assert [enc[c]['field'] for c in ('x', 'x2', 'y', 'y2')] == CELL
-        assert enc['x']['scale'] == enc['y']['scale'] == {'domain': [0, 1], 'nice': False}
+        # Binned from 0 to 1 along each axis; drawn where the axis puts that,
+        # which on a log axis is somewhere else. See the log axes' test.
+        assert [enc[c]['field'] for c in ('x', 'x2', 'y', 'y2')] == [
+            'heat_xa0', 'heat_xa1', 'heat_ya0', 'heat_ya1']
         assert aggregate_of(unit)['groupby'] == CELL
     text = json.dumps(spec)
     assert 'timeUnit' not in text and 'maxbins' not in text
@@ -937,11 +940,23 @@ def test_a_box_puts_each_heatmap_axis_on_a_log_scale():
     have zeros, and depth is handed over negative, so a plain logarithm would
     have nothing to say about most quakes. A time axis stays as it is.
 
-    The cells are still laid out from 0 to 1 along each axis, so the scale
-    under them never changes; only what a position stands for does.
+    The cells are still binned from 0 to 1 along each axis. A log axis is drawn
+    in the logarithm's own units, so that the scale can place round ticks -- 0,
+    1, 2, 5, 10, 20, 50 and so on, either side of zero -- which a Vega
+    expression cannot do, having no way to work on each member of a list. All
+    of them are handed to the axis; the scale clamps the ones outside the range
+    to its ends, where they are given no label, tick or grid line.
+
+    An axis spanning less than a factor of ten would have two round ticks or
+    fewer, so it keeps six evenly spaced ones, labelled with where they stand.
     """
     spec = load_template()
     params = {p['name']: p for p in spec['params']}
+    round_values = [c * 10 ** k for k in range(7) for c in (1, 2, 5)] + [10 ** 7]
+    assert round_values[:7] == [1, 2, 5, 10, 20, 50, 100]
+    ticks = [math.log(1 + c) for c in round_values]
+    assert params['LOG_TICKS']['value'] == pytest.approx([-t for t in reversed(ticks)] + [0] + ticks, abs=1e-12)
+    assert 'bind' not in params['LOG_TICKS']
     for axis, upper in (('x', 'X'), ('y', 'Y')):
         var, ext = f'HEAT_{upper}', f'heat{upper}Extent'
         log, lo, reach = f'heat{upper}Log', f'heat{upper}Lo', f'heat{upper}Reach'
@@ -951,9 +966,12 @@ def test_a_box_puts_each_heatmap_axis_on_a_log_scale():
         assert params[log]['expr'] == f"{var}_LOG && {var} !== 'time'"
         assert params[lo]['expr'] == f"{log} ? {symlog(ext + '[0]')} : {ext}[0]"
         assert params[reach]['expr'] == f"(({log} ? {symlog(ext + '[1]')} : {ext}[1]) - {lo}) || 1"
-        # Evenly spaced ticks, as a time axis has, each labelled with its value.
+        round_ = f'heat{upper}Round'
+        inside = f'datum.value >= {lo} - 1e-9 && datum.value <= {lo} + {reach} + 1e-9'
+        assert params[round_]['expr'] == f'{log} && {reach} >= LN10'
         assert params[f'heat{upper}Ticks']['expr'].startswith(
-            f"{var} === 'time' || {log} ? sequence(0, 1 + 1e-9, 0.2) : ")
+            f"{var} === 'time' ? sequence(0, 1 + 1e-9, 0.2) : {round_} ? LOG_TICKS : "
+            f"{log} ? sequence({lo}, {lo} + {reach} * (1 + 1e-9), {reach} / 5) : ")
         for name in ('heat_all', 'heat_filtered'):
             unit = layer(spec, name)
             calculated = {t.get('as'): t.get('calculate') for t in unit['transform']}
@@ -965,9 +983,21 @@ def test_a_box_puts_each_heatmap_axis_on_a_log_scale():
                 assert calculated[f'heat_{axis}v{edge}'] == f"{log} ? {unlog(at)} : {at}", name
                 assert f'datum.heat_{axis}v{edge}' in calculated[f'tip_{axis}']
             assert f'{ext}[0] + datum.heat_{axis}0' not in calculated[f'tip_{axis}']
-            label = unit['encoding'][axis]['axis']['labelExpr']
-            assert f"{var} === 'time' ? utcFormat(" in label and f" : {log} ? format(" in label
-            assert unlog(f'({lo} + datum.value * {reach})') in label
+            # Where the axis draws each edge: in the logarithm's units, or from 0 to 1.
+            for edge in '01':
+                assert calculated[f'heat_{axis}a{edge}'] == (
+                    f'{log} ? {lo} + datum.heat_{axis}{edge} * {reach} : datum.heat_{axis}{edge}')
+            enc = unit['encoding']
+            assert (enc[axis]['field'], enc[f'{axis}2']['field']) == (f'heat_{axis}a0', f'heat_{axis}a1')
+            assert enc[axis]['scale'] == {
+                'domain': {'expr': f'{log} ? [{lo}, {lo} + {reach}] : [0, 1]'}, 'nice': False, 'clamp': True}
+            guide = enc[axis]['axis']
+            assert guide['values'] == {'expr': f'heat{upper}Ticks'}
+            label = guide['labelExpr']
+            assert f"{var} === 'time' ? utcFormat(" in label
+            assert f" : {log} ? ({inside} ? format({unlog('datum.value')}, " in label and " : '') : format(" in label
+            hidden = {'condition': {'test': f'!{log} || ({inside})', 'value': 1}, 'value': 0}
+            assert guide['tickOpacity'] == guide['gridOpacity'] == hidden
 
 
 def test_colour_inputs_set_the_canvas_and_every_part_of_the_basemap():

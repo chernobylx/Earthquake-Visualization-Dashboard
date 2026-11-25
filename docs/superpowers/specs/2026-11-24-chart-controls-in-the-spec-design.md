@@ -465,3 +465,16 @@ above where they differ.
     without a second set of axis coordinates. A time axis ignores its box. The strip
     under the heatmap now runs to the chart's right edge, under the legends, so that
     four columns fit at 1200 px.
+21. **Round ticks on a log axis.** Asked whether to build them, Jonathan chose "Build
+    round ticks". A log axis is now drawn in the logarithm's own units: the cells are
+    still binned from 0 to 1, and two calculated fields per axis say where the axis
+    draws each edge, which is the same place. The scale under them is given every
+    round value there is as a literal list (`LOG_TICKS`: 0, and 1, 2 and 5 times each
+    power of ten to ten million, either side of zero), so the scale does the
+    arithmetic an expression cannot. It clamps the ones outside the range to its
+    ends, where they are given an empty label and no tick or grid line; Vega's
+    label thinning ignores an empty label. This replaces the evenly spaced ticks of
+    item 20. *My call:* an axis spanning less than a factor of ten (magnitude, 2.5 to
+    7.5) would have two round ticks or fewer, so it keeps the six evenly spaced
+    ones. Where labels crowd, Vega drops every other one; the ticks and grid lines
+    stay.
