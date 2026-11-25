@@ -11,6 +11,7 @@ import colorsys
 import copy
 import json
 import math
+import re
 
 import pandas as pd
 import pytest
@@ -108,6 +109,11 @@ def transforms_of(spec, name):
     return [t for view in lineage(spec, name) for t in view.get('transform', [])]
 
 
+def constants_of(spec):
+    """The named constants in the chart's config, by name."""
+    return {p['name']: p['value'] for p in spec['config']['params']}
+
+
 def rows_of(spec):
     return spec['datasets']['eq']
 
@@ -196,6 +202,48 @@ def test_what_every_view_reads_is_worked_out_once():
     assert json.dumps(spec['vconcat']).count('"name": "eq"') == 0
     for n in (1, 2, 3):
         assert 'transform' not in layer(spec, f'hist{n}_brush')
+
+
+# The numbers and formats the chart was tuned with, by the name each goes under.
+CONSTANTS = {
+    'EPS': 1e-9,                           # how near counts as equal
+    'NUMBER_FORMAT': '.4~g',               # a value in a label or a tooltip
+    'TICK_TARGET': 6,                      # about how many ticks an axis has
+    'MONTH_LABELS_OVER': 3.2e10,           # ms: a time axis longer than this names months
+    'HOUR_LABELS_UNDER': 4.4e8,            # ms: one shorter than this names hours
+    'TIP_TIME_FORMAT': '%Y-%m-%d %H:%M',   # a time in a tooltip
+    'COUNT_TICKS': [1, 10, 100, 1000, 10000],   # a log count axis
+    'LINEAR_COUNTS': 1e9,                  # the symlog constant that leaves counts linear
+    'HORIZON': {'orthographic': 0, 'gnomonic': 30, 'stereographic': -52},
+    'POINT_AREA': 361,                     # px squared: the largest point, 19 across
+}
+
+
+def test_the_numbers_the_chart_was_tuned_with_are_named_in_its_config():
+    """A tolerance written out 66 times can be changed in 65 of them. Each
+    such number has a name in the config's params -- constants: a value, and
+    nothing that binds or computes it -- and the chart's expressions read the
+    name. The two tables the expressions look things up in sit with them.
+    """
+    spec = load_template()
+    constants = {p['name']: p for p in spec['config']['params']}
+    assert all(set(p) == {'name', 'value'} for p in constants.values())
+    assert {name: constants[name]['value'] for name in CONSTANTS} == CONSTANTS
+    assert set(constants) == {*CONSTANTS, 'VAR_LABEL', 'LOG_TICKS'}
+    assert not set(constants) & {p['name'] for p in spec['params']}
+    body = json.dumps({key: value for key, value in spec.items() if key != 'config'})
+    for name in constants:
+        assert re.search(rf'\b{name}\b', body), f'{name} is never read'
+    for literal in ('1e-9', "'.4~g'", '3.2e10', '4.4e8', "'%Y-%m-%d %H:%M'",
+                    '[1, 10, 100, 1000, 10000]', '1e9', "'gnomonic'"):
+        assert literal not in body, literal
+    assert not re.search(r'\b361\b|Span / 6\b', body)
+    # How the line of text over the map is set is a style of the config's, too.
+    assert spec['config']['style']['readout'] == {
+        'x': 8, 'y': 14, 'align': 'left', 'baseline': 'middle', 'fontSize': 12}
+    assert layer(spec, 'map_readout')['mark'] == {
+        'type': 'text', 'style': 'readout', 'fill': {'expr': 'BORDER'},
+        'text': {'expr': "format(length(data('eq')), ',') + ' earthquakes'"}}
 
 
 def test_the_template_fetches_no_quake_data_of_its_own():
@@ -530,7 +578,7 @@ def test_no_rows_is_empty(data):
 # passes a signal through to Vega, which takes one.
 RAMP = {'scheme': {'signal': 'COLOR_SCHEME'}, 'extent': [0.2, 1]}
 # A legend's ticks are labelled in the variable's own units; see the shifts.
-REAL_UNITS = "{0} ? format(datum.value + {0}, '.4~g') : datum.label"
+REAL_UNITS = "{0} ? format(datum.value + {0}, NUMBER_FORMAT) : datum.label"
 
 
 def test_every_data_colour_uses_trimmed_magma_on_the_picked_variable():
@@ -601,7 +649,7 @@ def test_pickers_choose_what_drives_each_point():
     # From the lowest value drawn, not from zero: the floor is the smallest quake.
     assert enc['size']['scale'] == {
         'type': 'pow', 'zero': False, 'exponent': {'expr': 'SIZE_EXP'},
-        'range': [{'expr': 'SIZE_MIN * 361'}, 361]}
+        'range': [{'expr': 'SIZE_MIN * POINT_AREA'}, {'expr': 'POINT_AREA'}]}
     assert enc['opacity']['field'] == 'opacity_value'
     assert enc['opacity']['scale'] == {
         'type': 'pow', 'exponent': {'expr': 'OPACITY_EXP'}, 'range': [{'expr': 'OPACITY_MIN'}, 1]}
@@ -720,7 +768,7 @@ def test_the_outline_is_one_width():
 def test_every_variable_a_picker_offers_has_a_label():
     spec = load_template()
     params = {p['name']: p for p in spec['params']}
-    labels = params['VAR_LABEL']['value']
+    labels = constants_of(spec)['VAR_LABEL']
     for name in ('SIZE_VAR', 'COLOR_VAR', 'OPACITY_VAR', 'SHAPE_VAR', 'HIST1', 'HIST2', 'HIST3', 'HEAT_X', 'HEAT_Y'):
         for option in params[name]['bind']['options']:
             assert labels.get(option), f'{name} offers {option}, which has no axis or legend title'
@@ -865,12 +913,12 @@ def test_the_far_side_of_the_globe_is_cut_at_one_named_latitude():
     """
     spec = load_template()
     params = {p['name']: p for p in spec['params']}
-    assert params['horizonLat']['expr'] == (
-        "PROJECTION === 'orthographic' ? 0 : PROJECTION === 'gnomonic' ? 30 : "
-        "PROJECTION === 'stereographic' ? -52 : -90")
+    # All of the globe, unless the projection is one the config names a cutoff for.
+    assert params['horizonLat']['expr'] == 'isValid(HORIZON[PROJECTION]) ? HORIZON[PROJECTION] : -90'
+    assert constants_of(spec)['HORIZON'] == {'orthographic': 0, 'gnomonic': 30, 'stereographic': -52}
     cut = [unit['name'] for unit in units(spec) if {'filter': VISIBLE} in unit.get('transform', [])]
     assert cut == ['map_points', 'heat_filtered', 'hist1_filtered', 'hist2_filtered', 'hist3_filtered']
-    assert json.dumps(spec).count("PROJECTION === 'gnomonic'") == 1
+    assert json.dumps(spec).count('HORIZON[PROJECTION]') == 2
 
 
 def test_a_plain_axis_has_about_six_round_ticks():
@@ -881,8 +929,8 @@ def test_a_plain_axis_has_about_six_round_ticks():
     params = {p['name']: p for p in load_template()['params']}
     for stem in ('hist1', 'hist2', 'hist3', 'heatX', 'heatY'):
         base, ratio = f'{stem}TickBase', f'{stem}TickRatio'
-        assert params[base]['expr'] == f'pow(10, floor(log({stem}Span / 6) / LN10))'
-        assert params[ratio]['expr'] == f'{stem}Span / 6 / {base}'
+        assert params[base]['expr'] == f'pow(10, floor(log({stem}Span / TICK_TARGET) / LN10))'
+        assert params[ratio]['expr'] == f'{stem}Span / TICK_TARGET / {base}'
         assert params[f'{stem}TickStep']['expr'] == (
             f'({ratio} < 1.5 ? 1 : {ratio} < 3.5 ? 2 : {ratio} < 7.5 ? 5 : 10) * {base}')
 
@@ -930,8 +978,8 @@ def test_contrast_is_measured_from_the_bottom_of_a_range_below_zero():
     # ...and its tooltip reports the statistic in real units, a time as a time.
     assert calculated['tip_colour'] == (
         "CELL_METRIC + ' ' + VAR_LABEL[HEAT_COLOR] + ': ' + (HEAT_COLOR === 'time' ? "
-        "utcFormat(datum.cell_value + heatColourShift, '%Y-%m-%d %H:%M') : "
-        "format(datum.cell_value + heatColourShift, '.4~g'))")
+        "utcFormat(datum.cell_value + heatColourShift, TIP_TIME_FORMAT) : "
+        "format(datum.cell_value + heatColourShift, NUMBER_FORMAT))")
 
 
 def test_a_point_outside_a_brush_is_half_as_opaque():
@@ -1093,8 +1141,7 @@ def test_a_box_puts_each_heatmap_axis_on_a_log_scale():
     round_values = [c * 10 ** k for k in range(7) for c in (1, 2, 5)] + [10 ** 7]
     assert round_values[:7] == [1, 2, 5, 10, 20, 50, 100]
     ticks = [math.log(1 + c) for c in round_values]
-    assert params['LOG_TICKS']['value'] == pytest.approx([-t for t in reversed(ticks)] + [0] + ticks, abs=1e-12)
-    assert 'bind' not in params['LOG_TICKS']
+    assert constants_of(spec)['LOG_TICKS'] == pytest.approx([-t for t in reversed(ticks)] + [0] + ticks, abs=1e-12)
     for axis, upper in (('x', 'X'), ('y', 'Y')):
         var, ext = f'HEAT_{upper}', f'heat{upper}Extent'
         log, lo, reach = f'heat{upper}Log', f'heat{upper}Lo', f'heat{upper}Reach'
@@ -1105,7 +1152,7 @@ def test_a_box_puts_each_heatmap_axis_on_a_log_scale():
         assert params[lo]['expr'] == f"{log} ? {symlog(ext + '[0]')} : {ext}[0]"
         assert params[reach]['expr'] == f"(({log} ? {symlog(ext + '[1]')} : {ext}[1]) - {lo}) || 1"
         round_ = f'heat{upper}Round'
-        inside = f'datum.value >= {lo} - 1e-9 && datum.value <= {lo} + {reach} + 1e-9'
+        inside = f'datum.value >= {lo} - EPS && datum.value <= {lo} + {reach} + EPS'
         low, high, count = f'heat{upper}LowRank', f'heat{upper}HighRank', f'heat{upper}RoundCount'
         # Each end of the range, by its distance from zero. An expression can
         # name nothing of its own, so each step is a param the next one reads:
@@ -1114,7 +1161,7 @@ def test_a_box_puts_each_heatmap_axis_on_a_log_scale():
         for end, at in (('Low', 0), ('High', 1)):
             size, decade, lead = (f'heat{upper}{end}{part}' for part in ('Abs', 'Decade', 'Lead'))
             assert params[size]['expr'] == f'abs({ext}[{at}])'
-            assert params[decade]['expr'] == f'floor(log({size}) / LN10 + 1e-9)'
+            assert params[decade]['expr'] == f'floor(log({size}) / LN10 + EPS)'
             assert params[lead]['expr'] == f'{size} / pow(10, {decade})'
             assert params[f'heat{upper}{end}Rank']['expr'] == (
                 f'{size} < 1 ? 0 : 3 * {decade} + ({lead} >= 5 ? 3 : {lead} >= 2 ? 2 : 1)')
@@ -1132,8 +1179,8 @@ def test_a_box_puts_each_heatmap_axis_on_a_log_scale():
         assert sorted(steps + [count, round_], key=order.index) == steps + [count, round_]
         assert params[round_]['expr'] == f'{log} && {count} >= 3'
         assert params[f'heat{upper}Ticks']['expr'].startswith(
-            f"{var} === 'time' ? sequence(0, 1 + 1e-9, 0.2) : {round_} ? LOG_TICKS : "
-            f"{log} ? sequence({lo}, {lo} + {reach} * (1 + 1e-9), {reach} / 5) : ")
+            f"{var} === 'time' ? sequence(0, 1 + EPS, 0.2) : {round_} ? LOG_TICKS : "
+            f"{log} ? sequence({lo}, {lo} + {reach} * (1 + EPS), {reach} / 5) : ")
         for name in ('heat_all', 'heat_filtered'):
             unit = layer(spec, name)
             calculated = {t.get('as'): t.get('calculate') for t in unit['transform']}
@@ -1216,7 +1263,7 @@ def test_axes_follow_the_graticule_and_text_follows_the_borders():
     lines, text = {'expr': 'GRATICULE'}, {'expr': 'BORDER'}
     assert [config['axis'][k] for k in ('domainColor', 'gridColor', 'tickColor')] == [lines] * 3
     assert config['view']['stroke'] == lines
-    assert config['style'] == {'guide-label': {'fill': text}, 'guide-title': {'fill': text}}
+    assert (config['style']['guide-label'], config['style']['guide-title']) == ({'fill': text}, {'fill': text})
     assert config['title'] == {'color': text, 'subtitleColor': text}
     assert layer(spec, 'map_readout')['mark']['fill'] == text
 
@@ -1245,7 +1292,7 @@ def test_the_zoom_slider_is_logarithmic():
     assert params['zoom'] == {'name': 'zoom', 'expr': '100 * pow(2, zoom_log)'}
 
 
-COUNT_SCALE = {'type': 'symlog', 'constant': {'expr': 'LOG_COUNTS ? 1 : 1e9'}}
+COUNT_SCALE = {'type': 'symlog', 'constant': {'expr': 'LOG_COUNTS ? 1 : LINEAR_COUNTS'}}
 
 
 def test_a_checkbox_puts_every_histogram_on_log_counts():
