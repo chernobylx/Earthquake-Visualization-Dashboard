@@ -552,3 +552,24 @@ above where they differ.
     *How it was checked:* the headless check sets each and reads every point's fill
     and outline opacity; in the browser, picking each in the dropdown put all 467
     points at fill 1 and outline 0, then at fill 0 and outline 1.
+25. **Contrast in powers of ten, and a box for none.** Jonathan: "let's make the
+    contrast sliders be log scaled. So the contrast value is itself the result of
+    10^{slider value}. Let the slider run from -3 to 1 with step=0.1. Also include
+    checkboxes that override the sliders and set the contrast to 0 when checked."
+    Each of the three contrasts is now three params: a slider, `SIZE_EXP_LOG`, from
+    -3 to 1 and opening at 0; a box, `SIZE_EXP_OFF`; and `SIZE_EXP` itself, which
+    has no control and is `SIZE_EXP_OFF ? 0 : pow(10, SIZE_EXP_LOG)`. Every scale
+    still reads `SIZE_EXP`, so nothing downstream changed, the heatmap and the
+    histograms' bars sharing the colour contrast included. This follows `zoom_log`
+    and `zoom`.
+    *My calls:* the box is named "No contrast" and sits in a row of its own under
+    its slider, since a cell of the Points block is about 100 px wide and has no
+    room beside a slider. The block is four rows deep and 24 px taller. A ticked
+    box dims its slider, by a rule in the stylesheet. The readout beside a slider
+    shows the slider's value, the power, as `zoom_log`'s does: Vega prints it and
+    the spec cannot change what it prints.
+    *How it was checked:* the headless check moves each slider to five places and
+    compares the contrast with ten to that power, ticked and unticked;
+    `docs/check_layout.mjs` moves each slider to both ends and ticks each box in
+    the browser at four window widths, and counts the sizes, colours and
+    opacities the quakes are drawn in.

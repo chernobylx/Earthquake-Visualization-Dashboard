@@ -612,11 +612,19 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
     align-items: end;
 }
 .paired-controls .vega-bind { min-width: 0; padding: 0; }
-/* The points' are three deep: a picker, its contrast and its floor. Colour
-   has no floor, so the opacity picker is told to head a column of its own;
-   left to itself it would drop into the gap under the colour contrast. */
-#point_controls { grid-template-rows: repeat(3, auto); align-items: start; }
-#point_controls .vega-bind:has([name='OPACITY_VAR']) { grid-row: 1; }
+/* The points' are four deep: a picker, its contrast, the box that turns the
+   contrast off and its floor. Colour has no floor and shape has neither, so
+   each picker is told to head a column of its own; left to itself the opacity
+   picker would drop into the gap under the colour's box. */
+#point_controls { grid-template-rows: repeat(4, auto); align-items: start; }
+#point_controls .vega-bind:has([name='COLOR_VAR'], [name='OPACITY_VAR'], [name='SHAPE_VAR']) { grid-row: 1; }
+/* A box is one line, its name beside it, not a name over a control. */
+#point_controls .vega-bind:has(input[type='checkbox']) .vega-bind-name { grid-column: auto; }
+#point_controls .vega-bind:has(input[type='checkbox']) label { cursor: pointer; }
+/* Ticked, it overrides the slider over it, which is drawn as out of use. */
+#point_controls:has([name='SIZE_EXP_OFF']:checked) .vega-bind:has([name='SIZE_EXP_LOG']),
+#point_controls:has([name='COLOR_EXP_OFF']:checked) .vega-bind:has([name='COLOR_EXP_LOG']),
+#point_controls:has([name='OPACITY_EXP_OFF']:checked) .vega-bind:has([name='OPACITY_EXP_LOG']) { opacity: 0.4; }
 
 /* Over the chart, in the flow of the page: the points' controls, as wide as
    the map and over it. */

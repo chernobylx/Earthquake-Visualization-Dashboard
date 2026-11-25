@@ -634,16 +634,9 @@ def test_pickers_choose_what_drives_each_point():
         assert params[name]['value'] == default
         assert params[name]['bind']['options'] == POINT_VARS
         assert params[name]['bind']['labels'] == POINT_LABELS
-    # Under each picker, a slider for its scale's exponent: past 1 it spreads
-    # the top of the range apart, which is where the big quakes are.
-    for name, label in (('SIZE_EXP', 'Size'), ('COLOR_EXP', 'Colour'), ('OPACITY_EXP', 'Opacity')):
-        assert params[name]['value'] == 1
-        assert params[name]['bind'] == {
-            'input': 'range', 'name': f'{label} contrast', 'min': 0, 'max': 10, 'step': 0.1,
-            'element': '#point_controls'}
     enc = layer(spec, 'map_points')['encoding']
     assert enc['size']['field'] == 'size_value'
-    # The slider's own value, zero included: a pow scale with an exponent of 0
+    # The contrast itself, zero included: a pow scale with an exponent of 0
     # draws every point at the middle of its range, and a contrast of zero is
     # meant to draw every point alike.
     # From the lowest value drawn, not from zero: the floor is the smallest quake.
@@ -654,6 +647,35 @@ def test_pickers_choose_what_drives_each_point():
     assert enc['opacity']['scale'] == {
         'type': 'pow', 'exponent': {'expr': 'OPACITY_EXP'}, 'range': [{'expr': 'OPACITY_MIN'}, 1]}
     assert enc['color']['condition']['field'] == 'color_value'
+
+
+def test_a_contrast_slider_moves_in_powers_of_ten_and_a_box_turns_it_off():
+    """Under each picker, a slider for its scale's exponent: past 1 it spreads
+    the top of the range apart, which is where the big quakes are.
+
+    The slider holds the exponent's logarithm, from -3 to 1, so the contrast
+    runs from a thousandth to ten with as much of the track below 1 as above
+    it. It opens at 0, a contrast of 1. No power of ten is zero, so a box under
+    the slider overrides it: ticked, the contrast is 0 and every point is drawn
+    alike, wherever the slider stands.
+    """
+    spec = load_template()
+    params = {p['name']: p for p in spec['params']}
+    names = [p['name'] for p in spec['params']]
+    for name, label in (('SIZE_EXP', 'Size'), ('COLOR_EXP', 'Colour'), ('OPACITY_EXP', 'Opacity')):
+        slider, box = f'{name}_LOG', f'{name}_OFF'
+        assert params[slider]['value'] == 0
+        assert params[slider]['bind'] == {
+            'input': 'range', 'name': f'{label} contrast', 'min': -3, 'max': 1, 'step': 0.1,
+            'element': '#point_controls'}
+        assert params[box]['value'] is False
+        assert params[box]['bind'] == {
+            'input': 'checkbox', 'name': 'No contrast', 'element': '#point_controls'}
+        # What every scale reads is worked out from the two, and has no control.
+        assert params[name] == {'name': name, 'expr': f'{box} ? 0 : pow(10, {slider})'}
+        # The slider, then its box, then what they make.
+        at = names.index(slider)
+        assert names[at:at + 3] == [slider, box, name]
 
 
 def test_sliders_set_the_floor_of_size_and_of_opacity():
@@ -675,7 +697,8 @@ def test_sliders_set_the_floor_of_size_and_of_opacity():
         assert params[name]['bind'] == {
             'input': 'range', 'name': f'{label} floor', 'min': 0, 'max': 1, 'step': 0.01,
             'element': '#point_controls'}
-        # Third in its column of the Points block, under the contrast slider.
+        # Last in its column of the Points block, under the contrast's slider
+        # and box.
         assert names.index(name) == names.index(above) + 1
 
 
@@ -1336,7 +1359,8 @@ def test_a_heatmap_cell_says_what_it_holds():
 # Where each control is drawn, in the order the template declares them. The
 # histograms' and the heatmap's fill column by column, two rows deep, so the
 # members of a pair sit one above the other at any width. The points' fill
-# three rows deep: a picker, its contrast and, for size and opacity, its floor.
+# four rows deep: a picker, its contrast, the box that turns the contrast off
+# and, for size and opacity, its floor.
 CONTAINERS = {
     '#map_controls': ['PROJECTION', 'zoom_log', 'rotate0_deg', 'rotate0_min',
                       'rotate1_deg', 'rotate1_min', 'rotate2_deg'],
@@ -1345,8 +1369,10 @@ CONTAINERS = {
     '#hist3_controls': ['HIST3', 'hist3_bins'],
     '#heat_controls': ['HEAT_X', 'heat_x_bins', 'HEAT_Y', 'heat_y_bins', 'HEAT_COLOR', 'CELL_METRIC',
                        'HEAT_X_LOG', 'HEAT_Y_LOG'],
-    '#point_controls': ['SIZE_VAR', 'SIZE_EXP', 'SIZE_MIN', 'COLOR_VAR', 'COLOR_EXP',
-                        'OPACITY_VAR', 'OPACITY_EXP', 'OPACITY_MIN', 'SHAPE_VAR', 'FILL_VAR'],
+    '#point_controls': ['SIZE_VAR', 'SIZE_EXP_LOG', 'SIZE_EXP_OFF', 'SIZE_MIN',
+                        'COLOR_VAR', 'COLOR_EXP_LOG', 'COLOR_EXP_OFF',
+                        'OPACITY_VAR', 'OPACITY_EXP_LOG', 'OPACITY_EXP_OFF', 'OPACITY_MIN',
+                        'SHAPE_VAR', 'FILL_VAR'],
     '#colour_controls': ['CANVAS', 'WATER', 'LAND', 'BORDER', 'GRATICULE', 'COLOR_SCHEME'],
 }
 VIEW_WIDTHS = ('map_view', 'hist1_view', 'hist2_view', 'hist3_view', 'heat_view')

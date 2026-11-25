@@ -98,8 +98,10 @@ directly under the heatmap, which is as tall as the map; each histogram's beside
 histogram; and the colours' in the chart's bottom right corner. Spin and tilt each
 have a minutes slider under their degrees, for aiming at high zoom; a bin slider always
 sits directly under the selector for its axis, and a contrast slider under each of the
-points' size, colour and opacity pickers; at a contrast of 0 every point is drawn
-alike. Under the size and the opacity contrast is a floor slider, from 0 to 1: how
+points' size, colour and opacity pickers. A contrast slider moves in powers of ten: it
+reads from -3 to 1, for a contrast of 0.001 to 10, and opens at 0, a contrast of 1. Under
+each is a "No contrast" box that overrides it: ticked, the contrast is 0 and every point
+is drawn alike. Under the size and the opacity contrast is a floor slider, from 0 to 1: how
 opaque the faintest point is, and how large the smallest is as a share of the largest
 point's area. Opacity opens at 0.01 and size at 0.3. Size, colour and opacity take any numeric field but latitude and longitude; a
 histogram or a heatmap axis takes time or any numeric field. A point's shape shows

@@ -105,7 +105,23 @@ const POINTS = `(() => {
   return JSON.stringify({ n: marks.length, narrowest: Math.min(...widths), widest: Math.max(...widths), faintest: Math.min(...faint) });
 })()`;
 // The points' controls, each with the box of the label and input Vega drew.
-const POINT_CONTROLS = ['SIZE_VAR', 'SIZE_EXP', 'SIZE_MIN', 'COLOR_VAR', 'COLOR_EXP', 'OPACITY_VAR', 'OPACITY_EXP', 'OPACITY_MIN', 'SHAPE_VAR', 'FILL_VAR'];
+const POINT_CONTROLS = ['SIZE_VAR', 'SIZE_EXP_LOG', 'SIZE_EXP_OFF', 'SIZE_MIN', 'COLOR_VAR', 'COLOR_EXP_LOG', 'COLOR_EXP_OFF',
+  'OPACITY_VAR', 'OPACITY_EXP_LOG', 'OPACITY_EXP_OFF', 'OPACITY_MIN', 'SHAPE_VAR', 'FILL_VAR'];
+// How many different sizes, colours and opacities the quakes are drawn in, and
+// how solid a contrast's slider is drawn. A point's width depends on its shape
+// as well as its size, so sizes are counted by width.
+const KINDS = `(() => {
+  const marks = [...document.querySelectorAll('.linked-views svg .map_points_marks path')];
+  const kinds = read => new Set(marks.map(read)).size;
+  const dim = name => +getComputedStyle(document.querySelector('#point_controls [name="' + name + '"]').closest('.vega-bind')).opacity;
+  return JSON.stringify({
+    n: marks.length,
+    SIZE: kinds(m => m.getBBox().width.toFixed(1)),
+    COLOR: new Set(marks.map(m => m.getAttribute('fill')).filter(f => f !== 'grey')).size,
+    OPACITY: kinds(m => m.getAttribute('opacity') ?? m.style.opacity ?? '1'),
+    solid: { SIZE: dim('SIZE_EXP_LOG'), COLOR: dim('COLOR_EXP_LOG'), OPACITY: dim('OPACITY_EXP_LOG') },
+  });
+})()`;
 const GRID = `(() => {
   const out = {};
   for (const name of ${JSON.stringify(POINT_CONTROLS)}) {
@@ -171,13 +187,14 @@ try {
     console.log(`  ${width} px: chart ${chart[2] - chart[0]} wide; colours ${colours[0] - beside[2]} px clear of the histogram controls, `
       + `${chart[2] - colours[2]} px from the chart's right edge and ${chart[3] - colours[3]} px from its bottom`);
 
-    // The points' controls: four columns of a picker, its contrast and its
-    // floor, where it has them; the last column is the two pickers without.
+    // The points' controls: four columns of a picker, its contrast, the box
+    // that turns the contrast off and its floor, where it has them; the last
+    // column is the two pickers without.
     const grid = JSON.parse(await page.evalJs(GRID));
     const missing = POINT_CONTROLS.filter(name => !grid.at[name]);
     if (missing.length) fail(`the points' controls lack ${missing.join(', ')}`);
     else {
-      const columns = [['SIZE_VAR', 'SIZE_EXP', 'SIZE_MIN'], ['COLOR_VAR', 'COLOR_EXP'], ['OPACITY_VAR', 'OPACITY_EXP', 'OPACITY_MIN'], ['SHAPE_VAR', 'FILL_VAR']];
+      const columns = [['SIZE_VAR', 'SIZE_EXP_LOG', 'SIZE_EXP_OFF', 'SIZE_MIN'], ['COLOR_VAR', 'COLOR_EXP_LOG', 'COLOR_EXP_OFF'], ['OPACITY_VAR', 'OPACITY_EXP_LOG', 'OPACITY_EXP_OFF', 'OPACITY_MIN'], ['SHAPE_VAR', 'FILL_VAR']];
       columns.forEach((column, i) => {
         const [head, ...under] = column.map(name => grid.at[name]);
         if (head[1] !== grid.at.SIZE_VAR[1]) fail(`${column[0]} is not on the top row of the points' controls`);
@@ -263,10 +280,46 @@ try {
       if (after.plots.join(' ') !== before.plots.join(' ')) fail(`${name} = ${value} moved a plot: ${before.plots.join(' ')} -> ${after.plots.join(' ')}`);
       console.log(`  ${width} px: ${name} = ${value}: ${points.n} quakes, ${points.narrowest.toFixed(1)} to ${points.widest.toFixed(1)} px across, the faintest at ${points.faintest}`);
     }
+    // The contrasts, with the floors back where a contrast shows. Each slider
+    // to both ends, then its box: ticked, the quakes are drawn alike wherever
+    // the slider stands, its slider is dimmed, and no plot moves.
+    await page.evalJs(slide('SIZE_MIN', 0.3));
+    await page.evalJs(slide('OPACITY_MIN', 0.01));
+    await sleep(2000);
+    const varied = JSON.parse(await page.evalJs(KINDS));
+    for (const channel of ['SIZE', 'COLOR', 'OPACITY']) {
+      const slider = `${channel}_EXP_LOG`, box = `${channel}_EXP_OFF`;
+      if (!(await page.evalJs(`!!document.querySelector('input[type="range"][name="${slider}"]') && !!document.querySelector('input[type="checkbox"][name="${box}"]')`))) { fail(`${channel} has no contrast slider or no box`); continue; }
+      const unmoved = async what => {
+        const after = JSON.parse(await page.evalJs(DRAWN));
+        if (after.past > 0) fail(`${what}: "${after.what}" is drawn ${after.past} px outside the chart`);
+        if (after.plots.join(' ') !== before.plots.join(' ')) fail(`${what} moved a plot: ${before.plots.join(' ')} -> ${after.plots.join(' ')}`);
+      };
+      for (const value of [-3, 1]) {
+        await page.evalJs(slide(slider, value));
+        await sleep(2000);
+        await unmoved(`${slider} = ${value}`);
+      }
+      const spread = JSON.parse(await page.evalJs(KINDS));
+      await page.evalJs(tick(box));
+      await sleep(2000);
+      const flat = JSON.parse(await page.evalJs(KINDS));
+      await unmoved(`${box} ticked`);
+      // Four shapes at most, each its own width at one size.
+      const most = channel === 'SIZE' ? 4 : 1;
+      if (!(flat.n > 0 && flat[channel] <= most && varied[channel] > most)) fail(`${box} ticked: the quakes are drawn in ${flat[channel]} ${channel.toLowerCase()}s, and in ${varied[channel]} with the slider at 0`);
+      if (!(flat.solid[channel] < 1 && spread.solid[channel] === 1)) fail(`${box} ticked: its slider is drawn at ${flat.solid[channel]} of solid, and at ${spread.solid[channel]} unticked`);
+      await page.evalJs(tick(box));
+      await page.evalJs(slide(slider, 0));
+      await sleep(2000);
+      const back = JSON.parse(await page.evalJs(KINDS));
+      if (back[channel] !== varied[channel]) fail(`${box} unticked and the slider back at 0: ${back[channel]} ${channel.toLowerCase()}s, where there were ${varied[channel]}`);
+      console.log(`  ${width} px: ${channel} contrast: ${varied[channel]} kinds at 10^0, ${spread[channel]} at 10^1, ${flat[channel]} with the box ticked`);
+    }
   }
 } finally {
   page.close();
 }
 if (failures.length) { console.log('FAILED\n  ' + failures.join('\n  ')); process.exit(1); }
-console.log('the controls over the chart keep clear of each other and inside it; the floors sit under their contrasts and move no plot');
+console.log('the controls over the chart keep clear of each other and inside it; the floors sit under their contrasts and move no plot; a ticked box flattens its contrast');
 process.exit(0);

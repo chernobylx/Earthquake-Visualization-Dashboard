@@ -431,10 +431,10 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   if (retitled.includes('Significance') || !retitled.includes('Depth (km)'))
     fail(`colouring by depth left the legends titled ${retitled.join(' | ')}`);
   await expect({ SIZE_VAR: 'sig' }, 'size', 'size');
-  await expect({ SIZE_EXP: 3 }, 'size', 'size');
+  await expect({ SIZE_EXP_LOG: 0.5 }, 'size', 'size');
   await expect({ OPACITY_VAR: 'depth' }, 'opacity', 'opacity');
-  await expect({ COLOR_EXP: 3 }, 'fill', 'colour');
-  await expect({ OPACITY_EXP: 3 }, 'opacity', 'opacity');
+  await expect({ COLOR_EXP_LOG: 0.5 }, 'fill', 'colour');
+  await expect({ OPACITY_EXP_LOG: 0.5 }, 'opacity', 'opacity');
   // Contrast means the same thing whatever drives the channel: as it falls,
   // the middling quake gains size, brightness and opacity. A pow scale works
   // outward from zero, and depth is handed over as a negative, so for depth
@@ -442,8 +442,27 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   //
   // At a contrast of zero there is no contrast: every point is drawn alike,
   // whatever its value. A pow scale with an exponent of exactly 0 does that by
-  // itself, drawing everything at the middle of its range. The points jump
-  // there from where 0.1 left them, and that is the price of the uniformity.
+  // itself, drawing everything at the middle of its range.
+  //
+  // The slider holds the contrast's logarithm, from -3 to 1, and no power of
+  // ten is zero. A box beside it is what sets the contrast to 0, wherever the
+  // slider stands.
+  for (const exp of ['SIZE_EXP', 'COLOR_EXP', 'OPACITY_EXP']) {
+    const slider = spec.params.find(p => p.name === `${exp}_LOG`), box = spec.params.find(p => p.name === `${exp}_OFF`);
+    if (!slider || !box) { fail(`${exp} has no ${slider ? 'box' : 'slider'}`); continue; }
+    const { min, max, step } = slider.bind;
+    if (min !== -3 || max !== 1 || step !== 0.1) fail(`${exp}'s slider runs from ${min} to ${max} by ${step}`);
+    for (const at of [min, -1.5, 0, 0.3, max]) {
+      await set(view, { [`${exp}_LOG`]: at });
+      if (Math.abs(view.signal(exp) - 10 ** at) > 1e-12) fail(`${exp}'s slider at ${at} gives a contrast of ${view.signal(exp)}, not ${10 ** at}`);
+      if (points().length !== ROWS || points().some(p => !Number.isFinite(p.size) || !Number.isFinite(p.opacity))) fail(`${exp}'s slider at ${at} left a quake undrawn`);
+      await set(view, { [`${exp}_OFF`]: true });
+      if (view.signal(exp) !== 0) fail(`${exp}'s box ticked with the slider at ${at} gives a contrast of ${view.signal(exp)}, not 0`);
+      await set(view, { [`${exp}_OFF`]: false });
+      if (Math.abs(view.signal(exp) - 10 ** at) > 1e-12) fail(`${exp}'s box unticked leaves a contrast of ${view.signal(exp)}, not the slider's ${10 ** at}`);
+    }
+    await set(view, { [`${exp}_LOG`]: 0 });
+  }
   const brightness = fill => { const m = /rgb\((\d+), (\d+), (\d+)\)/.exec(fill); return m ? 0.2126 * m[1] + 0.7152 * m[2] + 0.0722 * m[3] : NaN; };
   const flat = {};
   for (const [exp, picker, read, what, raw] of [['SIZE_EXP', 'SIZE_VAR', i => i.size, 'size', i => i.size], ['COLOR_EXP', 'COLOR_VAR', i => brightness(i.fill), 'brightness', i => i.fill], ['OPACITY_EXP', 'OPACITY_VAR', i => i.opacity, 'opacity', i => i.opacity]]) {
@@ -456,22 +475,22 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
       const ranked = points().map((p, i) => [p.datum[variable], i]).filter(r => r[0] != null).sort((a, b) => a[0] - b[0]);
       const middle = ranked[Math.floor(ranked.length / 2)][1];
       const seen = [];
-      for (const contrast of [1, 0.3, 0.1]) { await set(view, { [exp]: contrast }); seen.push(read(points()[middle])); }
+      for (const contrast of [1, 0.3, 0.1]) { await set(view, { [`${exp}_LOG`]: Math.log10(contrast) }); seen.push(read(points()[middle])); }
       // Where the values run on. Most quakes have a pager_sig of 0, the
       // bottom of the scale, and that stays put whatever the contrast.
       if (variable !== 'pager_sig' && !(seen[0] < seen[1] && seen[1] < seen[2]))
         fail(`${exp} by ${variable}: the middling quake's ${what} goes ${seen.map(v => v.toFixed(2)).join(' -> ')} as contrast falls from 1 to 0.1`);
-      await set(view, { [exp]: 0 });
+      await set(view, { [`${exp}_OFF`]: true });
       // A quake with no value to colour by stays grey; the rest are one colour.
       const drawn = points().filter(p => what !== 'brightness' || p.datum[variable] != null).map(raw);
       const kinds = [...new Set(drawn.map(v => typeof v === 'number' ? v.toFixed(9) : v))];
       if (points().length !== ROWS || drawn.some(v => v == null || Number.isNaN(v))) fail(`${exp} = 0 by ${variable} left a point without ${what}`);
       if (kinds.length !== 1) fail(`${exp} = 0 by ${variable}: the points have ${kinds.length} different ${what === 'brightness' ? 'colours' : what + 's'} (${kinds.slice(0, 3).join(', ')}…), not one`);
       flat[what] = kinds[0];
-      await set(view, { [exp]: 1 });
+      await set(view, { [`${exp}_OFF`]: false, [`${exp}_LOG`]: 0 });
     }
   }
-  say(`contrast 0: every point has size ${flat.size}, colour ${flat.brightness}, opacity ${flat.opacity}`);
+  say(`contrast sliders run from 0.001 to 10 in powers of ten; with the box ticked every point has size ${flat.size}, colour ${flat.brightness}, opacity ${flat.opacity}`);
   // A legend still reads in the variable's own units: depths, not offsets.
   await set(view, { SIZE_VAR: 'depth', COLOR_VAR: 'depth', OPACITY_VAR: 'depth' });
   const depths = [];
@@ -679,7 +698,7 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   }
   said.push(`${numbers.length} numbers each run the fill from 0 to 1 (${blanks} blank values left unfilled)`);
   // Recoloured, the outlines follow.
-  await set(view, { COLOR_VAR: 'depth', COLOR_SCHEME: 'viridis', COLOR_EXP: 2.5 });
+  await set(view, { COLOR_VAR: 'depth', COLOR_SCHEME: 'viridis', COLOR_EXP_LOG: 0.4 });
   if (points().some(p => p.stroke !== p.fill)) fail('after recolouring, a point\'s outline and fill differ');
   say(`point fill: ${said.join(' | ')}`);
 }
@@ -973,9 +992,9 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   if (cellFills() === before || labels().join(' ') !== read) fail(`the cell statistic left the cells ${cellFills() === before ? 'as they were' : 'changed'} and the legend reading ${labels().join(' ')}`);
   await set(view, { CELL_METRIC: 'mean' });
   // It shares the points' contrast and scheme.
-  await set(view, { COLOR_EXP: 3 });
+  await set(view, { COLOR_EXP_LOG: 0.5 });
   if (cellFills() === before) fail('colour contrast did not change the heatmap');
-  await set(view, { COLOR_EXP: 1, COLOR_SCHEME: 'viridis' });
+  await set(view, { COLOR_EXP_LOG: 0, COLOR_SCHEME: 'viridis' });
   if (cellFills() === before) fail('the colour scheme did not change the heatmap');
   say(`heatmap colour: ${options.length} variables, each cell at the mean of its quakes; legend by magnitude reads ${read}`);
 }
