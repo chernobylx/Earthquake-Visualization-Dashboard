@@ -507,13 +507,15 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   say(`point shape: ${said.join(' | ')}`);
 }
 
-{ // The fill picker: a quake is filled where the picked boolean is true and
-  // an outline where it is false. Every point carries both, in one colour, and
-  // the two opacities decide which shows.
+{ // The fill picker. By a boolean, a quake is filled where it is true and an
+  // outline where it is false. By a number, every quake keeps its outline and
+  // its fill runs from nothing at the lowest value to solid at the highest.
   const view = await open(compiled, FLAT);
   const points = () => items(view, 'map_points');
+  const offered = spec.params.find(p => p.name === 'FILL_VAR').bind.options;
+  if (offered.length !== 11) fail(`the fill picker offers ${offered.join(', ')}`);
   const said = [];
-  for (const variable of spec.params.find(p => p.name === 'FILL_VAR').bind.options) {
+  for (const variable of ['tsunami', 'is_sig']) {
     await set(view, { FILL_VAR: variable });
     if (points().length !== ROWS) fail(`fill by ${variable} drew ${points().length} of ${ROWS} quakes`);
     const filled = points().filter(p => p.fillOpacity === 1 && p.strokeOpacity === 0);
@@ -522,16 +524,44 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
     if (filled.length !== wanted || hollow.length !== ROWS - wanted)
       fail(`fill by ${variable}: ${filled.length} filled and ${hollow.length} hollow; ${wanted} of ${ROWS} quakes are true`);
     if (filled.some(p => p.datum[variable] !== true) || hollow.some(p => p.datum[variable] === true)) fail(`fill by ${variable}: the wrong quakes are filled`);
-    // An outline in the colour the fill would have been, and wide enough to see.
-    if (hollow.some(p => p.stroke !== p.fill || p.strokeWidth !== 1.5))
-      fail(`fill by ${variable}: a hollow point's outline is ${hollow[0].stroke} at ${hollow[0].strokeWidth} px; its fill colour is ${hollow[0].fill}`);
+    // An outline in the colour the fill would have been.
+    if (hollow.some(p => p.stroke !== p.fill)) fail(`fill by ${variable}: a hollow point's outline is ${hollow[0].stroke}; its fill colour is ${hollow[0].fill}`);
     said.push(`${variable} ${filled.length} filled, ${hollow.length} hollow`);
   }
-  if (said.length !== 2) fail(`the fill picker offers ${said.length} variables, not the two booleans`);
+  // In step with the variable: never less solid for a larger value.
+  const inStep = (variable, read, lo, hi, what) => {
+    const valued = points().filter(p => p.datum[variable] != null).sort((a, b) => a.datum[variable] - b.datum[variable]);
+    const blank = points().filter(p => p.datum[variable] == null);
+    const seen = valued.map(read);
+    if (seen.some(v => !(v >= lo - 1e-9 && v <= hi + 1e-9)) || Math.abs(seen[0] - lo) > 1e-9 || Math.abs(seen.at(-1) - hi) > 1e-9)
+      fail(`${what} by ${variable} runs from ${seen[0]} to ${seen.at(-1)}, not ${lo} to ${hi}`);
+    if (seen.some((v, i) => i && v < seen[i - 1] - 1e-9)) fail(`${what} by ${variable} falls as ${variable} rises`);
+    if (blank.some(p => Math.abs(read(p) - lo) > 1e-9)) fail(`${what} by ${variable}: a quake with no ${variable} is at ${read(blank[0])}, not ${lo}`);
+    return blank.length;
+  };
+  let blanks = 0;
+  for (const variable of offered.slice(2)) {
+    await set(view, { FILL_VAR: variable });
+    if (points().length !== ROWS) fail(`fill by ${variable} drew ${points().length} of ${ROWS} quakes`);
+    if (points().some(p => p.strokeOpacity !== 1 || p.stroke !== p.fill)) fail(`fill by ${variable}: a quake has lost its outline`);
+    blanks += inStep(variable, p => p.fillOpacity, 0, 1, 'fill opacity');
+  }
+  said.push(`${offered.length - 2} numbers each run the fill from 0 to 1 (${blanks} blank values left unfilled)`);
   // Recoloured, the outlines follow.
   await set(view, { COLOR_VAR: 'depth', COLOR_SCHEME: 'viridis', COLOR_EXP: 2.5 });
   if (points().some(p => p.stroke !== p.fill)) fail('after recolouring, a point\'s outline and fill differ');
   say(`point fill: ${said.join(' | ')}`);
+
+  // The stroke width picker: half a pixel at the variable's lowest, four at
+  // its highest, and the thinnest for a quake with no value.
+  const widths = spec.params.find(p => p.name === 'STROKE_VAR').bind.options;
+  if (widths.length !== 9 || widths.includes('lat') || widths.includes('lon')) fail(`the stroke width picker offers ${widths.join(', ')}`);
+  for (const variable of widths) {
+    await set(view, { STROKE_VAR: variable });
+    if (points().length !== ROWS) fail(`stroke width by ${variable} drew ${points().length} of ${ROWS} quakes`);
+    inStep(variable, p => p.strokeWidth, 0.5, 4, 'stroke width');
+  }
+  say(`stroke width: ${widths.length} variables each run it from 0.5 to 4 px`);
 }
 
 { // The three histograms: any variable, any bin count, each with its own brush.

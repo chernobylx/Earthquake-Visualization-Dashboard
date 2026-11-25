@@ -601,10 +601,11 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
 }
 .paired-controls .vega-bind { min-width: 0; padding: 0; }
 
-/* Over the chart, in the flow of the page: the points' controls, as wide as
-   the map and over it. */
+/* Over the chart, in the flow of the page: the points' controls. Five columns
+   of them, so they run on over the legends' column beside the map: 180 of the
+   200 px the template leaves between the map and the heatmap. */
 .chart-top { margin-bottom: 10px; }
-.over-map { margin-left: var(--map-left); width: var(--map-width); }
+.over-map { margin-left: var(--map-left); width: calc(var(--map-width) + 180px); }
 
 /* Everything else is laid over the chart. It is one SVG, so nothing can be put
    inside it; the template leaves room instead -- the histograms start a

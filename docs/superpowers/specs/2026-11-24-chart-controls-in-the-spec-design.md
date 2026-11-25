@@ -366,3 +366,17 @@ above where they differ.
     *My calls:* it opens on `is_sig`, since shape opens on `tsunami`; a blank counts
     as false; there is no legend for it, and no "all filled" option, which the request
     did not list. This ends "filled by default for now" from item 11.
+14. **Stroke width, and fill by a number.** Jonathan: "Add a dropdown for stroke
+    width. Also add the quantitative variables to the filled dropdown and bind them
+    to the fill opacity instead of filled/not." The fill picker now offers the two
+    booleans and the nine quantitative variables. By a boolean it works as in item
+    13. By a number every point keeps its outline and its fill opacity runs linearly
+    from 0 at the variable's lowest value to 1 at its highest; a blank is 0. Both
+    opacities are calculated per quake (`fill_level`, `outline_level`) and reach the
+    mark as expression values inside the brush condition, so the fade still halves
+    them. A sixth point picker, "Stroke width", sets the outline from 0.5 px at its
+    variable's lowest to 4 px at its highest. *My calls:* "a dropdown for stroke
+    width" read as a variable picker like the others, over the same nine variables,
+    opening on magnitude; neither has a contrast slider or a legend, the legends'
+    column being full; the Points block is 180 px wider than the map so that five
+    columns fit.

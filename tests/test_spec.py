@@ -414,7 +414,7 @@ def test_a_picker_chooses_what_sets_each_points_shape():
     assert names.index('SHAPE_VAR') == names.index('OPACITY_EXP') + 1
     unit = layer(spec, 'map_points')
     # A circle mark has one shape. A point mark is hollow unless told otherwise.
-    assert unit['mark'] == {'type': 'point', 'filled': True, 'strokeWidth': 1.5, 'cursor': 'pointer'}
+    assert unit['mark'] == {'type': 'point', 'filled': True, 'cursor': 'pointer'}
     calculated = {t.get('as'): t.get('calculate') for t in unit['transform']}
     # Booleans read yes and no; an alert reads as its level; a blank is its own kind.
     assert calculated['shape_value'] == (
@@ -429,24 +429,36 @@ def test_a_picker_chooses_what_sets_each_points_shape():
     assert shape['legend']['title'] == {'signal': 'VAR_LABEL[SHAPE_VAR]'}
 
 
-def test_a_picker_chooses_which_points_are_filled():
-    """A quake is filled where the picked boolean is true and an outline where
-    it is false. Vega-Lite's `filled` belongs to the whole mark, not to a
-    point, so every point carries a fill and an outline in the same colour and
-    the two opacities decide which one shows.
+def test_a_picker_chooses_how_much_of_each_point_is_filled():
+    """By a boolean, a quake is filled where it is true and an outline where
+    it is false. By a number, every quake has its outline and the fill's
+    opacity runs from nothing at the variable's lowest to solid at its highest.
+
+    Vega-Lite's `filled` belongs to the whole mark, not to a point, so every
+    point carries a fill and an outline in the same colour and the two
+    opacities decide how much of each shows.
     """
     spec = load_template()
     params = {p['name']: p for p in spec['params']}
     assert params['FILL_VAR']['value'] == 'is_sig'
     assert params['FILL_VAR']['bind'] == {
         'input': 'select', 'name': 'Point fill', 'element': '#point_controls',
-        'options': ['tsunami', 'is_sig'], 'labels': ['Tsunami', 'Significant']}
+        'options': ['tsunami', 'is_sig', *POINT_VARS],
+        'labels': ['Tsunami', 'Significant', *POINT_LABELS]}
     # Straight after the shape picker, so it sits under it in the fourth column.
     names = [p['name'] for p in spec['params']]
     assert names.index('FILL_VAR') == names.index('SHAPE_VAR') + 1
+    assert params['fillByFlag']['expr'] == "FILL_VAR === 'tsunami' || FILL_VAR === 'is_sig'"
+    assert params['fillExtent']['expr'] == "extent(pluck(data('eq'), FILL_VAR))"
+    assert params['fillSpan']['expr'] == '(fillExtent[1] - fillExtent[0]) || 1'
     unit = layer(spec, 'map_points')
     calculated = {t.get('as'): t.get('calculate') for t in unit['transform']}
-    assert calculated['is_filled'] == 'datum[FILL_VAR] === true'
+    # How solid the fill is, from 0 to 1. A quake with no value has no fill.
+    assert calculated['fill_level'] == (
+        'fillByFlag ? (datum[FILL_VAR] === true ? 1 : 0) : '
+        'isValid(datum[FILL_VAR]) ? (datum[FILL_VAR] - fillExtent[0]) / fillSpan : 0')
+    # And the outline: only the unfilled ones by a boolean, every one by a number.
+    assert calculated['outline_level'] == 'fillByFlag && datum[FILL_VAR] === true ? 0 : 1'
     enc = unit['encoding']
     # The outline is the colour over again: same test, same field, same scale,
     # and no second legend for it.
@@ -455,17 +467,35 @@ def test_a_picker_chooses_which_points_are_filled():
     for key in ('test', 'field', 'type', 'scale'):
         assert outline['condition'][key] == colour['condition'][key], key
     assert outline['condition']['legend'] is None
-    # Inside every brush at full strength, outside one at half: the fill of a
-    # filled point, the outline of a hollow one, and nothing of the other.
-    brushed = [{'param': b} for b in BRUSHES]
+    # Inside every brush at its own level, outside one at half of it.
+    brushed = {'and': [{'param': b} for b in BRUSHES]}
     assert enc['fillOpacity'] == {
-        'condition': [{'test': {'and': [*brushed, 'datum.is_filled']}, 'value': 1},
-                      {'test': 'datum.is_filled', 'value': 0.5}],
-        'value': 0}
+        'condition': {'test': brushed, 'value': {'expr': 'datum.fill_level'}},
+        'value': {'expr': 'datum.fill_level / 2'}}
     assert enc['strokeOpacity'] == {
-        'condition': [{'test': {'and': [*brushed, '!datum.is_filled']}, 'value': 1},
-                      {'test': '!datum.is_filled', 'value': 0.5}],
-        'value': 0}
+        'condition': {'test': brushed, 'value': {'expr': 'datum.outline_level'}},
+        'value': {'expr': 'datum.outline_level / 2'}}
+
+
+def test_a_picker_chooses_what_sets_each_outlines_width():
+    spec = load_template()
+    params = {p['name']: p for p in spec['params']}
+    assert params['STROKE_VAR']['value'] == 'mag'
+    assert params['STROKE_VAR']['bind'] == {
+        'input': 'select', 'name': 'Stroke width', 'element': '#point_controls',
+        'options': POINT_VARS, 'labels': POINT_LABELS}
+    names = [p['name'] for p in spec['params']]
+    assert names.index('STROKE_VAR') == names.index('FILL_VAR') + 1
+    assert params['strokeFloor']['expr'] == "extent(pluck(data('eq'), STROKE_VAR))[0] || 0"
+    unit = layer(spec, 'map_points')
+    calculated = {t.get('as'): t.get('calculate') for t in unit['transform']}
+    # A quake with no value gets the thinnest outline, not none.
+    assert calculated['stroke_value'] == 'isValid(datum[STROKE_VAR]) ? datum[STROKE_VAR] : strokeFloor'
+    # From half a pixel at the variable's lowest to four at its highest. No
+    # legend: the legends' column beside the map is full.
+    assert unit['encoding']['strokeWidth'] == {
+        'field': 'stroke_value', 'type': 'quantitative',
+        'scale': {'range': [0.5, 4], 'zero': False}, 'legend': None}
 
 
 def test_every_variable_a_picker_offers_has_a_label():
@@ -644,10 +674,11 @@ def test_a_point_outside_a_brush_is_half_as_opaque():
     outline's that halves.
     """
     enc = layer(load_template(), 'map_points')['encoding']
-    for channel in ('fillOpacity', 'strokeOpacity'):
-        inside, outside = enc[channel]['condition']
-        assert sorted(t['param'] for t in inside['test']['and'] if isinstance(t, dict)) == sorted(BRUSHES)
-        assert (inside['value'], outside['value'], enc[channel]['value']) == (1, 0.5, 0)
+    for channel, level in (('fillOpacity', 'fill_level'), ('strokeOpacity', 'outline_level')):
+        inside = enc[channel]['condition']
+        assert sorted(t['param'] for t in inside['test']['and']) == sorted(BRUSHES)
+        assert inside['value'] == {'expr': f'datum.{level}'}
+        assert enc[channel]['value'] == {'expr': f'datum.{level} / 2'}
 
 
 def test_a_quake_with_a_blank_value_stays_on_the_map():
@@ -848,7 +879,7 @@ CONTAINERS = {
     '#hist3_controls': ['HIST3', 'hist3_bins'],
     '#heat_controls': ['HEAT_X', 'heat_x_bins', 'HEAT_Y', 'heat_y_bins', 'CELL_METRIC'],
     '#point_controls': ['SIZE_VAR', 'SIZE_EXP', 'COLOR_VAR', 'COLOR_EXP', 'OPACITY_VAR', 'OPACITY_EXP',
-                        'SHAPE_VAR', 'FILL_VAR'],
+                        'SHAPE_VAR', 'FILL_VAR', 'STROKE_VAR'],
     '#colour_controls': ['CANVAS', 'WATER', 'LAND', 'BORDER', 'GRATICULE', 'COLOR_SCHEME'],
 }
 VIEW_WIDTHS = ('map_view', 'hist1_view', 'hist2_view', 'hist3_view', 'heat_view')

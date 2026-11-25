@@ -26,8 +26,8 @@ others.
   every other view narrows to match, drawn over grey bars that keep the unfiltered
   totals in view.
 - **A chart that redraws as you move its controls** — fifteen projections with zoom,
-  spin, tilt and roll; the variable behind each point's size, colour, opacity, shape and
-  fill; the
+  spin, tilt and roll; the variable behind each point's size, colour, opacity, shape,
+  fill and outline width; the
   variable and bin count of each histogram, and whether their counts run on a log
   scale; the heatmap's two axes, its grid, and the statistic that colours a cell; the
   colour scale, and the colours of the canvas, water, land, borders and graticule. These are the
@@ -99,8 +99,12 @@ sits directly under the selector for its axis, and a contrast slider under each 
 points' size, colour and opacity pickers; at a contrast of 0 every point is drawn
 alike. Size, colour and opacity take any numeric field but latitude and longitude; a
 histogram or a heatmap axis takes time or any numeric field. A point's shape shows
-`tsunami`, `alert` or `is_sig`. A point is filled where `tsunami` or `is_sig`, whichever
-you pick, is true, and an outline in the same colour where it is false. The points' size, colour,
+`tsunami`, `alert` or `is_sig`. The fill picker takes
+either kind: by `tsunami` or `is_sig` a point is filled where it is true and an outline
+in the same colour where it is false; by a numeric field every point keeps its outline
+and its fill runs from clear at the field's lowest value to solid at its highest. The
+outline is half a pixel wide at the lowest value of the field its own picker names and
+four at the highest. The points' size, colour,
 shape and opacity legends are stacked beside the map. A histogram's brush keeps its place when you change its
 variable or its bin count. The map says how many earthquakes the filtered table holds,
 and a heatmap cell names its ranges, its count and its colour's statistic on hover.
