@@ -1029,8 +1029,21 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
       || Math.abs(c.width - width / 12) > 1e-6 || Math.abs(c.height - height / 8) > 1e-6);
     if (astray.length) fail(`on log axes ${astray.length} ${x} by ${y} cells are not drawn where they were binned`);
   }
-  // An axis spanning less than a factor of ten has too few round values: six
-  // evenly spaced ticks instead, each reading the value it stands at.
+  // Every variable in turn: round ticks wherever three or more round values
+  // lie in its range, however narrow that is -- 0 to 9 spans less than a
+  // factor of ten and holds 0, 1, 2 and 5 -- and six even ticks where fewer do.
+  const paths = { round: [], even: [] };
+  for (const variable of spec.params.find(p => p.name === 'HEAT_X').bind.options.filter(v => v !== 'time')) {
+    await set(view, { HEAT_X: variable, HEAT_Y: 'time' });
+    const axis = axisOf(view, 'heat_view', 'bottom'), want = within(variable);
+    const stand = axis.ticks.map(U).map(v => Math.round(v * 1e6) / 1e6).sort((a, b) => a - b);
+    if (want.length >= 3 ? JSON.stringify(stand) !== JSON.stringify(want) : stand.length !== 6)
+      fail(`a log axis for ${variable}, with ${want.length} round values in its range (${want.join(' ')}), has ticks at ${stand.join(' ')}`);
+    paths[want.length >= 3 ? 'round' : 'even'].push(variable);
+  }
+  if (!paths.round.includes('cdi') || !paths.even.includes('mag')) fail(`round ticks for ${paths.round.join(', ')}; even for ${paths.even.join(', ')}`);
+  // An axis with fewer than three round values in its range: six evenly
+  // spaced ticks instead, each reading the value it stands at.
   await set(view, { HEAT_X: 'mag', HEAT_Y: 'time' });
   const narrow = axisOf(view, 'heat_view', 'bottom'), read = narrow.labels.map(number);
   const mags = rows.map(r => r.mag).filter(v => v != null), stand = narrow.ticks.map(U).sort((a, b) => a - b);
@@ -1046,7 +1059,7 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   if (dated !== expected('felt', T, 12, 'time', same_, 8)) fail('with Log Y ticked, a time axis is not binned evenly in time');
   await set(view, { HEAT_X: 'depth', HEAT_Y: 'felt', HEAT_X_LOG: false, HEAT_Y_LOG: false });
   if (drawn('heat_all') !== linear) fail('unticking the log boxes did not bring the cells back');
-  say(`log axes: depth by felt reports binned evenly in log(1 + |v|), ${tips} tooltips at their cells' edges; round ticks ${seen.join(' | ')}; magnitude ${narrow.labels.join(' ')}`);
+  say(`log axes: depth by felt reports binned evenly in log(1 + |v|), ${tips} tooltips at their cells' edges; round ticks ${seen.join(' | ')}; round for ${paths.round.join(', ')}, even for ${paths.even.join(', ')}; magnitude ${narrow.labels.join(' ')}`);
 }
 
 { // One quake, on log axes and coloured by time: nothing has any range.

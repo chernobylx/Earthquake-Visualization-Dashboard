@@ -935,6 +935,18 @@ def unlog(t: str) -> str:
     return f'({t} < 0 ? -1 : 1) * (exp(abs({t})) - 1)'
 
 
+def round_rank(v: str) -> str:
+    """How many of 1, 2, 5, 10, 20, 50... are no greater than `v`."""
+    lead = f'{v} / pow(10, floor(log({v}) / LN10 + 1e-9))'
+    return (f'{v} < 1 ? 0 : 3 * floor(log({v}) / LN10 + 1e-9) + '
+            f'({lead} >= 5 ? 3 : {lead} >= 2 ? 2 : 1)')
+
+
+def is_round(v: str) -> str:
+    lead = f'{v} / pow(10, floor(log({v}) / LN10 + 1e-9))'
+    return f'({v} >= 1 && ({lead} === 1 || {lead} === 2 || {lead} === 5) ? 1 : 0)'
+
+
 def test_a_box_puts_each_heatmap_axis_on_a_log_scale():
     """Bins of equal width in sign(v) * log(1 + |v|): most of these variables
     have zeros, and depth is handed over negative, so a plain logarithm would
@@ -947,8 +959,10 @@ def test_a_box_puts_each_heatmap_axis_on_a_log_scale():
     of them are handed to the axis; the scale clamps the ones outside the range
     to its ends, where they are given no label, tick or grid line.
 
-    An axis spanning less than a factor of ten would have two round ticks or
-    fewer, so it keeps six evenly spaced ones, labelled with where they stand.
+    An axis with fewer than three round values in its range -- magnitude from
+    2.5 to 7.5 has only the 5 -- keeps six evenly spaced ticks, labelled with
+    where they stand. The round values in a range are counted, not guessed from
+    its width: 0 to 8 spans less than a factor of ten and holds four of them.
     """
     spec = load_template()
     params = {p['name']: p for p in spec['params']}
@@ -968,7 +982,14 @@ def test_a_box_puts_each_heatmap_axis_on_a_log_scale():
         assert params[reach]['expr'] == f"(({log} ? {symlog(ext + '[1]')} : {ext}[1]) - {lo}) || 1"
         round_ = f'heat{upper}Round'
         inside = f'datum.value >= {lo} - 1e-9 && datum.value <= {lo} + {reach} + 1e-9'
-        assert params[round_]['expr'] == f'{log} && {reach} >= LN10'
+        low, high, count = f'heat{upper}LowRank', f'heat{upper}HighRank', f'heat{upper}RoundCount'
+        assert params[low]['expr'] == round_rank(f'abs({ext}[0])')
+        assert params[high]['expr'] == round_rank(f'abs({ext}[1])')
+        # All above zero, all below, or either side of it, where zero is one more.
+        assert params[count]['expr'] == (
+            f"{ext}[0] > 0 ? {high} - {low} + {is_round(f'abs({ext}[0])')} : "
+            f"{ext}[1] < 0 ? {low} - {high} + {is_round(f'abs({ext}[1])')} : {low} + {high} + 1")
+        assert params[round_]['expr'] == f'{log} && {count} >= 3'
         assert params[f'heat{upper}Ticks']['expr'].startswith(
             f"{var} === 'time' ? sequence(0, 1 + 1e-9, 0.2) : {round_} ? LOG_TICKS : "
             f"{log} ? sequence({lo}, {lo} + {reach} * (1 + 1e-9), {reach} / 5) : ")

@@ -474,7 +474,9 @@ above where they differ.
     arithmetic an expression cannot. It clamps the ones outside the range to its
     ends, where they are given an empty label and no tick or grid line; Vega's
     label thinning ignores an empty label. This replaces the evenly spaced ticks of
-    item 20. *My call:* an axis spanning less than a factor of ten (magnitude, 2.5 to
-    7.5) would have two round ticks or fewer, so it keeps the six evenly spaced
-    ones. Where labels crowd, Vega drops every other one; the ticks and grid lines
-    stay.
+    item 20. *My call:* an axis with fewer than three round values in its range
+    (magnitude, 2.5 to 7.5, has only the 5) keeps the six evenly spaced ones. The
+    round values in a range are counted from its two ends by rank in the 1-2-5
+    series; the first version guessed from the range's width, a factor of ten, and
+    so gave `mmi` and `cdi`, 0 to 8, uneven ticks though 0, 1, 2 and 5 lie in it.
+    Where labels crowd, Vega drops every other one; the ticks and grid lines stay.

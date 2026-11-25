@@ -121,8 +121,9 @@ A box for each of its axes bins that axis evenly in sign(v) × log(1 + |v|) inst
 in v, which spreads out a variable crowded near zero, such as depth or felt reports,
 and still has a place for zeros and for depths, which the chart holds as negatives.
 A log axis has round ticks -- 0, then 1, 2 and 5 times each power of ten, either side
-of zero -- unless it spans less than a factor of ten, when it has six evenly spaced
-ticks labelled with the values they stand at; a time axis ignores its box.
+of zero -- unless fewer than three of those lie in its range, as for magnitude from
+2.5 to 7.5, when it has six evenly spaced ticks labelled with the values they stand
+at; a time axis ignores its box.
 
 The chart is drawn as wide as the table, and its histograms as wide as the room left
 beside them by their controls and the colours. Vega-Lite cannot size a concatenated chart

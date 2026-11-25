@@ -373,7 +373,13 @@
     {"name": "heatXLog", "expr": "HEAT_X_LOG && HEAT_X !== 'time'"},
     {"name": "heatXLo", "expr": "heatXLog ? (heatXExtent[0] < 0 ? -1 : 1) * log(1 + abs(heatXExtent[0])) : heatXExtent[0]"},
     {"name": "heatXReach", "expr": "((heatXLog ? (heatXExtent[1] < 0 ? -1 : 1) * log(1 + abs(heatXExtent[1])) : heatXExtent[1]) - heatXLo) || 1"},
-    {"name": "heatXRound", "expr": "heatXLog && heatXReach >= LN10"},
+    {"name": "heatXLowRank", "expr": "abs(heatXExtent[0]) < 1 ? 0 : 3 * floor(log(abs(heatXExtent[0])) / LN10 + 1e-9) + (abs(heatXExtent[0]) / pow(10, floor(log(abs(heatXExtent[0])) / LN10 + 1e-9)) >= 5 ? 3 : abs(heatXExtent[0]) / pow(10, floor(log(abs(heatXExtent[0])) / LN10 + 1e-9)) >= 2 ? 2 : 1)"},
+    {"name": "heatXHighRank", "expr": "abs(heatXExtent[1]) < 1 ? 0 : 3 * floor(log(abs(heatXExtent[1])) / LN10 + 1e-9) + (abs(heatXExtent[1]) / pow(10, floor(log(abs(heatXExtent[1])) / LN10 + 1e-9)) >= 5 ? 3 : abs(heatXExtent[1]) / pow(10, floor(log(abs(heatXExtent[1])) / LN10 + 1e-9)) >= 2 ? 2 : 1)"},
+    {
+      "name": "heatXRoundCount",
+      "expr": "heatXExtent[0] > 0 ? heatXHighRank - heatXLowRank + (abs(heatXExtent[0]) >= 1 && (abs(heatXExtent[0]) / pow(10, floor(log(abs(heatXExtent[0])) / LN10 + 1e-9)) === 1 || abs(heatXExtent[0]) / pow(10, floor(log(abs(heatXExtent[0])) / LN10 + 1e-9)) === 2 || abs(heatXExtent[0]) / pow(10, floor(log(abs(heatXExtent[0])) / LN10 + 1e-9)) === 5) ? 1 : 0) : heatXExtent[1] < 0 ? heatXLowRank - heatXHighRank + (abs(heatXExtent[1]) >= 1 && (abs(heatXExtent[1]) / pow(10, floor(log(abs(heatXExtent[1])) / LN10 + 1e-9)) === 1 || abs(heatXExtent[1]) / pow(10, floor(log(abs(heatXExtent[1])) / LN10 + 1e-9)) === 2 || abs(heatXExtent[1]) / pow(10, floor(log(abs(heatXExtent[1])) / LN10 + 1e-9)) === 5) ? 1 : 0) : heatXLowRank + heatXHighRank + 1"
+    },
+    {"name": "heatXRound", "expr": "heatXLog && heatXRoundCount >= 3"},
     {"name": "heatXTickBase", "expr": "pow(10, floor(log(heatXSpan / 6) / LN10))"},
     {
       "name": "heatXTickStep",
@@ -388,7 +394,13 @@
     {"name": "heatYLog", "expr": "HEAT_Y_LOG && HEAT_Y !== 'time'"},
     {"name": "heatYLo", "expr": "heatYLog ? (heatYExtent[0] < 0 ? -1 : 1) * log(1 + abs(heatYExtent[0])) : heatYExtent[0]"},
     {"name": "heatYReach", "expr": "((heatYLog ? (heatYExtent[1] < 0 ? -1 : 1) * log(1 + abs(heatYExtent[1])) : heatYExtent[1]) - heatYLo) || 1"},
-    {"name": "heatYRound", "expr": "heatYLog && heatYReach >= LN10"},
+    {"name": "heatYLowRank", "expr": "abs(heatYExtent[0]) < 1 ? 0 : 3 * floor(log(abs(heatYExtent[0])) / LN10 + 1e-9) + (abs(heatYExtent[0]) / pow(10, floor(log(abs(heatYExtent[0])) / LN10 + 1e-9)) >= 5 ? 3 : abs(heatYExtent[0]) / pow(10, floor(log(abs(heatYExtent[0])) / LN10 + 1e-9)) >= 2 ? 2 : 1)"},
+    {"name": "heatYHighRank", "expr": "abs(heatYExtent[1]) < 1 ? 0 : 3 * floor(log(abs(heatYExtent[1])) / LN10 + 1e-9) + (abs(heatYExtent[1]) / pow(10, floor(log(abs(heatYExtent[1])) / LN10 + 1e-9)) >= 5 ? 3 : abs(heatYExtent[1]) / pow(10, floor(log(abs(heatYExtent[1])) / LN10 + 1e-9)) >= 2 ? 2 : 1)"},
+    {
+      "name": "heatYRoundCount",
+      "expr": "heatYExtent[0] > 0 ? heatYHighRank - heatYLowRank + (abs(heatYExtent[0]) >= 1 && (abs(heatYExtent[0]) / pow(10, floor(log(abs(heatYExtent[0])) / LN10 + 1e-9)) === 1 || abs(heatYExtent[0]) / pow(10, floor(log(abs(heatYExtent[0])) / LN10 + 1e-9)) === 2 || abs(heatYExtent[0]) / pow(10, floor(log(abs(heatYExtent[0])) / LN10 + 1e-9)) === 5) ? 1 : 0) : heatYExtent[1] < 0 ? heatYLowRank - heatYHighRank + (abs(heatYExtent[1]) >= 1 && (abs(heatYExtent[1]) / pow(10, floor(log(abs(heatYExtent[1])) / LN10 + 1e-9)) === 1 || abs(heatYExtent[1]) / pow(10, floor(log(abs(heatYExtent[1])) / LN10 + 1e-9)) === 2 || abs(heatYExtent[1]) / pow(10, floor(log(abs(heatYExtent[1])) / LN10 + 1e-9)) === 5) ? 1 : 0) : heatYLowRank + heatYHighRank + 1"
+    },
+    {"name": "heatYRound", "expr": "heatYLog && heatYRoundCount >= 3"},
     {"name": "heatYTickBase", "expr": "pow(10, floor(log(heatYSpan / 6) / LN10))"},
     {
       "name": "heatYTickStep",
