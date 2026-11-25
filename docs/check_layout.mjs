@@ -295,11 +295,16 @@ try {
         if (after.past > 0) fail(`${what}: "${after.what}" is drawn ${after.past} px outside the chart`);
         if (after.plots.join(' ') !== before.plots.join(' ')) fail(`${what} moved a plot: ${before.plots.join(' ')} -> ${after.plots.join(' ')}`);
       };
-      for (const value of [-3, 1]) {
+      // A readout that widened with its number would shorten the track under
+      // the hand that is dragging it: "-3" is two characters and "-1.3" four.
+      const tracks = [];
+      for (const value of [-3, -1.3, 1]) {
         await page.evalJs(slide(slider, value));
         await sleep(2000);
         await unmoved(`${slider} = ${value}`);
+        tracks.push(+(await page.evalJs(`document.querySelector('input[type="range"][name="${slider}"]').getBoundingClientRect().width`)));
       }
+      if (Math.max(...tracks) - Math.min(...tracks) > 0.5) fail(`${slider}'s track is ${tracks.map(t => t.toFixed(1)).join(', ')} px long at -3, -1.3 and 1`);
       const spread = JSON.parse(await page.evalJs(KINDS));
       await page.evalJs(tick(box));
       await sleep(2000);

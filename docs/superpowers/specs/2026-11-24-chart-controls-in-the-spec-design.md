@@ -564,8 +564,10 @@ above where they differ.
     and `zoom`.
     *My calls:* the box is named "No contrast" and sits in a row of its own under
     its slider, since a cell of the Points block is about 100 px wide and has no
-    room beside a slider. The block is four rows deep and 24 px taller. A ticked
-    box dims its slider, by a rule in the stylesheet. The readout beside a slider
+    room beside a slider. The block is four rows deep and 24 px taller, or 36 px
+    in a window narrow enough to wrap the box's name. A ticked box dims its
+    slider, by a rule in the stylesheet. Every readout in the block is four
+    characters wide, so a track keeps its length as its number changes. The readout beside a slider
     shows the slider's value, the power, as `zoom_log`'s does: Vega prints it and
     the spec cannot change what it prints.
     *How it was checked:* the headless check moves each slider to five places and

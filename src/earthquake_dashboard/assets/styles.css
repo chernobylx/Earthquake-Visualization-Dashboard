@@ -618,6 +618,9 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
    picker would drop into the gap under the colour's box. */
 #point_controls { grid-template-rows: repeat(4, auto); align-items: start; }
 #point_controls .vega-bind:has([name='COLOR_VAR'], [name='OPACITY_VAR'], [name='SHAPE_VAR']) { grid-row: 1; }
+/* A readout as wide as "-1.3" or "0.01" whatever it shows, so a slider's track
+   keeps its length while it is dragged from "-1" to "-1.1". */
+#point_controls input[type='range'] + span { width: 4ch; min-width: 0; }
 /* A box is one line, its name beside it, not a name over a control. */
 #point_controls .vega-bind:has(input[type='checkbox']) .vega-bind-name { grid-column: auto; }
 #point_controls .vega-bind:has(input[type='checkbox']) label { cursor: pointer; }
