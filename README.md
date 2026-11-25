@@ -198,7 +198,7 @@ loader enforces their types before the visualizer will accept a frame:
 | `url` | string | The event's page on earthquake.usgs.gov, which the map links each point to |
 
 USGS scores a quake as the larger of a magnitude part and an alert part, plus a part for
-felt reports; the last four fields work those back out. `dyfi_sig` is taken from the
+felt reports; `mag_sig`, `pager_sig` and `dyfi_sig` work those back out. `dyfi_sig` is taken from the
 rounded `mag_sig`, so it is a whole number as well. A quake with no alert
 and a `sig` of 500 or more keeps its blank alert and has no `pager_sig` or `dyfi_sig`.
 
