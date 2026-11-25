@@ -16,6 +16,11 @@
 // stranded below the chart's last line. Nothing may move, and nothing drawn
 // may fall outside the chart.
 //
+// And it reads where the points' controls landed. They fill a grid three rows
+// deep, and only size and opacity have a third control, so a floor slider is
+// under its own contrast slider only if the stylesheet starts each column
+// where it should.
+//
 // Env overrides: CHROME, BASE (app url), WIDTHS (window widths, comma separated).
 import { openPage, sleep } from './cdp.mjs';
 
@@ -55,6 +60,33 @@ const pick = (name, label) => `(() => {
 })()`;
 // A taller shape legend; a shorter size legend; a longer size legend.
 const PICKS = [['SHAPE_VAR', 'Alert'], ['SIZE_VAR', 'Pager sig'], ['SIZE_VAR', 'Felt reports'], ['OPACITY_VAR', 'DYFI sig']];
+// A slider, moved as a hand would move it.
+const slide = (name, value) => `(() => {
+  const s = document.querySelector('input[type="range"][name="${name}"]');
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(s, ${value});
+  s.dispatchEvent(new Event('input', { bubbles: true }));
+  return true;
+})()`;
+// The floors at each end: the size legend's symbols grow with the size floor.
+const SLIDES = [['SIZE_MIN', 1], ['OPACITY_MIN', 1], ['SIZE_MIN', 0], ['OPACITY_MIN', 0]];
+// The quakes as drawn: how many, the narrowest, and the faintest.
+const POINTS = `(() => {
+  const marks = [...document.querySelectorAll('.linked-views svg .map_points_marks path')];
+  const widths = marks.map(m => m.getBBox().width), faint = marks.map(m => +(m.getAttribute('opacity') ?? m.style.opacity ?? 1));
+  return JSON.stringify({ n: marks.length, narrowest: Math.min(...widths), widest: Math.max(...widths), faintest: Math.min(...faint) });
+})()`;
+// The points' controls, each with the box of the label and input Vega drew.
+const POINT_CONTROLS = ['SIZE_VAR', 'SIZE_EXP', 'SIZE_MIN', 'COLOR_VAR', 'COLOR_EXP', 'OPACITY_VAR', 'OPACITY_EXP', 'OPACITY_MIN', 'SHAPE_VAR', 'FILL_VAR'];
+const GRID = `(() => {
+  const out = {};
+  for (const name of ${JSON.stringify(POINT_CONTROLS)}) {
+    const el = document.querySelector('#point_controls [name="' + name + '"]');
+    const b = el && el.closest('.vega-bind').getBoundingClientRect();
+    out[name] = b ? [b.left, b.top, b.right, b.bottom].map(Math.round) : null;
+  }
+  const block = document.querySelector('.over-map').getBoundingClientRect(), chart = document.querySelector('.linked-views svg').getBoundingClientRect();
+  return JSON.stringify({ at: out, gap: Math.round(chart.top - block.bottom) });
+})()`;
 
 const failures = [];
 const page = await openPage({ port: 9334, width: WIDTHS[0], height: 1000, scale: 1 });
@@ -97,6 +129,25 @@ try {
     console.log(`  ${width} px: chart ${chart[2] - chart[0]} wide; colours ${colours[0] - beside[2]} px clear of the histogram controls, `
       + `${chart[2] - colours[2]} px from the chart's right edge and ${chart[3] - colours[3]} px from its bottom`);
 
+    // The points' controls: four columns of a picker, its contrast and its
+    // floor, where it has them; the last column is the two pickers without.
+    const grid = JSON.parse(await page.evalJs(GRID));
+    const missing = POINT_CONTROLS.filter(name => !grid.at[name]);
+    if (missing.length) fail(`the points' controls lack ${missing.join(', ')}`);
+    else {
+      const columns = [['SIZE_VAR', 'SIZE_EXP', 'SIZE_MIN'], ['COLOR_VAR', 'COLOR_EXP'], ['OPACITY_VAR', 'OPACITY_EXP', 'OPACITY_MIN'], ['SHAPE_VAR', 'FILL_VAR']];
+      columns.forEach((column, i) => {
+        const [head, ...under] = column.map(name => grid.at[name]);
+        if (head[1] !== grid.at.SIZE_VAR[1]) fail(`${column[0]} is not on the top row of the points' controls`);
+        if (i && head[0] < grid.at[columns[i - 1][0]][2]) fail(`${column[0]} is not to the right of ${columns[i - 1][0]}`);
+        under.forEach((box, j) => {
+          const above = j ? under[j - 1] : head;
+          if (box[0] !== head[0] || box[1] < above[3]) fail(`${column[j + 1]} is not under ${column[j]}: ${box.join(',')} against ${above.join(',')}`);
+        });
+      });
+      if (grid.gap < 0) fail(`the points' controls reach ${-grid.gap} px over the chart`);
+    }
+
     const before = JSON.parse(await page.evalJs(DRAWN));
     if (before.past > 0) fail(`"${before.what}" is drawn ${before.past} px outside the chart`);
     for (const [name, label] of PICKS) {
@@ -106,10 +157,23 @@ try {
       if (after.past > 0) fail(`${name} = ${label}: "${after.what}" is drawn ${after.past} px outside the chart`);
       if (after.plots.join(' ') !== before.plots.join(' ')) fail(`${name} = ${label} moved a plot: ${before.plots.join(' ')} -> ${after.plots.join(' ')}`);
     }
+    for (const [name, value] of SLIDES) {
+      if (!(await page.evalJs(`!!document.querySelector('input[type="range"][name="${name}"]')`))) { fail(`there is no ${name} slider`); continue; }
+      await page.evalJs(slide(name, value));
+      await sleep(2000);
+      const after = JSON.parse(await page.evalJs(DRAWN)), points = JSON.parse(await page.evalJs(POINTS));
+      // That the slider took: at a floor of 1 every quake is drawn alike.
+      if (!(points.n > 0)) fail(`${name} = ${value}: no quakes are drawn`);
+      if (name === 'OPACITY_MIN' && Math.abs(points.faintest - value) > 0.005) fail(`OPACITY_MIN = ${value}: the faintest quake is drawn at ${points.faintest}`);
+      if (name === 'SIZE_MIN' && value === 1 && points.narrowest < 14) fail(`SIZE_MIN = 1: the smallest quake is ${points.narrowest.toFixed(1)} px across, the largest ${points.widest.toFixed(1)}`);
+      if (after.past > 0) fail(`${name} = ${value}: "${after.what}" is drawn ${after.past} px outside the chart`);
+      if (after.plots.join(' ') !== before.plots.join(' ')) fail(`${name} = ${value} moved a plot: ${before.plots.join(' ')} -> ${after.plots.join(' ')}`);
+      console.log(`  ${width} px: ${name} = ${value}: ${points.n} quakes, ${points.narrowest.toFixed(1)} to ${points.widest.toFixed(1)} px across, the faintest at ${points.faintest}`);
+    }
   }
 } finally {
   page.close();
 }
 if (failures.length) { console.log('FAILED\n  ' + failures.join('\n  ')); process.exit(1); }
-console.log('the controls over the chart keep clear of each other and inside it');
+console.log('the controls over the chart keep clear of each other and inside it; the floors sit under their contrasts and move no plot');
 process.exit(0);

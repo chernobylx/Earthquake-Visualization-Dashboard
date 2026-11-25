@@ -390,7 +390,7 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
     await set(view, signals);
     if (column(key) === before) fail(`${Object.keys(signals)[0]} did not change point ${what}`);
     else moved.push(Object.keys(signals)[0]);
-    if (faintest() < 0.01 - 1e-9) fail(`a point's opacity fell to ${faintest()}, below the 0.01 floor`);
+    if (faintest() < view.signal('OPACITY_MIN') - 1e-9) fail(`a point's opacity fell to ${faintest()}, below the ${view.signal('OPACITY_MIN')} floor`);
   };
   const titles = legendTitles(view);
   if (!titles.includes('Significance')) fail(`no legend is titled Significance: ${titles.join(' | ')}`);
@@ -465,6 +465,46 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   const xs = new Set(ofPoints.map(l => l[1]));
   if (ofPoints.length !== 4 || xs.size !== 1 || legends.length !== 5) fail(`the legends are not four in a column and one apart: ${JSON.stringify(legends)}`);
   say(`point pickers: ${moved.join(', ')} each redrew ${points().length} points; legends ${legends.map(l => l[0]).join(' | ')} stacked at x ${[...xs].join(', ')}`);
+}
+
+{ // The floors: where the size and the opacity scales start, as a share of
+  // where they end. Opacity's scale runs from the lowest value drawn, so its
+  // floor is the faintest point. Size's runs from zero, so that a quake twice
+  // the size is drawn twice as large; its floor is what a value of zero would
+  // be drawn at, and the smallest point is that only when something is zero.
+  const view = await open(compiled, FLAT);
+  const points = () => items(view, 'map_points');
+  const least = key => Math.min(...points().map(i => i[key]));
+  const most = key => Math.max(...points().map(i => i[key]));
+  const near = (a, b) => Math.abs(a - b) < 1e-6;
+  const LARGEST = 361;
+  if (!near(least('opacity'), 0.01) || !near(most('opacity'), 1)) fail(`opacity opens running ${least('opacity')} to ${most('opacity')}, not 0.01 to 1`);
+  for (const floor of [0.4, 0, 1]) {
+    await set(view, { OPACITY_MIN: floor });
+    if (!near(least('opacity'), floor) || !near(most('opacity'), 1)) fail(`OPACITY_MIN = ${floor}: opacity runs ${least('opacity')} to ${most('opacity')}`);
+  }
+  // By magnitude nothing is at zero, so the smallest point only rises.
+  const rising = [];
+  for (const floor of [0.01, 0.5, 1]) { await set(view, { SIZE_MIN: floor }); rising.push(least('size')); }
+  if (!(rising[0] < rising[1] && rising[1] < rising[2] && near(rising[2], LARGEST) && near(most('size'), LARGEST)))
+    fail(`by magnitude the smallest point goes ${rising.join(' -> ')} as SIZE_MIN goes 0.01 -> 0.5 -> 1, and the largest is ${most('size')}`);
+  // Most quakes have a pager_sig of 0: they are drawn at the floor itself.
+  await set(view, { SIZE_VAR: 'pager_sig' });
+  for (const floor of [0.01, 0.5, 0]) {
+    await set(view, { SIZE_MIN: floor });
+    if (!near(least('size'), floor * LARGEST) || !near(most('size'), LARGEST)) fail(`SIZE_MIN = ${floor} by pager_sig: size runs ${least('size')} to ${most('size')}, not ${floor * LARGEST} to ${LARGEST}`);
+  }
+  // A larger floor draws larger symbols in the size legend, and the legends
+  // stand in a column that has to end above the histograms. Against the
+  // tallest stack: four alert shapes, and felt reports, which has most ticks.
+  let bottom = 0;
+  const legendsBottom = () => { let y = 0; walk(view.scenegraph().root, n => { if (n.role === 'legend') for (const legend of n.items) if (texts(legend, 'legend-title')[0] !== 'Quakes per cell') y = Math.max(y, legend.bounds.y2); }); return y; };
+  for (const size of ['felt', 'mag', 'pager_sig']) for (const floor of [0, 0.5, 1]) {
+    await set(view, { SHAPE_VAR: 'alert', SIZE_VAR: size, SIZE_MIN: floor, OPACITY_MIN: floor });
+    bottom = Math.max(bottom, legendsBottom());
+  }
+  if (!(bottom > 300 && bottom < 540)) fail(`with the floors raised the point legends reach ${bottom.toFixed(0)} px down; the histograms start at 560`);
+  say(`floors: opacity starts where OPACITY_MIN says, size at SIZE_MIN x ${LARGEST}; the legends reach ${bottom.toFixed(0)} px down at most`);
 }
 
 { // As it opens: colour by measured shaking on turbo, opacity by reported

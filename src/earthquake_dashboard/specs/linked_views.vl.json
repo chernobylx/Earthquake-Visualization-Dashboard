@@ -135,6 +135,11 @@
       "bind": {"input": "range", "name": "Size contrast", "min": 0, "max": 10, "step": 0.1, "element": "#point_controls"}
     },
     {
+      "name": "SIZE_MIN",
+      "value": 0.01,
+      "bind": {"input": "range", "name": "Size floor", "min": 0, "max": 1, "step": 0.01, "element": "#point_controls"}
+    },
+    {
       "name": "COLOR_VAR",
       "value": "mmi",
       "bind": {
@@ -165,6 +170,11 @@
       "name": "OPACITY_EXP",
       "value": 1,
       "bind": {"input": "range", "name": "Opacity contrast", "min": 0, "max": 10, "step": 0.1, "element": "#point_controls"}
+    },
+    {
+      "name": "OPACITY_MIN",
+      "value": 0.01,
+      "bind": {"input": "range", "name": "Opacity floor", "min": 0, "max": 1, "step": 0.01, "element": "#point_controls"}
     },
     {
       "name": "SHAPE_VAR",
@@ -497,13 +507,13 @@
                 "size": {
                   "field": "size_value",
                   "type": "quantitative",
-                  "scale": {"type": "pow", "exponent": {"expr": "SIZE_EXP"}},
+                  "scale": {"type": "pow", "exponent": {"expr": "SIZE_EXP"}, "range": [{"expr": "SIZE_MIN * 361"}, 361]},
                   "legend": {"title": {"signal": "VAR_LABEL[SIZE_VAR]"}, "tickCount": 4, "labelExpr": "sizeShift ? format(datum.value + sizeShift, '.4~g') : datum.label"}
                 },
                 "opacity": {
                   "field": "opacity_value",
                   "type": "quantitative",
-                  "scale": {"type": "pow", "exponent": {"expr": "OPACITY_EXP"}, "range": [0.01, 1]},
+                  "scale": {"type": "pow", "exponent": {"expr": "OPACITY_EXP"}, "range": [{"expr": "OPACITY_MIN"}, 1]},
                   "legend": {"title": {"signal": "VAR_LABEL[OPACITY_VAR]"}, "tickCount": 4, "labelExpr": "opacityShift ? format(datum.value + opacityShift, '.4~g') : datum.label"}
                 },
                 "color": {

@@ -394,3 +394,19 @@ above where they differ.
     all but invisible; and a quake with a `cdi` but no `mmi` is grey and is left out of
     the coloured bars and cells. `docs/check_linked_views.mjs` now pins the picks its
     sections reason about and has a section for the chart as it opens.
+17. **Floors for size and opacity.** Jonathan, asked whether a quake with a `cdi` of 0
+    should stay all but invisible: "Add sliders to control the floor of opacity and
+    size." Two sliders, "Size floor" and "Opacity floor" (`SIZE_MIN`, `OPACITY_MIN`),
+    each from 0 to 1 in steps of 0.01, under the contrast slider of their column; the
+    Points block is three rows deep. Each is where its scale's range starts as a share
+    of where it ends: opacity runs from the floor to 1, size from the floor times 361
+    square pixels to 361, which is the largest point Vega-Lite was already drawing.
+    *My calls:* both open at 0.01, so the chart looks as it did (the size range began
+    at 4 square pixels and now begins at 3.61); the size floor is a share of area, not
+    of width, because area is what the scale sets; and the size scale still starts
+    from zero, so its floor is what a value of zero is drawn at. By magnitude no quake
+    is near zero, so the smallest point on the map is larger than the floor, and
+    raising the floor lifts every point toward the largest. The names avoid
+    `sizeFloor` and `opacityFloor`, which already mean the lowest value in the data.
+    Colour and fill have no floor; none was asked for. `docs/check_layout.mjs` now
+    reads where the points' controls landed and moves both sliders to each end.

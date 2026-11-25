@@ -395,12 +395,30 @@ def test_pickers_choose_what_drives_each_point():
     # The slider's own value, zero included: a pow scale with an exponent of 0
     # draws every point at the middle of its range, and a contrast of zero is
     # meant to draw every point alike.
-    assert enc['size']['scale'] == {'type': 'pow', 'exponent': {'expr': 'SIZE_EXP'}}
+    assert enc['size']['scale'] == {
+        'type': 'pow', 'exponent': {'expr': 'SIZE_EXP'}, 'range': [{'expr': 'SIZE_MIN * 361'}, 361]}
     assert enc['opacity']['field'] == 'opacity_value'
-    # The faintest point is all but invisible: opacity runs from 0.01.
     assert enc['opacity']['scale'] == {
-        'type': 'pow', 'exponent': {'expr': 'OPACITY_EXP'}, 'range': [0.01, 1]}
+        'type': 'pow', 'exponent': {'expr': 'OPACITY_EXP'}, 'range': [{'expr': 'OPACITY_MIN'}, 1]}
     assert enc['color']['condition']['field'] == 'color_value'
+
+
+def test_sliders_set_the_floor_of_size_and_of_opacity():
+    """Where each scale's range starts, as a share of where it ends: 361 square
+    pixels for size, which is Vega-Lite's own largest point, and fully opaque
+    for opacity. Each opens at 0.01, which is how the chart was drawn before
+    there was a slider: the faintest point all but invisible, the smallest a dot.
+    """
+    spec = load_template()
+    params = {p['name']: p for p in spec['params']}
+    names = [p['name'] for p in spec['params']]
+    for name, label, above in (('SIZE_MIN', 'Size', 'SIZE_EXP'), ('OPACITY_MIN', 'Opacity', 'OPACITY_EXP')):
+        assert params[name]['value'] == 0.01
+        assert params[name]['bind'] == {
+            'input': 'range', 'name': f'{label} floor', 'min': 0, 'max': 1, 'step': 0.01,
+            'element': '#point_controls'}
+        # Third in its column of the Points block, under the contrast slider.
+        assert names.index(name) == names.index(above) + 1
 
 
 def test_a_picker_chooses_what_sets_each_points_shape():
@@ -412,7 +430,7 @@ def test_a_picker_chooses_what_sets_each_points_shape():
         'options': SHAPE_VARS, 'labels': ['Tsunami', 'Alert', 'Significant']}
     # After the three pairs, so it heads a fourth column of the Points block.
     names = [p['name'] for p in spec['params']]
-    assert names.index('SHAPE_VAR') == names.index('OPACITY_EXP') + 1
+    assert names.index('SHAPE_VAR') == names.index('OPACITY_MIN') + 1
     unit = layer(spec, 'map_points')
     # A circle mark has one shape. A point mark is hollow unless told otherwise.
     assert unit['mark'] == {'type': 'point', 'filled': True, 'strokeWidth': 1.5, 'cursor': 'pointer'}
@@ -862,8 +880,9 @@ def test_a_heatmap_cell_says_what_it_holds():
 # --- layout: where the controls go, and how wide the chart is -----------------
 
 # Where each control is drawn, in the order the template declares them. The
-# first three containers fill column by column, two rows deep, so the members
-# of a pair sit one above the other at any width; the last two are one column.
+# histograms' and the heatmap's fill column by column, two rows deep, so the
+# members of a pair sit one above the other at any width. The points' fill
+# three rows deep: a picker, its contrast and, for size and opacity, its floor.
 CONTAINERS = {
     '#map_controls': ['PROJECTION', 'zoom_log', 'rotate0_deg', 'rotate0_min',
                       'rotate1_deg', 'rotate1_min', 'rotate2_deg'],
@@ -871,8 +890,8 @@ CONTAINERS = {
     '#hist2_controls': ['HIST2', 'hist2_bins'],
     '#hist3_controls': ['HIST3', 'hist3_bins'],
     '#heat_controls': ['HEAT_X', 'heat_x_bins', 'HEAT_Y', 'heat_y_bins', 'CELL_METRIC'],
-    '#point_controls': ['SIZE_VAR', 'SIZE_EXP', 'COLOR_VAR', 'COLOR_EXP', 'OPACITY_VAR', 'OPACITY_EXP',
-                        'SHAPE_VAR', 'FILL_VAR'],
+    '#point_controls': ['SIZE_VAR', 'SIZE_EXP', 'SIZE_MIN', 'COLOR_VAR', 'COLOR_EXP',
+                        'OPACITY_VAR', 'OPACITY_EXP', 'OPACITY_MIN', 'SHAPE_VAR', 'FILL_VAR'],
     '#colour_controls': ['CANVAS', 'WATER', 'LAND', 'BORDER', 'GRATICULE', 'COLOR_SCHEME'],
 }
 VIEW_WIDTHS = ('map_view', 'hist1_view', 'hist2_view', 'hist3_view', 'heat_view')

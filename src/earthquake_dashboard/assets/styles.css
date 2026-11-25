@@ -600,6 +600,11 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
     align-items: end;
 }
 .paired-controls .vega-bind { min-width: 0; padding: 0; }
+/* The points' are three deep: a picker, its contrast and its floor. Colour
+   has no floor, so the opacity picker is told to head a column of its own;
+   left to itself it would drop into the gap under the colour contrast. */
+#point_controls { grid-template-rows: repeat(3, auto); align-items: start; }
+#point_controls .vega-bind:has([name='OPACITY_VAR']) { grid-row: 1; }
 
 /* Over the chart, in the flow of the page: the points' controls, as wide as
    the map and over it. */
