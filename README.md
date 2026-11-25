@@ -192,13 +192,15 @@ loader enforces their types before the visualizer will accept a frame:
 | `felt` | int | "Did You Feel It?" reports received; 0 where USGS has none |
 | `mmi` | float | Modified Mercalli Intensity (instrumental shaking). A blank one is 0 where `cdi` is 0, and otherwise stays blank |
 | `mag_sig` | float | The magnitude part of `sig`: `mag² × 100 / 6.5`, to the nearest whole number |
-| `pager_sig` | float | The alert part of `sig`: red 2000, orange 1000, yellow 500, green 0 |
+| `pager_sig` | float | The alert part of `sig`: red 2000, orange 1000, yellow 650, green 0 |
 | `dyfi_sig` | float | The felt-report part of `sig`: `sig` less the larger of `mag_sig` and `pager_sig` |
 | `is_sig` | bool | Whether `sig` is above 600 |
 | `url` | string | The event's page on earthquake.usgs.gov, which the map links each point to |
 
 USGS scores a quake as the larger of a magnitude part and an alert part, plus a part for
-felt reports; `mag_sig`, `pager_sig` and `dyfi_sig` work those back out. `dyfi_sig` is taken from the
+felt reports ([its own account](https://earthquake.usgs.gov/earthquakes/browse/significant.php));
+`mag_sig`, `pager_sig` and `dyfi_sig` work those back out. That page gives a yellow alert
+as 500, but the scores in the feed are built with 650, which is what the loader uses. `dyfi_sig` is taken from the
 rounded `mag_sig`, so it is a whole number as well. A quake with no alert
 and a `sig` of 500 or more keeps its blank alert and has no `pager_sig` or `dyfi_sig`.
 

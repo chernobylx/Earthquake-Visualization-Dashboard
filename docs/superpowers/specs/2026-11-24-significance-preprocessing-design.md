@@ -77,3 +77,12 @@ is 0, read after `cdi`'s own blanks are filled, so a quake with neither gets 0 f
 *Claude's call:* "impute" fills blanks only. An `mmi` USGS did send is kept even beside a
 `cdi` of 0, and a blank `mmi` beside any other `cdi` stays blank. This replaces "A blank
 `mmi` stays blank" above.
+
+**Yellow is 650.** The rules came from USGS's page on significance
+(https://earthquake.usgs.gov/earthquakes/browse/significant.php), which gives yellow as
+500. The final review found the feed's scores disagree: of 203 yellow quakes from 2018
+to 2026, all 203 fit an alert part of 650 and 44 fit 500. Jonathan chose "650, as the
+feed". The fill rule for a blank alert still reads `sig` below 500; it was not changed.
+Still open, put to Jonathan and not answered: 91 of 94 blank-alert quakes with `sig` of
+500 or more since 2024 fit an alert part of 0, and the rules leave their `pager_sig` and
+`dyfi_sig` blank.

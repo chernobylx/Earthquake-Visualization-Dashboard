@@ -104,8 +104,13 @@ def vega_parse() -> dict[str, str]:
             if dtype in VEGA_PARSE_KINDS}
 
 
-# What a PAGER alert level adds to USGS's significance score.
-PAGER_SIG = {'red': 2000, 'orange': 1000, 'yellow': 500, 'green': 0}
+# What a PAGER alert level adds to USGS's significance score. USGS's page on it
+# (earthquake.usgs.gov/earthquakes/browse/significant.php) gives yellow as 500,
+# but the scores in the feed are built with 650: of 203 yellow quakes from 2018
+# to 2026 all 203 fit 650 and 44 fit 500, and a yellow quake nobody reported
+# feeling scores exactly 650. dyfi_sig is what is left of the feed's sig, so
+# this has to be the figure the feed used.
+PAGER_SIG = {'red': 2000, 'orange': 1000, 'yellow': 650, 'green': 0}
 
 
 def add_significance_parts(df: pd.DataFrame) -> pd.DataFrame:
@@ -118,7 +123,7 @@ def add_significance_parts(df: pd.DataFrame) -> pd.DataFrame:
     - `alert`: a blank one is green when `sig` is below 500. Anything PAGER
       had flagged yellow or worse would score 500 at least.
     - `mag_sig`: mag squared, times 100, over 6.5, to the nearest whole number.
-    - `pager_sig`: red 2000, orange 1000, yellow 500, green 0.
+    - `pager_sig`: red 2000, orange 1000, yellow 650, green 0.
     - `dyfi_sig`: what is left of `sig` above the larger of those two.
     - `cdi`: blank is 0. `felt`: blank is 0, and a whole number.
     - `mmi`: a blank one is 0 where `cdi` is 0; otherwise as USGS sent it.

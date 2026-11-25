@@ -285,8 +285,10 @@ def test_a_half_rounds_up():
 
 
 def test_pager_sig():
-    # From the alert as filled in. No alert, or one PAGER does not have, is no figure.
-    same(parts()['pager_sig'], [0, NAN, 2000, 1000, 500, 0, 0, NAN])
+    # From the alert as filled in. No alert, or one PAGER does not have, is no
+    # figure. Yellow is 650: USGS's page on significance says 500, but the
+    # scores in its feed are built with 650.
+    same(parts()['pager_sig'], [0, NAN, 2000, 1000, 650, 0, 0, NAN])
     assert parts()['pager_sig'].dtype == 'float64'
 
 
@@ -295,7 +297,8 @@ def test_dyfi_sig():
     # side leaves a blank: there is no saying which was the larger.
     # Above the whole-number mag_sig, so it is a whole number as well.
     dyfi_sig = parts()['dyfi_sig']
-    assert [None if v != v else v for v in dyfi_sig] == [114, None, 100, 0, 47, 9, None, None]
+    # The yellow row scores 601, under its own alert part: -49, not clamped to 0.
+    assert [None if v != v else v for v in dyfi_sig] == [114, None, 100, 0, -49, 9, None, None]
     assert parts()['dyfi_sig'].dtype == 'float64'
 
 
