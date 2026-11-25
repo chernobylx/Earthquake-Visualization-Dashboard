@@ -59,6 +59,10 @@ GROUPS = [
         ('depth', 'Kilometres below sea level in the table; the chart plots it '
                   'as a negative, so deeper quakes sit lower'),
         ('cdi / alert', 'Reported shaking and PAGER alert level'),
+        ('felt / mmi', 'Felt reports received and instrumental shaking'),
+        ('mag_sig / pager_sig / dyfi_sig', 'The magnitude, alert and felt-report '
+                                          'parts that sig is made of'),
+        ('is_sig', 'Whether sig is above 600'),
     ]),
 ]
 

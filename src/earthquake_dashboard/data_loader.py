@@ -131,8 +131,10 @@ def add_significance_parts(df: pd.DataFrame) -> pd.DataFrame:
     two parts was the larger when one of them is missing.
     """
     df = df.copy()
-    # A column USGS sent nothing in arrives as objects, all None.
-    number = lambda column: pd.to_numeric(df[column], errors='coerce').astype('float64')
+
+    def number(column: str) -> pd.Series:
+        # A column USGS sent nothing in arrives as objects, all None.
+        return pd.to_numeric(df[column], errors='coerce').astype('float64')
 
     alert = df['alert'].astype(object)
     df['alert'] = alert.where(~(alert.isna() & (df['sig'] < 500)), 'green')
