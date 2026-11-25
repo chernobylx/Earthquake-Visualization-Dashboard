@@ -111,6 +111,10 @@ loader.load = (uri, options) => {
 async function open(compiled, signals = {}) {
   const quiet = { ...logger, warn() {} };
   const view = new vega.View(vega.parse(compiled), { renderer: 'none', loader, logger: quiet });
+  // Once before anything is set. A control takes its opening value from the
+  // config's DEFAULTS table on the first run, which would undo a value set
+  // before it; the page never sets one that early either.
+  await view.runAsync();
   for (const [name, value] of Object.entries(signals)) view.signal(name, value);
   await view.runAsync();
   return view;
@@ -229,9 +233,12 @@ function setMapBrush(view, compiled) {
   return [chosen.length, points.length];
 }
 
+/** Where a control opens: its entry in the config's DEFAULTS table. */
+const opensAt = param => spec.config.params.find(p => p.name === 'DEFAULTS').value[param.name];
+
 /** A legal value for a bound param that is not the one it has. */
 function anotherValue(param) {
-  const { bind, value } = param;
+  const { bind } = param, value = opensAt(param);
   if (bind.input === 'select') return bind.options.find(o => o !== value);
   if (bind.input === 'range') return value !== bind.min ? bind.min : bind.max;
   if (bind.input === 'checkbox') return !value;
@@ -356,7 +363,7 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   let tallest = 0;
   const movers = [];
   for (const param of bound.filter(p => p.bind.input === 'select' && p.name !== 'PROJECTION')) {
-    const home = param.value;
+    const home = opensAt(param);
     for (const option of param.bind.options) {
       await set(view, { [param.name]: home });
       const was = spots();
@@ -496,7 +503,7 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
     const floor = spec.params.find(p => p.name === 'COLOR_MIN');
     if (!floor) fail('there is no colour floor');
     else {
-      if (floor.value !== 0.2 || floor.bind.min !== 0 || floor.bind.max !== 1 || floor.bind.step !== 0.01) fail(`the colour floor opens at ${floor.value} and runs from ${floor.bind.min} to ${floor.bind.max} by ${floor.bind.step}`);
+      if (opensAt(floor) !== 0.2 || floor.bind.min !== 0 || floor.bind.max !== 1 || floor.bind.step !== 0.01) fail(`the colour floor opens at ${opensAt(floor)} and runs from ${floor.bind.min} to ${floor.bind.max} by ${floor.bind.step}`);
       const shades = () => points().map(p => brightness(p.fill)).filter(Number.isFinite);
       const seen = {};
       await set(view, { COLOR_VAR: 'mag', COLOR_SCHEME: 'magma' });

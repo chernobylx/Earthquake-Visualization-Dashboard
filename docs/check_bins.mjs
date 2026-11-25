@@ -37,7 +37,10 @@ const TAP = `(() => {
 // The last spec's histograms: the variable, the bins and the rule's count it
 // carries, the count worked out here from its rows, and the slider as drawn.
 const READ = `(() => {
-  const spec = window.__spec, params = Object.fromEntries(spec.params.map(p => [p.name, p.value]));
+  // A control's opening value is its entry in the config's DEFAULTS table;
+  // what the rule set is a param's own value.
+  const spec = window.__spec, params = { ...Object.fromEntries(spec.params.map(p => [p.name, p.value])),
+    ...spec.config.params.find(p => p.name === 'DEFAULTS').value };
   const rule = variable => {
     const v = spec.datasets.eq.map(r => r[variable]).filter(x => x != null).sort((a, b) => a - b), n = v.length;
     const q = p => { const h = (n - 1) * p, lo = Math.floor(h); return v[lo] + (h - lo) * (v[Math.min(lo + 1, n - 1)] - v[lo]); };

@@ -32,6 +32,16 @@
     "autosize": "pad",
     "projection": {"translate": [250, 200]},
     "params": [
+      {"name": "DEFAULTS", "value": {
+        "PROJECTION": "orthographic", "zoom_log": 0.6, "rotate0_deg": 0, "rotate0_min": 0, "rotate1_deg": 0, "rotate1_min": 0, "rotate2_deg": 0,
+        "CANVAS": "#09070e", "BORDER": "#b58ce8", "GRATICULE": "#4c78a8", "WATER_H": 240, "WATER_S": 30, "WATER_L": 13, "LAND_H": 262, "LAND_S": 24, "LAND_L": 24, "COLOR_SCHEME": "turbo",
+        "SIZE_VAR": "mag", "SIZE_EXP_LOG": 0, "SIZE_EXP_OFF": false, "SIZE_MIN": 0.3, "COLOR_VAR": "mmi", "COLOR_EXP_LOG": 0, "COLOR_EXP_OFF": false, "COLOR_MIN": 0.2, "OPACITY_VAR": "cdi", "OPACITY_EXP_LOG": 0, "OPACITY_EXP_OFF": false, "OPACITY_MIN": 0.01, "SHAPE_VAR": "alert", "FILL_VAR": "sig",
+        "HIST1": "time", "hist1_bins": 32, "LOG_COUNTS": true,
+        "HIST2": "mag", "hist2_bins": 10,
+        "HIST3": "depth", "hist3_bins": 10,
+        "HEAT_X": "time", "heat_x_bins": 30, "HEAT_Y": "depth", "heat_y_bins": 10, "HEAT_COLOR": "mmi", "CELL_METRIC": "mean", "HEAT_X_LOG": false, "HEAT_Y_LOG": false,
+        "HEAT_EXP_LOG": 0, "HEAT_EXP_OFF": false
+      }},
       {"name": "EPS", "value": 1e-9},
       {"name": "NUMBER_FORMAT", "value": ".4~g"},
       {"name": "TICK_TARGET", "value": 6},
@@ -71,7 +81,7 @@
   "params": [
     {
       "name": "PROJECTION",
-      "value": "orthographic",
+      "expr": "DEFAULTS.PROJECTION",
       "bind": {
         "input": "select",
         "name": "Projection",
@@ -97,53 +107,53 @@
     },
     {
       "name": "zoom_log",
-      "value": 0.6,
+      "expr": "DEFAULTS.zoom_log",
       "bind": {"input": "range", "name": "Zoom", "min": -2, "max": 8, "step": 0.01, "element": "#map_controls"}
     },
     {"name": "zoom", "expr": "100 * pow(2, zoom_log)"},
     {
       "name": "rotate0_deg",
-      "value": 0,
+      "expr": "DEFAULTS.rotate0_deg",
       "bind": {"input": "range", "name": "Spin E–W", "min": -180, "max": 180, "step": 0.1, "element": "#map_controls"}
     },
     {
       "name": "rotate0_min",
-      "value": 0,
+      "expr": "DEFAULTS.rotate0_min",
       "bind": {"input": "range", "name": "Spin minutes", "min": -180, "max": 180, "step": 1, "element": "#map_controls"}
     },
     {
       "name": "rotate1_deg",
-      "value": 0,
+      "expr": "DEFAULTS.rotate1_deg",
       "bind": {"input": "range", "name": "Tilt N–S", "min": -90, "max": 90, "step": 0.1, "element": "#map_controls"}
     },
     {
       "name": "rotate1_min",
-      "value": 0,
+      "expr": "DEFAULTS.rotate1_min",
       "bind": {"input": "range", "name": "Tilt minutes", "min": -180, "max": 180, "step": 1, "element": "#map_controls"}
     },
     {
       "name": "rotate2_deg",
-      "value": 0,
+      "expr": "DEFAULTS.rotate2_deg",
       "bind": {"input": "range", "name": "Roll", "min": 0, "max": 180, "step": 0.1, "element": "#map_controls"}
     },
     {"name": "rotate0", "expr": "rotate0_deg + rotate0_min / 60"},
     {"name": "rotate1", "expr": "rotate1_deg + rotate1_min / 60"},
     {"name": "rotate2", "expr": "rotate2_deg"},
     {"name": "horizonLat", "expr": "isValid(HORIZON[PROJECTION]) ? HORIZON[PROJECTION] : -90"},
-    {"name": "CANVAS", "value": "#09070e", "bind": {"input": "color", "name": "Canvas", "element": "#colour_controls"}},
-    {"name": "BORDER", "value": "#b58ce8", "bind": {"input": "color", "name": "Borders", "element": "#colour_controls"}},
-    {"name": "GRATICULE", "value": "#4c78a8", "bind": {"input": "color", "name": "Graticule", "element": "#colour_controls"}},
-    {"name": "WATER_H", "value": 240, "bind": {"input": "range", "name": "Water hue", "min": 0, "max": 360, "step": 1, "element": "#colour_controls"}},
-    {"name": "WATER_S", "value": 30, "bind": {"input": "range", "name": "Water sat", "min": 0, "max": 100, "step": 1, "element": "#colour_controls"}},
-    {"name": "WATER_L", "value": 13, "bind": {"input": "range", "name": "Water light", "min": 0, "max": 100, "step": 1, "element": "#colour_controls"}},
+    {"name": "CANVAS", "expr": "DEFAULTS.CANVAS", "bind": {"input": "color", "name": "Canvas", "element": "#colour_controls"}},
+    {"name": "BORDER", "expr": "DEFAULTS.BORDER", "bind": {"input": "color", "name": "Borders", "element": "#colour_controls"}},
+    {"name": "GRATICULE", "expr": "DEFAULTS.GRATICULE", "bind": {"input": "color", "name": "Graticule", "element": "#colour_controls"}},
+    {"name": "WATER_H", "expr": "DEFAULTS.WATER_H", "bind": {"input": "range", "name": "Water hue", "min": 0, "max": 360, "step": 1, "element": "#colour_controls"}},
+    {"name": "WATER_S", "expr": "DEFAULTS.WATER_S", "bind": {"input": "range", "name": "Water sat", "min": 0, "max": 100, "step": 1, "element": "#colour_controls"}},
+    {"name": "WATER_L", "expr": "DEFAULTS.WATER_L", "bind": {"input": "range", "name": "Water light", "min": 0, "max": 100, "step": 1, "element": "#colour_controls"}},
     {"name": "WATER", "expr": "'' + hsl(WATER_H, WATER_S / 100, WATER_L / 100)"},
-    {"name": "LAND_H", "value": 262, "bind": {"input": "range", "name": "Land hue", "min": 0, "max": 360, "step": 1, "element": "#colour_controls"}},
-    {"name": "LAND_S", "value": 24, "bind": {"input": "range", "name": "Land sat", "min": 0, "max": 100, "step": 1, "element": "#colour_controls"}},
-    {"name": "LAND_L", "value": 24, "bind": {"input": "range", "name": "Land light", "min": 0, "max": 100, "step": 1, "element": "#colour_controls"}},
+    {"name": "LAND_H", "expr": "DEFAULTS.LAND_H", "bind": {"input": "range", "name": "Land hue", "min": 0, "max": 360, "step": 1, "element": "#colour_controls"}},
+    {"name": "LAND_S", "expr": "DEFAULTS.LAND_S", "bind": {"input": "range", "name": "Land sat", "min": 0, "max": 100, "step": 1, "element": "#colour_controls"}},
+    {"name": "LAND_L", "expr": "DEFAULTS.LAND_L", "bind": {"input": "range", "name": "Land light", "min": 0, "max": 100, "step": 1, "element": "#colour_controls"}},
     {"name": "LAND", "expr": "'' + hsl(LAND_H, LAND_S / 100, LAND_L / 100)"},
     {
       "name": "COLOR_SCHEME",
-      "value": "turbo",
+      "expr": "DEFAULTS.COLOR_SCHEME",
       "bind": {
         "input": "select",
         "name": "Scale",
@@ -154,7 +164,7 @@
     },
     {
       "name": "SIZE_VAR",
-      "value": "mag",
+      "expr": "DEFAULTS.SIZE_VAR",
       "bind": {
         "input": "select",
         "name": "Point size",
@@ -165,19 +175,19 @@
     },
     {
       "name": "SIZE_EXP_LOG",
-      "value": 0,
+      "expr": "DEFAULTS.SIZE_EXP_LOG",
       "bind": {"input": "range", "name": "Size contrast", "min": -1, "max": 1, "step": 0.1, "element": "#point_controls"}
     },
-    {"name": "SIZE_EXP_OFF", "value": false, "bind": {"input": "checkbox", "name": "No contrast", "element": "#point_controls"}},
+    {"name": "SIZE_EXP_OFF", "expr": "DEFAULTS.SIZE_EXP_OFF", "bind": {"input": "checkbox", "name": "No contrast", "element": "#point_controls"}},
     {"name": "SIZE_EXP", "expr": "SIZE_EXP_OFF ? 0 : pow(10, SIZE_EXP_LOG)"},
     {
       "name": "SIZE_MIN",
-      "value": 0.3,
+      "expr": "DEFAULTS.SIZE_MIN",
       "bind": {"input": "range", "name": "Size floor", "min": 0, "max": 1, "step": 0.01, "element": "#point_controls"}
     },
     {
       "name": "COLOR_VAR",
-      "value": "mmi",
+      "expr": "DEFAULTS.COLOR_VAR",
       "bind": {
         "input": "select",
         "name": "Colour",
@@ -188,19 +198,19 @@
     },
     {
       "name": "COLOR_EXP_LOG",
-      "value": 0,
+      "expr": "DEFAULTS.COLOR_EXP_LOG",
       "bind": {"input": "range", "name": "Colour contrast", "min": -1, "max": 1, "step": 0.1, "element": "#point_controls"}
     },
-    {"name": "COLOR_EXP_OFF", "value": false, "bind": {"input": "checkbox", "name": "No contrast", "element": "#point_controls"}},
+    {"name": "COLOR_EXP_OFF", "expr": "DEFAULTS.COLOR_EXP_OFF", "bind": {"input": "checkbox", "name": "No contrast", "element": "#point_controls"}},
     {"name": "COLOR_EXP", "expr": "COLOR_EXP_OFF ? 0 : pow(10, COLOR_EXP_LOG)"},
     {
       "name": "COLOR_MIN",
-      "value": 0.2,
+      "expr": "DEFAULTS.COLOR_MIN",
       "bind": {"input": "range", "name": "Colour floor", "min": 0, "max": 1, "step": 0.01, "element": "#point_controls"}
     },
     {
       "name": "OPACITY_VAR",
-      "value": "cdi",
+      "expr": "DEFAULTS.OPACITY_VAR",
       "bind": {
         "input": "select",
         "name": "Point opacity",
@@ -211,19 +221,19 @@
     },
     {
       "name": "OPACITY_EXP_LOG",
-      "value": 0,
+      "expr": "DEFAULTS.OPACITY_EXP_LOG",
       "bind": {"input": "range", "name": "Opacity contrast", "min": -1, "max": 1, "step": 0.1, "element": "#point_controls"}
     },
-    {"name": "OPACITY_EXP_OFF", "value": false, "bind": {"input": "checkbox", "name": "No contrast", "element": "#point_controls"}},
+    {"name": "OPACITY_EXP_OFF", "expr": "DEFAULTS.OPACITY_EXP_OFF", "bind": {"input": "checkbox", "name": "No contrast", "element": "#point_controls"}},
     {"name": "OPACITY_EXP", "expr": "OPACITY_EXP_OFF ? 0 : pow(10, OPACITY_EXP_LOG)"},
     {
       "name": "OPACITY_MIN",
-      "value": 0.01,
+      "expr": "DEFAULTS.OPACITY_MIN",
       "bind": {"input": "range", "name": "Opacity floor", "min": 0, "max": 1, "step": 0.01, "element": "#point_controls"}
     },
     {
       "name": "SHAPE_VAR",
-      "value": "alert",
+      "expr": "DEFAULTS.SHAPE_VAR",
       "bind": {
         "input": "select",
         "name": "Point shape",
@@ -234,7 +244,7 @@
     },
     {
       "name": "FILL_VAR",
-      "value": "sig",
+      "expr": "DEFAULTS.FILL_VAR",
       "bind": {
         "input": "select",
         "name": "Point fill",
@@ -245,7 +255,7 @@
     },
     {
       "name": "HIST1",
-      "value": "time",
+      "expr": "DEFAULTS.HIST1",
       "bind": {
         "input": "select",
         "name": "Histogram 1",
@@ -256,14 +266,14 @@
     },
     {
       "name": "hist1_bins",
-      "value": 32,
+      "expr": "DEFAULTS.hist1_bins",
       "bind": {"input": "range", "name": "Bins", "min": 1, "max": 100, "step": 1, "element": "#hist1_controls"}
     },
     {"name": "hist1_rule", "value": 32},
-    {"name": "LOG_COUNTS", "value": true, "bind": {"input": "checkbox", "name": "Log counts", "element": "#hist1_controls"}},
+    {"name": "LOG_COUNTS", "expr": "DEFAULTS.LOG_COUNTS", "bind": {"input": "checkbox", "name": "Log counts", "element": "#hist1_controls"}},
     {
       "name": "HIST2",
-      "value": "mag",
+      "expr": "DEFAULTS.HIST2",
       "bind": {
         "input": "select",
         "name": "Histogram 2",
@@ -274,13 +284,13 @@
     },
     {
       "name": "hist2_bins",
-      "value": 10,
+      "expr": "DEFAULTS.hist2_bins",
       "bind": {"input": "range", "name": "Bins", "min": 1, "max": 100, "step": 1, "element": "#hist2_controls"}
     },
     {"name": "hist2_rule", "value": 10},
     {
       "name": "HIST3",
-      "value": "depth",
+      "expr": "DEFAULTS.HIST3",
       "bind": {
         "input": "select",
         "name": "Histogram 3",
@@ -291,13 +301,13 @@
     },
     {
       "name": "hist3_bins",
-      "value": 10,
+      "expr": "DEFAULTS.hist3_bins",
       "bind": {"input": "range", "name": "Bins", "min": 1, "max": 100, "step": 1, "element": "#hist3_controls"}
     },
     {"name": "hist3_rule", "value": 10},
     {
       "name": "HEAT_X",
-      "value": "time",
+      "expr": "DEFAULTS.HEAT_X",
       "bind": {
         "input": "select",
         "name": "Heatmap X",
@@ -308,12 +318,12 @@
     },
     {
       "name": "heat_x_bins",
-      "value": 30,
+      "expr": "DEFAULTS.heat_x_bins",
       "bind": {"input": "range", "name": "X bins", "min": 1, "max": 100, "step": 1, "element": "#heat_controls"}
     },
     {
       "name": "HEAT_Y",
-      "value": "depth",
+      "expr": "DEFAULTS.HEAT_Y",
       "bind": {
         "input": "select",
         "name": "Heatmap Y",
@@ -324,12 +334,12 @@
     },
     {
       "name": "heat_y_bins",
-      "value": 10,
+      "expr": "DEFAULTS.heat_y_bins",
       "bind": {"input": "range", "name": "Y bins", "min": 1, "max": 100, "step": 1, "element": "#heat_controls"}
     },
     {
       "name": "HEAT_COLOR",
-      "value": "mmi",
+      "expr": "DEFAULTS.HEAT_COLOR",
       "bind": {
         "input": "select",
         "name": "Colour",
@@ -340,7 +350,7 @@
     },
     {
       "name": "CELL_METRIC",
-      "value": "mean",
+      "expr": "DEFAULTS.CELL_METRIC",
       "bind": {
         "input": "select",
         "name": "Statistic",
@@ -349,14 +359,14 @@
         "labels": ["Mean", "Max", "Min", "Median"]
       }
     },
-    {"name": "HEAT_X_LOG", "value": false, "bind": {"input": "checkbox", "name": "Log X", "element": "#heat_controls"}},
-    {"name": "HEAT_Y_LOG", "value": false, "bind": {"input": "checkbox", "name": "Log Y", "element": "#heat_controls"}},
+    {"name": "HEAT_X_LOG", "expr": "DEFAULTS.HEAT_X_LOG", "bind": {"input": "checkbox", "name": "Log X", "element": "#heat_controls"}},
+    {"name": "HEAT_Y_LOG", "expr": "DEFAULTS.HEAT_Y_LOG", "bind": {"input": "checkbox", "name": "Log Y", "element": "#heat_controls"}},
     {
       "name": "HEAT_EXP_LOG",
-      "value": 0,
+      "expr": "DEFAULTS.HEAT_EXP_LOG",
       "bind": {"input": "range", "name": "Heatmap contrast", "min": -1, "max": 1, "step": 0.1, "element": "#heat_contrast_controls"}
     },
-    {"name": "HEAT_EXP_OFF", "value": false, "bind": {"input": "checkbox", "name": "No contrast", "element": "#heat_contrast_controls"}},
+    {"name": "HEAT_EXP_OFF", "expr": "DEFAULTS.HEAT_EXP_OFF", "bind": {"input": "checkbox", "name": "No contrast", "element": "#heat_contrast_controls"}},
     {"name": "HEAT_EXP", "expr": "HEAT_EXP_OFF ? 0 : pow(10, HEAT_EXP_LOG)"},
     {"name": "PLOT_WIDTH", "value": 700},
     {"name": "sizeFloor", "expr": "extent(pluck(data('eq'), SIZE_VAR))[0] || 0"},

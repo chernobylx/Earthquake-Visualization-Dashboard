@@ -282,7 +282,7 @@ layers:
 | Module | Responsibility |
 |---|---|
 | `data_loader.py` | `RequestParams`, a validated dataclass mirroring the USGS query parameters, and `DataLoader`, which counts, queries, and preprocesses against the live API and returns a typed GeoDataFrame |
-| `spec.py` + `specs/linked_views.vl.json` | The Dash app's chart: a hand-written Vega-Lite template, and `build_spec`, which inlines the table's rows as its `eq` dataset — times as UTC epoch milliseconds, which its own date expressions need — and carries every control's value over from the last view. The numbers the chart was tuned with (its tolerance, formats, tick target and the like) are named constants in the template's `config.params` |
+| `spec.py` + `specs/linked_views.vl.json` | The Dash app's chart: a hand-written Vega-Lite template, and `build_spec`, which inlines the table's rows as its `eq` dataset — times as UTC epoch milliseconds, which its own date expressions need — and carries every control's value over from the last view. The numbers the chart was tuned with (its tolerance, formats, tick target and the like) are named constants in the template's `config.params` Where each control opens is there too, in one table, `DEFAULTS`: change an entry to change how the chart opens. |
 | `visualizer.py` | `DataVisualizer` checks the input frame's columns and dtypes, then composes the marimo notebook's Altair chart: world map plus earthquake layer, per-variable histogram selectors, and a heatmap, all wired through shared selections |
 | `app.py` + `pages/` | The multi-page Dash app — layout, widgets, and the callbacks connecting the query and the table to the chart |
 

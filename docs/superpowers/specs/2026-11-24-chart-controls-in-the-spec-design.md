@@ -658,3 +658,28 @@ above where they differ.
     same in the browser at four widths, and includes the strip among the groups
     that may not cover one another or a plot. I looked at screenshots at 1366 and
     1100 px.
+31. **Where every control opens, in the config.** Jonathan: "Move all of the
+    defaults, such as map projection = orthographic, into config as well please."
+    `config.params` has a table, `DEFAULTS`, with one entry per control, 48 of
+    them, in the controls' own order and a line for each group. A control's param
+    no longer has a `value`: it is `{"name": "PROJECTION", "expr":
+    "DEFAULTS.PROJECTION", "bind": ...}`. Vega-Lite compiles a param with both an
+    expression and a binding to a signal initialised from the expression once,
+    after which it follows its control. `build_spec()` writes a carried value, or
+    a histogram's bins, into the table, not into the param.
+    *Approaches:* one table, against a constant per control (`PROJECTION_DEFAULT`
+    and 47 more beside `EPS`), which would bury the constants; against having
+    `spec.py` copy defaults into the params, which would leave a template that
+    is not a chart until Python has filled it.
+    *What it costs:* a control has no value until the chart's first run, so one
+    set before that run is overwritten by it. The page never sets one that early;
+    `docs/check_linked_views.mjs` did, and now runs a view once first. Until that
+    first run a dropdown shows its first option and a slider its middle.
+    *Left as they were:* the four params that are not controls and that
+    `build_spec()` sets (`hist1_rule` to `hist3_rule`, `PLOT_WIDTH`), and each
+    view's width.
+    *How it was checked:* the template before and after draws the same SVG under
+    eleven control settings in headless Vega; in the browser all 48 controls show
+    what the table says as the page opens, and eight moved by hand keep their
+    place through a rebuild forced by a resize; the headless, layout, brush and
+    bin checks pass.

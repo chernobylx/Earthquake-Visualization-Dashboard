@@ -48,6 +48,10 @@ def load_template() -> dict:
     return json.loads(_template_text())
 
 
+# The table in the template's config that says where each control opens. A
+# control's param reads its entry and has no value of its own.
+DEFAULTS = 'DEFAULTS'
+
 # Every param the template binds to an input: the chart's controls. Their
 # current values survive a data refresh -- dash-vega-components reports them
 # back through signalData when they are listed in signalsToObserve. Read from
@@ -178,8 +182,8 @@ def spec_from_rows(rows: list[dict], controls: dict | None = None,
     """The template with `rows` inlined as the `eq` dataset.
 
     `controls` is dash-vega-components' signalData: any BOUND_PARAMS value in
-    it becomes that param's starting value, so a rebuilt view opens with every
-    control where the user left it.
+    it becomes that control's entry in the DEFAULTS table, where the control
+    opens, so a rebuilt view opens with every control where the user left it.
 
     A histogram's bin slider is the exception until it is moved. It starts
     where freedman_diaconis_bins() puts it for these rows and the variable that
@@ -204,18 +208,21 @@ def spec_from_rows(rows: list[dict], controls: dict | None = None,
             view['width'] = hist
     spec['config']['projection']['translate'][0] = left // 2
     controls = controls if isinstance(controls, dict) else {}
-    for param in spec['params']:
-        value = controls.get(param['name'])
-        if param['name'] in BOUND_PARAMS and value is not None:
-            param['value'] = copy.deepcopy(value)
-        elif param['name'] == 'PLOT_WIDTH':
-            param['value'] = left + heat
+    # Where each control opens is its entry in the config's DEFAULTS table, so
+    # that is what a carried value replaces: the control's own param only reads
+    # the table.
+    opens = next(param['value'] for param in spec['config']['params'] if param['name'] == DEFAULTS)
+    for name in BOUND_PARAMS:
+        value = controls.get(name)
+        if value is not None:
+            opens[name] = copy.deepcopy(value)
     params = {param['name']: param for param in spec['params']}
+    params['PLOT_WIDTH']['value'] = left + heat
     for picker, slider, rule in HISTOGRAMS:
-        variable, bind = params[picker]['value'], params[slider]['bind']
+        variable, bind = opens[picker], params[slider]['bind']
         bins = freedman_diaconis_bins((row.get(variable) for row in rows), bind['min'], bind['max'])
         if controls.get(slider) is None or controls.get(slider) == controls.get(rule):
-            params[slider]['value'] = bins
+            opens[slider] = bins
         params[rule]['value'] = bins
     return spec
 

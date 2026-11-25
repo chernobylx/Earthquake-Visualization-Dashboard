@@ -109,6 +109,19 @@ def transforms_of(spec, name):
     return [t for view in lineage(spec, name) for t in view.get('transform', [])]
 
 
+def params_of(spec):
+    """The spec's params by name, each control with the value it opens on.
+
+    A control carries no value of its own. It opens on its entry in DEFAULTS,
+    a table in the config, and that entry is read back here as its 'value',
+    which is what the tests below ask about. See
+    test_every_control_opens_on_a_value_named_in_the_config.
+    """
+    opens = constants_of(spec)['DEFAULTS']
+    return {p['name']: {**p, 'value': opens[p['name']]} if 'bind' in p else p
+            for p in spec['params']}
+
+
 def constants_of(spec):
     """The named constants in the chart's config, by name."""
     return {p['name']: p['value'] for p in spec['config']['params']}
@@ -219,6 +232,46 @@ CONSTANTS = {
 }
 
 
+def test_every_control_opens_on_a_value_named_in_the_config():
+    """Where each control opens -- the projection on orthographic, the zoom at
+    0.6, size by magnitude -- is in one table in the config, DEFAULTS, with the
+    other named constants. A control's param reads its own entry and carries no
+    value itself, so the table is the one place that says how the chart opens.
+
+    Vega-Lite compiles a param that has both an expression and a binding to a
+    signal initialised from the expression once; after that it follows its
+    control.
+    """
+    spec = load_template()
+    opens = constants_of(spec)['DEFAULTS']
+    bound = [p for p in spec['params'] if 'bind' in p]
+    # One entry per control, in the controls' own order, and nothing else.
+    assert list(opens) == [p['name'] for p in bound]
+    for param in bound:
+        assert 'value' not in param, param['name']
+        assert param['expr'] == f"DEFAULTS.{param['name']}", param['name']
+    # Nothing else reads the table: an entry is where a control starts, not a
+    # constant an expression can lean on.
+    assert json.dumps(spec).count('DEFAULTS.') == len(bound)
+    assert opens['PROJECTION'] == 'orthographic'
+    assert all(type(value) in (str, int, float, bool) for value in opens.values())
+
+
+def test_a_built_spec_opens_its_controls_through_the_same_table():
+    """build_spec() changes where a control opens -- a carried value, a
+    histogram's bins -- by changing its entry. It gives no control a value of
+    its own, which Vega-Lite would refuse beside the expression.
+    """
+    spec = build_spec(make_frame(), controls={'PROJECTION': 'mercator', 'SIZE_EXP_OFF': True, 'COLOR_MIN': 0})
+    opens = constants_of(spec)['DEFAULTS']
+    assert (opens['PROJECTION'], opens['SIZE_EXP_OFF'], opens['COLOR_MIN']) == ('mercator', True, 0)
+    for param in spec['params']:
+        if 'bind' in param:
+            assert 'value' not in param and param['expr'] == f"DEFAULTS.{param['name']}", param['name']
+    # And the template it was built from is not the one that changed.
+    assert constants_of(load_template())['DEFAULTS']['PROJECTION'] == 'orthographic'
+
+
 def test_the_numbers_the_chart_was_tuned_with_are_named_in_its_config():
     """A tolerance written out 49 times can be changed in 48 of them. Each
     such number has a name in the config's params -- constants: a value, and
@@ -229,7 +282,7 @@ def test_the_numbers_the_chart_was_tuned_with_are_named_in_its_config():
     constants = {p['name']: p for p in spec['config']['params']}
     assert all(set(p) == {'name', 'value'} for p in constants.values())
     assert {name: constants[name]['value'] for name in CONSTANTS} == CONSTANTS
-    assert set(constants) == {*CONSTANTS, 'VAR_LABEL', 'LOG_TICKS'}
+    assert set(constants) == {*CONSTANTS, 'VAR_LABEL', 'LOG_TICKS', 'DEFAULTS'}
     assert not set(constants) & {p['name'] for p in spec['params']}
     body = json.dumps({key: value for key, value in spec.items() if key != 'config'})
     for name in constants:
@@ -277,10 +330,10 @@ def test_every_bound_param_survives_a_refresh():
     the table's rows change. The list is read from the template, so a new
     control cannot be left off it.
     """
-    bound = [p for p in load_template()['params'] if 'bind' in p]
+    bound = [p for p in params_of(load_template()).values() if 'bind' in p]
     assert set(BOUND_PARAMS) == {p['name'] for p in bound}
     controls = {p['name']: another_value(p) for p in bound}
-    built = {p['name']: p for p in build_spec(make_frame(), controls=controls)['params']}
+    built = params_of(build_spec(make_frame(), controls=controls))
     for name, value in controls.items():
         assert built[name]['value'] == value, name
 
@@ -349,16 +402,16 @@ def test_a_chart_opens_with_the_rule_s_bins():
     """Each histogram's bin slider starts where the rule puts it for the
     variable that histogram shows, and the spec says so in a param beside it.
     """
-    template = {p['name']: p for p in load_template()['params']}
+    template = params_of(load_template())
     for rule in HIST_RULES:
         assert 'bind' not in template[rule]
-    params = {p['name']: p for p in build_spec(spread_frame())['params']}
+    params = params_of(build_spec(spread_frame()))
     for bins, rule in zip(HIST_BINS, HIST_RULES, strict=True):
         assert params[bins]['value'] == 4, bins
         assert type(params[bins]['value']) is int
         assert params[rule]['value'] == 4, rule
     # By the variable each shows. Most of these have a `sig` of 0: Sturges, 7.
-    params = {p['name']: p for p in build_spec(spread_frame(), controls={'HIST2': 'sig'})['params']}
+    params = params_of(build_spec(spread_frame(), controls={'HIST2': 'sig'}))
     assert [params[b]['value'] for b in HIST_BINS] == [4, 7, 4]
     assert [params[r]['value'] for r in HIST_RULES] == [4, 7, 4]
 
@@ -371,19 +424,19 @@ def test_the_rule_gives_way_to_a_slider_that_was_moved():
     """
     untouched = {'hist1_bins': 4, 'hist1_rule': 4, 'hist2_bins': 4, 'hist2_rule': 4,
                  'hist3_bins': 4, 'hist3_rule': 4}
-    params = {p['name']: p for p in build_spec(spread_frame(100), controls=untouched)['params']}
+    params = params_of(build_spec(spread_frame(100), controls=untouched))
     assert [params[b]['value'] for b in HIST_BINS] == [5, 5, 5]
     assert [params[r]['value'] for r in HIST_RULES] == [5, 5, 5]
 
     moved = {**untouched, 'hist2_bins': 40}
-    params = {p['name']: p for p in build_spec(spread_frame(100), controls=moved)['params']}
+    params = params_of(build_spec(spread_frame(100), controls=moved))
     assert [params[b]['value'] for b in HIST_BINS] == [5, 40, 5]
     # What the rule says is still reported, so the slider stays the user's.
     assert [params[r]['value'] for r in HIST_RULES] == [5, 5, 5]
 
     # A picker changed and its slider left alone: the next chart fits the new variable.
     switched = {**untouched, 'HIST3': 'sig'}
-    params = {p['name']: p for p in build_spec(spread_frame(), controls=switched)['params']}
+    params = params_of(build_spec(spread_frame(), controls=switched))
     assert [params[b]['value'] for b in HIST_BINS] == [4, 4, 7]
 
 
@@ -398,7 +451,7 @@ def test_the_unused_variable_param_is_gone():
 
 
 def test_the_chart_opens_on_the_orthographic_globe():
-    params = {p['name']: p for p in load_template()['params']}
+    params = params_of(load_template())
     assert params['PROJECTION']['value'] == 'orthographic'
     assert params['zoom_log']['value'] == 0.6  # 100 * 2 ** 0.6 is a zoom of 152
 
@@ -491,7 +544,7 @@ def test_only_the_columns_the_template_reads_are_sent():
     """
     keys = set(rows_of(build_spec(make_frame()))[0])
     assert keys == set(KEPT_COLUMNS)
-    params = {p['name']: p for p in load_template()['params']}
+    params = params_of(load_template())
     offered = {option for name in ('SIZE_VAR', 'HIST1', 'HEAT_X', 'SHAPE_VAR')
                for option in params[name]['bind']['options']}
     assert offered <= keys, offered - keys
@@ -511,7 +564,7 @@ def test_row_order_does_not_change_the_spec():
 
 def test_the_camera_carries_over():
     camera = {'PROJECTION': 'mercator', 'zoom_log': 2.5, 'rotate0_deg': -75}
-    params = {p['name']: p for p in build_spec(make_frame(), controls=camera)['params']}
+    params = params_of(build_spec(make_frame(), controls=camera))
     assert params['PROJECTION']['value'] == 'mercator'
     assert params['zoom_log']['value'] == 2.5
     assert params['rotate0_deg']['value'] == -75
@@ -565,7 +618,7 @@ def test_different_rows_rebuild_and_carry_the_camera():
     fewer = records(make_frame().iloc[:2])
     r = refresh(fewer, controls={'rotate0_deg': -75}, last_digest=first.digest)
     assert r.spec is not None and r.digest != first.digest
-    assert {p['name']: p for p in r.spec['params']}['rotate0_deg']['value'] == -75
+    assert params_of(r.spec)['rotate0_deg']['value'] == -75
 
 
 @pytest.mark.parametrize('data', [None, []])
@@ -636,7 +689,7 @@ SHAPE_VARS = ['tsunami', 'alert', 'is_sig']
 
 def test_pickers_choose_what_drives_each_point():
     spec = load_template()
-    params = {p['name']: p for p in spec['params']}
+    params = params_of(spec)
     # Size by magnitude; colour by measured shaking and opacity by reported shaking.
     for name, default in (('SIZE_VAR', 'mag'), ('COLOR_VAR', 'mmi'), ('OPACITY_VAR', 'cdi')):
         assert params[name]['value'] == default
@@ -668,7 +721,7 @@ def test_a_contrast_slider_moves_in_powers_of_ten_and_a_box_turns_it_off():
     alike, wherever the slider stands.
     """
     spec = load_template()
-    params = {p['name']: p for p in spec['params']}
+    params = params_of(spec)
     names = [p['name'] for p in spec['params']]
     for name, label in (('SIZE_EXP', 'Size'), ('COLOR_EXP', 'Colour'), ('OPACITY_EXP', 'Opacity')):
         slider, box = f'{name}_LOG', f'{name}_OFF'
@@ -692,7 +745,7 @@ def test_the_heatmap_has_a_contrast_of_its_own():
     of their own, under the heatmap's other controls.
     """
     spec = load_template()
-    params = {p['name']: p for p in spec['params']}
+    params = params_of(spec)
     names = [p['name'] for p in spec['params']]
     assert params['HEAT_EXP_LOG']['value'] == 0
     assert params['HEAT_EXP_LOG']['bind'] == {
@@ -721,7 +774,7 @@ def test_sliders_set_the_floor_of_size_and_of_opacity():
     the size the smallest quake had when the scale ran from zero.
     """
     spec = load_template()
-    params = {p['name']: p for p in spec['params']}
+    params = params_of(spec)
     names = [p['name'] for p in spec['params']]
     for name, label, above, opens in (('SIZE_MIN', 'Size', 'SIZE_EXP', 0.3),
                                       ('OPACITY_MIN', 'Opacity', 'OPACITY_EXP', 0.01)):
@@ -742,7 +795,7 @@ def test_a_slider_sets_how_far_down_its_scheme_the_colour_scale_starts():
     follow, since every colour scale takes its range from the one place.
     """
     spec = load_template()
-    params = {p['name']: p for p in spec['params']}
+    params = params_of(spec)
     names = [p['name'] for p in spec['params']]
     assert params['COLOR_MIN']['value'] == 0.2
     assert params['COLOR_MIN']['bind'] == {
@@ -757,7 +810,7 @@ def test_a_slider_sets_how_far_down_its_scheme_the_colour_scale_starts():
 
 def test_a_picker_chooses_what_sets_each_points_shape():
     spec = load_template()
-    params = {p['name']: p for p in spec['params']}
+    params = params_of(spec)
     assert params['SHAPE_VAR']['value'] == 'alert'
     assert params['SHAPE_VAR']['bind'] == {
         'input': 'select', 'name': 'Point shape', 'element': '#point_controls',
@@ -794,7 +847,7 @@ def test_a_picker_chooses_how_much_of_each_point_is_filled():
     opacities decide how much of each shows.
     """
     spec = load_template()
-    params = {p['name']: p for p in spec['params']}
+    params = params_of(spec)
     # Opens on the score itself, not on the yes-or-no of it.
     assert params['FILL_VAR']['value'] == 'sig'
     assert params['FILL_VAR']['bind'] == {
@@ -851,7 +904,7 @@ def test_the_outline_is_one_width():
 
 def test_every_variable_a_picker_offers_has_a_label():
     spec = load_template()
-    params = {p['name']: p for p in spec['params']}
+    params = params_of(spec)
     labels = constants_of(spec)['VAR_LABEL']
     for name in ('SIZE_VAR', 'COLOR_VAR', 'OPACITY_VAR', 'SHAPE_VAR', 'HIST1', 'HIST2', 'HIST3', 'HEAT_X', 'HEAT_Y'):
         for option in params[name]['bind']['options']:
@@ -940,7 +993,7 @@ def position(transforms, predicate):
 def test_three_histograms_each_pick_a_variable_and_a_bin_count():
     """All three are the same view. They open on time, magnitude and depth."""
     spec = load_template()
-    params = {p['name']: p for p in spec['params']}
+    params = params_of(spec)
     for n, default, bins in HISTOGRAMS:
         assert params[f'HIST{n}']['value'] == default
         assert params[f'HIST{n}']['bind']['options'] == HIST_VARS
@@ -996,7 +1049,7 @@ def test_the_far_side_of_the_globe_is_cut_at_one_named_latitude():
     what lies beyond it; the cutoff is worked out once.
     """
     spec = load_template()
-    params = {p['name']: p for p in spec['params']}
+    params = params_of(spec)
     # All of the globe, unless the projection is one the config names a cutoff for.
     assert params['horizonLat']['expr'] == 'isValid(HORIZON[PROJECTION]) ? HORIZON[PROJECTION] : -90'
     assert constants_of(spec)['HORIZON'] == {'orthographic': 0, 'gnomonic': 30, 'stereographic': -52}
@@ -1010,7 +1063,7 @@ def test_a_plain_axis_has_about_six_round_ticks():
     to a sixth of the range. The same arithmetic for each histogram and each
     axis of the heatmap, each step of it under a name.
     """
-    params = {p['name']: p for p in load_template()['params']}
+    params = params_of(load_template())
     for stem in ('hist1', 'hist2', 'hist3', 'heatX', 'heatY'):
         base, ratio = f'{stem}TickBase', f'{stem}TickRatio'
         assert params[base]['expr'] == f'pow(10, floor(log({stem}Span / TICK_TARGET) / LN10))'
@@ -1032,7 +1085,7 @@ def test_contrast_is_measured_from_the_bottom_of_a_range_below_zero():
     they are -- and its legend adds the offset back.
     """
     spec = load_template()
-    params = {p['name']: p for p in spec['params']}
+    params = params_of(spec)
     enc = layer(spec, 'map_points')['encoding']
     # The offset is the range's bottom rounded down to its leading digit --
     # -697 to -700 -- so that the legend's round ticks stay round in real units.
@@ -1087,7 +1140,7 @@ def test_a_quake_with_a_blank_value_stays_on_the_map():
     colour value is drawn grey.
     """
     spec = load_template()
-    params = {p['name']: p for p in spec['params']}
+    params = params_of(spec)
     unit = layer(spec, 'map_points')
     calculated = {t.get('as'): t.get('calculate') for t in unit['transform']}
     for field, var, floor, shift in (('size_value', 'SIZE_VAR', 'sizeFloor', 'sizeShift'),
@@ -1109,7 +1162,7 @@ def aggregate_of(unit):
 
 def test_the_heatmap_picks_both_axes_and_their_bins():
     spec = load_template()
-    params = {p['name']: p for p in spec['params']}
+    params = params_of(spec)
     assert (params['HEAT_X']['value'], params['HEAT_Y']['value']) == ('time', 'depth')
     assert params['HEAT_X']['bind']['options'] == params['HEAT_Y']['bind']['options'] == HEAT_VARS
     assert params['HEAT_X']['bind']['labels'] == params['HEAT_Y']['bind']['labels'] == HIST_LABELS
@@ -1137,7 +1190,7 @@ def test_the_heatmap_controls_have_short_names():
     makes the strip taller than the gap it sits in. They stand under the
     heatmap, and the two pickers of its axes say whose they all are.
     """
-    params = {p['name']: p for p in load_template()['params']}
+    params = params_of(load_template())
     names = [params[name]['bind']['name'] for name in CONTAINERS['#heat_controls']]
     assert names == ['Heatmap X', 'X bins', 'Heatmap Y', 'Y bins', 'Colour', 'Statistic', 'Log X', 'Log Y']
     assert max(map(len, names)) <= 9
@@ -1153,7 +1206,7 @@ def test_heatmap_opacity_is_the_count_in_each_cell():
 
 def test_the_cell_colour_is_the_picked_statistic_of_the_colour_variable():
     spec = load_template()
-    metric = next(p for p in spec['params'] if p['name'] == 'CELL_METRIC')
+    metric = params_of(spec)['CELL_METRIC']
     assert metric['value'] == 'mean'
     assert metric['bind']['options'] == ['mean', 'max', 'min', 'median']
     unit = layer(spec, 'heat_filtered')
@@ -1173,7 +1226,7 @@ def test_a_picker_chooses_what_colours_the_heatmap():
     map's colours from the histograms' along with them.
     """
     spec = load_template()
-    params = {p['name']: p for p in spec['params']}
+    params = params_of(spec)
     assert params['HEAT_COLOR']['value'] == 'mmi'   # what the cells opened on, with the points
     assert params['HEAT_COLOR']['bind'] == {
         'input': 'select', 'name': 'Colour', 'element': '#heat_controls',
@@ -1224,7 +1277,7 @@ def test_a_box_puts_each_heatmap_axis_on_a_log_scale():
     its width: 0 to 8 spans less than a factor of ten and holds four of them.
     """
     spec = load_template()
-    params = {p['name']: p for p in spec['params']}
+    params = params_of(spec)
     round_values = [c * 10 ** k for k in range(7) for c in (1, 2, 5)] + [10 ** 7]
     assert round_values[:7] == [1, 2, 5, 10, 20, 50, 100]
     ticks = [math.log(1 + c) for c in round_values]
@@ -1306,7 +1359,7 @@ def test_colour_inputs_set_the_canvas_and_every_part_of_the_basemap():
     water and the land have three sliders each; see the test after this one.
     """
     spec = load_template()
-    params = {p['name']: p for p in spec['params']}
+    params = params_of(spec)
     for name, default, label in (('CANVAS', '#09070e', 'Canvas'), ('BORDER', '#b58ce8', 'Borders'),
                                  ('GRATICULE', '#4c78a8', 'Graticule')):
         assert params[name]['value'] == default
@@ -1340,7 +1393,7 @@ def test_water_and_land_are_each_set_by_a_hue_a_saturation_and_a_lightness():
     has no control of its own. They open on the colours the inputs had.
     """
     spec = load_template()
-    params = {p['name']: p for p in spec['params']}
+    params = params_of(spec)
     names = [p['name'] for p in spec['params']]
     for name, label in (('WATER', 'Water'), ('LAND', 'Land')):
         parts = [f'{name}_H', f'{name}_S', f'{name}_L']
@@ -1376,7 +1429,7 @@ def test_the_water_is_a_blue_four_times_as_luminous_as_the_canvas():
     canvas is main's purple-black #16121d darkened; the water sits at pure
     blue, 240 degrees, where main's colour was 265.
     """
-    params = {p['name']: p for p in load_template()['params']}
+    params = params_of(load_template())
     assert params['CANVAS']['value'] == '#09070e'
     water = hex_of(*(params[f'WATER_{part}']['value'] for part in 'HSL'))
     assert params['WATER_H']['value'] == 240
@@ -1417,7 +1470,7 @@ def test_the_zoom_slider_is_logarithmic():
     """Each step of one doubles the map's scale, and zero is a zoom of 100.
     The slider sets the exponent; the camera reads `zoom`.
     """
-    params = {p['name']: p for p in load_template()['params']}
+    params = params_of(load_template())
     assert params['zoom_log']['bind'] == {
         'input': 'range', 'name': 'Zoom', 'min': -2, 'max': 8, 'step': 0.01,
         'element': '#map_controls'}
@@ -1433,7 +1486,7 @@ def test_a_checkbox_puts_every_histogram_on_log_counts():
     line over any count a query can return.
     """
     spec = load_template()
-    box = next(p for p in spec['params'] if p['name'] == 'LOG_COUNTS')
+    box = params_of(spec)['LOG_COUNTS']
     assert box['value'] is True  # counts are skewed; log is the better first look
     assert box['bind'] == {'input': 'checkbox', 'name': 'Log counts', 'element': '#hist1_controls'}
     for view in ('hist1', 'hist2', 'hist3'):
@@ -1498,7 +1551,7 @@ def test_spin_and_tilt_have_minutes_sliders_and_roll_does_not():
     rotations that aim the camera turn by degrees plus sixtieths. Roll only
     levels the horizon and has the one slider.
     """
-    params = {p['name']: p for p in load_template()['params']}
+    params = params_of(load_template())
     for n, label in ((0, 'Spin'), (1, 'Tilt')):
         assert params[f'rotate{n}'] == {
             'name': f'rotate{n}', 'expr': f'rotate{n}_deg + rotate{n}_min / 60'}
@@ -1538,7 +1591,7 @@ def test_the_plots_widen_to_the_widths_they_are_given():
         'map_view': 682, 'heat_view': 418, 'hist1_view': 640, 'hist2_view': 640, 'hist3_view': 640}
     # The globe stays centred in the wider map.
     assert spec['config']['projection']['translate'] == [341, 200]
-    assert {p['name']: p for p in spec['params']}['PLOT_WIDTH']['value'] == 1100
+    assert params_of(spec)['PLOT_WIDTH']['value'] == 1100
 
 
 def test_without_a_width_the_template_keeps_its_own():
@@ -1546,7 +1599,7 @@ def test_without_a_width_the_template_keeps_its_own():
     assert plot_widths(None) == (500, 200, 500)
     assert {n: layer(spec, n)['width'] for n in VIEW_WIDTHS} == {
         'map_view': 500, 'hist1_view': 500, 'hist2_view': 500, 'hist3_view': 500, 'heat_view': 200}
-    assert {p['name']: p for p in spec['params']}['PLOT_WIDTH']['value'] == 700
+    assert params_of(spec)['PLOT_WIDTH']['value'] == 700
 
 
 @pytest.mark.parametrize('asked, plots, hist', [
@@ -1585,7 +1638,7 @@ def test_the_chart_reports_the_width_it_was_drawn_with():
 
 def test_a_dropdown_picks_the_colour_scale():
     """It has the last of the colours' four rows to itself."""
-    scheme = next(p for p in load_template()['params'] if p['name'] == 'COLOR_SCHEME')
+    scheme = params_of(load_template())['COLOR_SCHEME']
     assert scheme['value'] == 'turbo'
     assert scheme['bind'] == {
         'input': 'select', 'name': 'Scale', 'element': '#colour_controls',
