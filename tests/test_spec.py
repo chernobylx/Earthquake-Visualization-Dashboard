@@ -874,6 +874,18 @@ def test_the_heatmap_picks_both_axes_and_their_bins():
     assert layer(spec, 'heat_view')['height'] == 400
 
 
+def test_the_heatmap_controls_have_short_names():
+    """Four columns of them share a strip no wider than the heatmap and its
+    legends, which is about 350 px in a 1200 px window, and a name that wraps
+    makes the strip taller than the gap it sits in. They stand under the
+    heatmap, and the two pickers of its axes say whose they all are.
+    """
+    params = {p['name']: p for p in load_template()['params']}
+    names = [params[name]['bind']['name'] for name in CONTAINERS['#heat_controls']]
+    assert names == ['Heatmap X', 'X bins', 'Heatmap Y', 'Y bins', 'Colour', 'Statistic', 'Log X', 'Log Y']
+    assert max(map(len, names)) <= 9
+
+
 def test_heatmap_opacity_is_the_count_in_each_cell():
     spec = load_template()
     for name in ('heat_all', 'heat_filtered'):
@@ -893,7 +905,7 @@ def test_the_cell_colour_is_the_picked_statistic_of_the_colour_variable():
     assert all(a['field'] == 'color_value' and a['as'] == op for op, a in ops.items())
     after = unit['transform'][unit['transform'].index(aggregate_of(unit)) + 1:]
     assert {'calculate': 'datum[CELL_METRIC]', 'as': 'cell_value'} in after
-    assert metric['bind']['name'] == 'Cell statistic'
+    assert metric['bind']['name'] == 'Statistic'
     assert unit['encoding']['fill']['field'] == 'cell_value'
 
 
@@ -907,7 +919,7 @@ def test_a_picker_chooses_what_colours_the_heatmap():
     params = {p['name']: p for p in spec['params']}
     assert params['HEAT_COLOR']['value'] == 'mmi'   # what the cells opened on, with the points
     assert params['HEAT_COLOR']['bind'] == {
-        'input': 'select', 'name': 'Heatmap colour', 'element': '#heat_controls',
+        'input': 'select', 'name': 'Colour', 'element': '#heat_controls',
         'options': HEAT_VARS, 'labels': HIST_LABELS}
     enc = layer(spec, 'heat_filtered')['encoding']
     assert 'color' not in enc

@@ -264,7 +264,7 @@
     {
       "name": "heat_x_bins",
       "value": 30,
-      "bind": {"input": "range", "name": "Heatmap X bins", "min": 1, "max": 100, "step": 1, "element": "#heat_controls"}
+      "bind": {"input": "range", "name": "X bins", "min": 1, "max": 100, "step": 1, "element": "#heat_controls"}
     },
     {
       "name": "HEAT_Y",
@@ -280,14 +280,14 @@
     {
       "name": "heat_y_bins",
       "value": 10,
-      "bind": {"input": "range", "name": "Heatmap Y bins", "min": 1, "max": 100, "step": 1, "element": "#heat_controls"}
+      "bind": {"input": "range", "name": "Y bins", "min": 1, "max": 100, "step": 1, "element": "#heat_controls"}
     },
     {
       "name": "HEAT_COLOR",
       "value": "mmi",
       "bind": {
         "input": "select",
-        "name": "Heatmap colour",
+        "name": "Colour",
         "element": "#heat_controls",
         "options": ["time", "mag", "depth", "sig", "lat", "lon", "cdi", "felt", "mmi", "mag_sig", "pager_sig", "dyfi_sig"],
         "labels": ["Time", "Magnitude", "Depth", "Significance", "Latitude", "Longitude", "CDI", "Felt reports", "MMI", "Mag sig", "Pager sig", "DYFI sig"]
@@ -298,7 +298,7 @@
       "value": "mean",
       "bind": {
         "input": "select",
-        "name": "Cell statistic",
+        "name": "Statistic",
         "element": "#heat_controls",
         "options": ["mean", "max", "min", "median"],
         "labels": ["Mean", "Max", "Min", "Median"]

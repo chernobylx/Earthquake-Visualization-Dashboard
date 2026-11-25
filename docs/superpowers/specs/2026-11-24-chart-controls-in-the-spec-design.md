@@ -480,3 +480,18 @@ above where they differ.
     series; the first version guessed from the range's width, a factor of ten, and
     so gave `mmi` and `cdi`, 0 to 8, uneven ticks though 0, 1, 2 and 5 lie in it.
     Where labels crowd, Vega drops every other one; the ticks and grid lines stay.
+22. **The nav down the left side.** Jonathan: "Move the nav bar to the left side of the
+    screen. Place the catalog live indicator and earthquakes loaded readout to the
+    query header." The site header is a rail 172 px wide down the left of the window,
+    the app's name over its two links, and stays put while the page scrolls. The
+    catalog's status stands at the right of the Query card's banner. *My calls:* the
+    query's date span moves with the other two, not being asked for by name but having
+    nowhere else to go; the status is the card's first child, laid over the banner,
+    since the panel maps its eight children to grid areas by position; under 900 px
+    the nav goes back across the top, where a rail would take a fifth of the window.
+    The rail costs the chart 172 px, and at a 1200 px window that left the heatmap's
+    strip too narrow for its names, which wrapped into a third row over the first
+    histogram's controls. So its controls are renamed "X bins", "Y bins", "Colour"
+    and "Statistic" (item 20 called the last two "Heatmap colour" and "Cell
+    statistic"), and a name that does not fit is cut short rather than wrapped.
+    `docs/check_layout.mjs` checks the rail and the banner at each width.

@@ -283,3 +283,21 @@ def test_the_heatmap_controls_carry_no_title():
     collect(dashboard.build_visualizer())
     assert titles == ['Points', 'Colours']
 
+
+
+def test_the_query_card_carries_the_catalog_status():
+    """Whether the catalog is live, the window asked for and how many quakes
+    are loaded stand in the Query card's banner, not in the site's nav.
+
+    They are the card's first child and not the panel's ninth: the panel maps
+    its eight children to grid areas by position.
+    """
+    loader = dashboard.build_loader()
+    assert [getattr(c, 'id', None) or c.className for c in loader] == [
+        'query-status', 'loader_control_panel', 'loader_output']
+    status = loader[0].children
+    assert status.className == 'status'
+    live, span, count = status.children
+    assert live.className == 'status-live' and live.children[-1] == 'catalog live'
+    assert (span.id, count.id) == ('header_range', 'header_count')
+    assert len(loader[1].children) == 8

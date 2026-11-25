@@ -14,12 +14,17 @@ app = Dash(__name__, use_pages=True, suppress_callback_exceptions=True,
            external_stylesheets=FONTS,
            title='USGS Earthquake Explorer')
 
-# Page order in the header follows the registry's own order, which is path order:
+# Page order in the nav follows the registry's own order, which is path order:
 # '/' (Quick start) then '/dashboard'.
 NAV = [('Quick start', '/'), ('Dashboard', '/dashboard')]
 
 
 def build_header():
+    """The site's name and its pages: a rail down the left side of the window.
+
+    The catalog's status used to stand here too. It is the Query card's now
+    (see pages/dashboard.py), which is the only page it says anything about.
+    """
     return html.Header([
         html.Div([
             html.Div([
@@ -30,11 +35,6 @@ def build_header():
                 dcc.Link(label, href=href, className='nav-link', id=f'nav-{href.strip("/") or "home"}')
                 for label, href in NAV
             ], className='nav'),
-            html.Div([
-                html.Span([html.Span(className='live-dot'), 'catalog live'], className='status-live'),
-                html.Span(id='header_range', className='status-range'),
-                html.Span(id='header_count', className='status-count'),
-            ], className='status'),
         ], className='header-inner'),
     ], className='site-header')
 
@@ -45,7 +45,7 @@ app.layout = html.Div([
     html.Canvas(id='backdrop', className='backdrop', **{'aria-hidden': 'true'}),
     build_header(),
     html.Main(dash.page_container, className='page'),
-], id='layout')
+], id='layout', className='shell')
 
 
 @callback(
@@ -57,11 +57,11 @@ app.layout = html.Div([
     State('date_range_picker', 'end_date'),
 )
 def mirror_status(count_children, rows, start_date, end_date):
-    """Echo the query's date span and event count into the header.
+    """Echo the query's date span and event count into the Query card's banner.
 
     Rows actually downloaded beat a preview count, so a fetch without a preview
     still reads as loaded rather than "no query yet". Driven off the two outputs
-    rather than the buttons so the header follows whatever the page already
+    rather than the buttons so the banner follows whatever the page already
     decided to show, including its initial prompt.
     """
     span = '—'

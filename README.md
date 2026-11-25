@@ -38,9 +38,9 @@ others.
 - **Every point identifies its event** — hover an earthquake for its place, its instant
   to the second in UTC, magnitude, depth, significance and coordinates to four
   decimals; click it to open its record on earthquake.usgs.gov in a new tab.
-- **A dark, card-based interface** — a sticky header shows the query window and how many
-  events are loaded, and the dashboard is laid out as Query, Loaded records, and Linked
-  views cards.
+- **A dark, card-based interface** — a rail down the left side names the app and its two
+  pages, and the dashboard is laid out as Query, Loaded records, and Linked views cards.
+  The Query card's banner shows the query window and how many events are loaded.
 
 ![The dashboard: a sticky header showing the query window and 1,892 loaded events, above the Query card's range sliders and buttons, the Loaded records table, and the Linked views card's projection, zoom, spin, tilt, roll and magnitude-bin controls](docs/figures/app-ui.png)
 
@@ -73,7 +73,7 @@ python -m earthquake_dashboard.app
 ### Using the app
 
 Open <http://127.0.0.1:8050>. The **Quick start** page walks through the workflow in six
-steps; click **Launch dashboard →**, or **Dashboard** in the header, to reach the app. There:
+steps; click **Launch dashboard →**, or **Dashboard** in the rail on the left, to reach the app. There:
 
 1. Set your query in the **Query** card: date range, magnitude, significance, depth,
    latitude, and longitude. It opens on the last thirty days, read in UTC each time the
@@ -136,7 +136,7 @@ does to a legend.
 
 New rows from the table rebuild the chart, which clears any brushes but keeps every
 control where you left it; sorting the table changes nothing the chart draws, so it
-leaves it alone. The header mirrors the query's date range and the number of events loaded — or
+leaves it alone. The Query card's banner mirrors the query's date range and the number of events loaded — or
 matching, after a preview.
 
 **Clear Table** empties the table and resets the count. Set `DASH_DEBUG=1` to start the app

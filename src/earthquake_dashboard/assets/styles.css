@@ -61,38 +61,45 @@ input, button, select, textarea { font: inherit; }
 #layout { position: relative; min-height: 100vh; }
 .page { position: relative; z-index: 1; }
 
-/* ---- header ------------------------------------------------------------- */
+/* ---- nav ----------------------------------------------------------------
+   A rail down the left side of the window, and the page beside it. It stays
+   put while the page scrolls. The backdrop is fixed, so it is not a cell of
+   this grid. */
+
+.shell { display: grid; grid-template-columns: 172px minmax(0, 1fr); align-items: start; }
 
 .site-header {
     position: sticky;
     top: 0;
+    height: 100vh;
+    box-sizing: border-box;
     z-index: 20;
     background: rgba(19, 16, 25, 0.92);
     backdrop-filter: blur(10px);
-    border-bottom: 1px solid #2a2338;
+    border-right: 1px solid #2a2338;
 }
 
 .header-inner {
-    max-width: 1680px;
-    margin: 0 auto;
-    padding: 0 22px;
+    padding: 20px 12px;
     display: flex;
-    align-items: center;
-    gap: 26px;
-    height: 54px;
+    flex-direction: column;
+    gap: 24px;
 }
 
-.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.brand { display: flex; align-items: flex-start; gap: 10px; min-width: 0; padding: 0 7px; }
 .brand-dot {
     width: 9px; height: 9px; border-radius: 50%;
     background: var(--accent);
     box-shadow: 0 0 0 4px rgba(217, 163, 95, 0.14);
     flex-shrink: 0;
+    margin-top: 5px;
 }
-.brand-name { font-weight: 600; letter-spacing: 0.01em; white-space: nowrap; }
+/* The name wraps: the rail is narrower than it is long. */
+.brand-name { font-weight: 600; letter-spacing: 0.01em; line-height: 1.35; }
 
-.nav { display: flex; gap: 2px; }
+.nav { display: flex; flex-direction: column; gap: 2px; }
 .nav-link {
+    display: block;
     border: 0;
     border-radius: var(--radius-sm);
     padding: 7px 13px;
@@ -106,6 +113,11 @@ input, button, select, textarea { font: inherit; }
 .nav-link:hover { background: #221b2e; color: var(--ink-2); }
 /* Dash marks the current page's Link with .active. */
 .nav-link.active { background: #2a2239; color: var(--ink); }
+
+/* The catalog's status, at the right of the Query card's banner. The wrapper
+   takes no room of its own, so the banner under it is where it always was. */
+.query-status { position: relative; height: 0; z-index: 1; }
+.query-status .status { position: absolute; top: 0; right: 16px; height: 40px; }
 
 .status {
     margin-left: auto;
@@ -661,6 +673,10 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
 /* Three columns of a picker over what goes with it, and a narrow fourth for
    the two log boxes. */
 #heat_controls { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; }
+/* The strip sits in the gap between the heatmap and the first histogram's
+   controls, which is two rows tall. A name that wrapped would make it a
+   third; if one ever does not fit, it is cut short instead. */
+#heat_controls .vega-bind-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Each histogram's, directly beside it and as tall: its variable, its bins,
    and beside the first the box that puts all three's counts on a log scale.
@@ -837,9 +853,20 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
 
 /* ---- narrow screens ----------------------------------------------------- */
 
+/* No room for a rail: the nav goes back across the top. */
+@media (max-width: 900px) {
+    .shell { display: block; }
+    .site-header { height: auto; border-right: 0; border-bottom: 1px solid #2a2338; }
+    .header-inner { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 14px; padding: 10px 16px; }
+    .brand { align-items: center; padding: 0; }
+    .brand-dot { margin-top: 0; }
+    .brand-name { white-space: nowrap; }
+    .nav { flex-direction: row; }
+    .query-status .status-range { display: none; }
+}
+
 @media (max-width: 720px) {
-    .header-inner { gap: 14px; height: auto; padding: 10px 16px; flex-wrap: wrap; }
-    .status { width: 100%; margin-left: 0; gap: 12px; flex-wrap: wrap; }
+    .query-status .status { gap: 12px; right: 12px; }
     .dashboard { margin: 0 12px 12px; }
     .guide { padding: 40px 16px 56px; }
     .guide h1 { font-size: 26px; }

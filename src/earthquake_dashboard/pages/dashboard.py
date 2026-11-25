@@ -50,6 +50,15 @@ def build_page():
 
 def build_loader():
     return [
+        # The catalog's status, laid over the right of the Query banner by
+        # styles.css. The card's first child and not the panel's ninth: the
+        # panel maps its eight children to grid areas by position. app.py
+        # fills in the window and the count.
+        html.Div(html.Div([
+            html.Span([html.Span(className='live-dot'), 'catalog live'], className='status-live'),
+            html.Span(id='header_range', className='status-range'),
+            html.Span(id='header_count', className='status-count'),
+        ], className='status'), className='query-status'),
         html.Div(build_loader_control_panel(), id='loader_control_panel', className='control-panel',
                  **{'data-section': 'Query'}),
         html.Div(build_loader_output(), id='loader_output', className='dashboard-output',

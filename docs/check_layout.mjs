@@ -21,6 +21,9 @@
 // under its own contrast slider only if the stylesheet starts each column
 // where it should.
 //
+// And the page around the chart: the nav is a rail down the left side, and the
+// catalog's status stands in the Query card's banner.
+//
 // Env overrides: CHROME, BASE (app url), WIDTHS (window widths, comma separated).
 import { openPage, sleep } from './cdp.mjs';
 
@@ -108,6 +111,19 @@ const GRID = `(() => {
   return JSON.stringify({ at: out, gap: Math.round(chart.top - block.bottom) });
 })()`;
 
+// The site's nav and the Query card's banner.
+const FRAME = `(() => {
+  const box = s => { const el = document.querySelector(s); if (!el) return null;
+    const b = el.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); };
+  const text = s => { const el = document.querySelector(s); return el ? el.textContent.trim() : null; };
+  return JSON.stringify({
+    rail: box('.site-header'), page: box('.page'), brand: box('.brand'), status: box('.query-status .status'), panel: box('#loader_control_panel'),
+    links: [...document.querySelectorAll('.site-header .nav-link')].map(a => { const b = a.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); }),
+    inRail: !!document.querySelector('.site-header .status, .site-header .status-live, .site-header #header_count'),
+    live: text('.query-status .status-live'), count: text('.query-status #header_count'), span: text('.query-status #header_range'),
+    tall: innerHeight, sideways: document.documentElement.scrollWidth - innerWidth });
+})()`;
+
 const failures = [];
 const page = await openPage({ port: 9334, width: WIDTHS[0], height: 1000, scale: 1 });
 try {
@@ -166,6 +182,28 @@ try {
         });
       });
       if (grid.gap < 0) fail(`the points' controls reach ${-grid.gap} px over the chart`);
+    }
+
+    // The nav: a rail down the left edge, as tall as the window, its links
+    // one under another, and the page beside it.
+    const frame = JSON.parse(await page.evalJs(FRAME));
+    if (!frame.rail || !frame.page || frame.links.length !== 2) fail(`the page has ${frame.links.length} nav links${frame.rail ? '' : ' and no nav'}`);
+    else {
+      const [l, t, r, b] = frame.rail;
+      if (l !== 0 || t !== 0 || r > 220 || b < frame.tall - 1) fail(`the nav is at ${frame.rail.join(',')} in a window ${frame.tall} px tall, not a rail down its left side`);
+      if (frame.page[0] < r) fail(`the page starts at ${frame.page[0]} px, under the nav, which ends at ${r}`);
+      if (frame.links[1][1] < frame.links[0][3] || frame.links[0][1] < frame.brand[3]) fail(`the nav's links are not one under another, under the name: ${JSON.stringify(frame.links)}`);
+      if (frame.links.some(a => a[0] < l || a[2] > r) || frame.brand[2] > r) fail(`the nav's name or links reach outside it: ${JSON.stringify([frame.brand, ...frame.links])}`);
+      if (frame.sideways > 0) fail(`the page is ${frame.sideways} px wider than the window`);
+    }
+    // The catalog's status: in the Query card's banner, at its right.
+    if (frame.inRail) fail('the nav still carries the catalog status');
+    if (!frame.status || !frame.panel) fail('the Query card has no status');
+    else {
+      const [sl, st, sr, sb] = frame.status, [pl, pt, pr] = frame.panel;
+      if (st < pt || sb > pt + 44 || sr > pr || sl < pl + 90) fail(`the status is at ${frame.status.join(',')}; the Query banner is the top 40 px of ${frame.panel.join(',')}`);
+      if (frame.live !== 'catalog live' || !/^[\d,]+ loaded$/.test(frame.count) || !/^\d{4}-\d\d-\d\d → \d{4}-\d\d-\d\d$/.test(frame.span))
+        fail(`the Query banner reads "${frame.live}", "${frame.span}", "${frame.count}"`);
     }
 
     const heat = JSON.parse(await page.evalJs(HEAT_GRID));
