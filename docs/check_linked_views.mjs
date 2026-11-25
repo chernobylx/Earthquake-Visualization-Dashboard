@@ -149,6 +149,23 @@ function texts(node, role) {
   return out;
 }
 const legendTitles = view => texts(view.scenegraph().root, 'legend-title');
+/** Every legend as [title, x, y, bottom, item], x and y from the chart's corner. The
+ *  points' stand in one column beside the map, the heatmap's two in another
+ *  beside the heatmap; a title cannot tell them apart, since both views can
+ *  be coloured by the same variable. */
+function legendsOf(view) {
+  const out = [];
+  (function down(mark, ox, oy) {
+    for (const item of mark.items || []) {
+      const [x, y] = mark.marktype === 'group' ? [ox + (item.x || 0), oy + (item.y || 0)] : [ox, oy];
+      if (mark.role === 'legend') out.push([texts(item, 'legend-title')[0], Math.round(x), Math.round(y), item.bounds.y2, item]);
+      for (const child of item.items || []) down(child, x, y);
+    }
+  })(view.scenegraph().root, 0, 0);
+  return out;
+}
+const pointLegends = view => { const all = legendsOf(view), x = Math.min(...all.map(l => l[1])); return all.filter(l => l[1] === x); };
+const heatLegends = view => { const all = legendsOf(view), x = Math.min(...all.map(l => l[1])); return all.filter(l => l[1] !== x); };
 
 /** A tick label as a number. Vega prints a negative with a true minus sign. */
 const asNumber = label => Number(String(label).replace('−', '-'));
@@ -215,7 +232,7 @@ const CAMERA = { PROJECTION: 'equirectangular', rotate0_deg: 0, rotate1_deg: 0, 
 // ...and picks the sections below can reason about: a colour variable no
 // quake lacks, on a scheme that brightens all the way up, and a yes-or-no fill.
 // What the chart opens on is the template's business, and has its own section.
-const FLAT = { ...CAMERA, COLOR_VAR: 'sig', COLOR_SCHEME: 'magma', OPACITY_VAR: 'mag', SHAPE_VAR: 'tsunami', FILL_VAR: 'is_sig' };
+const FLAT = { ...CAMERA, COLOR_VAR: 'sig', HEAT_COLOR: 'sig', COLOR_SCHEME: 'magma', OPACITY_VAR: 'mag', SHAPE_VAR: 'tsunami', FILL_VAR: 'is_sig' };
 
 console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
 
@@ -314,13 +331,7 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   };
   // The point legends' column, from its top to the bottom of the lowest: it
   // has to end above the histograms, 560 px below the top of the map.
-  const legendsBottom = () => {
-    let bottom = 0;
-    walk(view.scenegraph().root, n => {
-      if (n.role === 'legend') for (const legend of n.items) if (texts(legend, 'legend-title')[0] !== 'Quakes per cell') bottom = Math.max(bottom, legend.bounds.y2);
-    });
-    return bottom;
-  };
+  const legendsBottom = () => Math.max(...pointLegends(view).map(l => l[3]));
   let tallest = 0;
   const movers = [];
   for (const param of bound.filter(p => p.bind.input === 'select' && p.name !== 'PROJECTION')) {
@@ -392,10 +403,10 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
     else moved.push(Object.keys(signals)[0]);
     if (faintest() < view.signal('OPACITY_MIN') - 1e-9) fail(`a point's opacity fell to ${faintest()}, below the ${view.signal('OPACITY_MIN')} floor`);
   };
-  const titles = legendTitles(view);
+  const titles = pointLegends(view).map(l => l[0]);
   if (!titles.includes('Significance')) fail(`no legend is titled Significance: ${titles.join(' | ')}`);
   await expect({ COLOR_VAR: 'depth' }, 'fill', 'colour');
-  const retitled = legendTitles(view);
+  const retitled = pointLegends(view).map(l => l[0]);
   if (retitled.includes('Significance') || !retitled.includes('Depth (km)'))
     fail(`colouring by depth left the legends titled ${retitled.join(' | ')}`);
   await expect({ SIZE_VAR: 'sig' }, 'size', 'size');
@@ -451,19 +462,15 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   if (depths.some(d => d > 0.5) || !depths.some(d => d < deepest / 2))
     fail(`legends for depth, which runs from ${deepest.toFixed(0)} to 0, read ${[...new Set(depths)].join(' ')}`);
   await set(view, { SIZE_VAR: 'sig', COLOR_VAR: 'depth', OPACITY_VAR: 'depth' });
-  // The points' three legends stand in one column beside the chart.
-  const legends = [];
-  (function down(mark, ox) {
-    for (const item of mark.items || []) {
-      const x = mark.marktype === 'group' ? ox + (item.x || 0) : ox;
-      if (mark.role === 'legend') legends.push([texts(item, 'legend-title')[0], Math.round(x), Math.round(item.y)]);
-      for (const child of item.items || []) down(child, x);
-    }
-  })(view.scenegraph().root, 0);
-  // ...and the heatmap keeps its own, for the count behind a cell's opacity.
-  const ofPoints = legends.filter(l => l[0] !== 'Quakes per cell');
-  const xs = new Set(ofPoints.map(l => l[1]));
-  if (ofPoints.length !== 4 || xs.size !== 1 || legends.length !== 5) fail(`the legends are not four in a column and one apart: ${JSON.stringify(legends)}`);
+  // The points' four legends stand in one column beside the map...
+  const ofPoints = pointLegends(view), xs = new Set(ofPoints.map(l => l[1]));
+  // ...and the heatmap's two in another beside the heatmap: the count behind
+  // a cell's opacity, and under it the statistic behind its colour. They end
+  // above the strip of controls the page lays under the heatmap.
+  const ofHeat = heatLegends(view), legends = legendsOf(view);
+  if (ofPoints.length !== 4 || ofHeat.length !== 2 || new Set(ofHeat.map(l => l[1])).size !== 1 || ofHeat[0][0] !== 'Quakes per cell' || !(ofHeat[1][2] > ofHeat[0][2]))
+    fail(`the legends are not four in a column and two in another: ${JSON.stringify(legends.map(l => l.slice(0, 3)))}`);
+  if (!(Math.max(...ofHeat.map(l => l[3])) < 440)) fail(`the heatmap's legends reach ${Math.max(...ofHeat.map(l => l[3])).toFixed(0)} px down; its controls start at 446`);
   say(`point pickers: ${moved.join(', ')} each redrew ${points().length} points; legends ${legends.map(l => l[0]).join(' | ')} stacked at x ${[...xs].join(', ')}`);
 }
 
@@ -501,7 +508,7 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   // stand in a column that has to end above the histograms. Against the
   // tallest stack: four alert shapes, and felt reports, which has most ticks.
   let bottom = 0;
-  const legendsBottom = () => { let y = 0; walk(view.scenegraph().root, n => { if (n.role === 'legend') for (const legend of n.items) if (texts(legend, 'legend-title')[0] !== 'Quakes per cell') y = Math.max(y, legend.bounds.y2); }); return y; };
+  const legendsBottom = () => Math.max(...pointLegends(view).map(l => l[3]));
   for (const size of ['felt', 'mag', 'pager_sig']) for (const floor of [0, 0.5, 1]) {
     await set(view, { SHAPE_VAR: 'alert', SIZE_VAR: size, SIZE_MIN: floor, OPACITY_MIN: floor });
     bottom = Math.max(bottom, legendsBottom());
@@ -516,7 +523,7 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   const points = items(view, 'map_points');
   if (points.length !== ROWS) fail(`the chart opens with ${points.length} of ${ROWS} quakes drawn`);
   const titles = legendTitles(view);
-  const wanted = ['MMI (measured)', 'Magnitude', 'PAGER alert', 'CDI (reported)', 'Quakes per cell'];
+  const wanted = ['MMI (measured)', 'Magnitude', 'PAGER alert', 'CDI (reported)', 'Quakes per cell', 'MMI (measured)'];
   if (JSON.stringify([...titles].sort()) !== JSON.stringify([...wanted].sort())) fail(`the chart opens with legends ${titles.join(' | ')}`);
   // A quake with no MMI is grey; the rest are coloured, and not all alike.
   const grey = points.filter(p => p.fill === 'grey');
@@ -880,6 +887,129 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   const maxes = coloured().map(d => d.cell_value);
   if (JSON.stringify(means) === JSON.stringify(maxes)) fail('the cell statistic did not change the cells');
   say(`heatmap: ${seen.join(', ')} cells at 30x10, 5x4, 1x1; first cell mean ${means[0].toFixed(1)}, max ${maxes[0]}`);
+}
+
+{ // The heatmap's colour: a variable of its own, on a scale of its own.
+  const view = await open(compiled, FLAT);   // time by depth
+  const rows = spec.datasets.eq;
+  const [bx, by] = [view.signal('heat_x_bins'), view.signal('heat_y_bins')];
+  const extent = v => { const xs = rows.map(r => r[v]).filter(x => x != null); return [Math.min(...xs), Math.max(...xs)]; };
+  const [times, depths] = [extent('time'), extent('depth')];
+  const slot = (v, [lo, hi], bins) => Math.min(Math.floor((v - lo) / (hi - lo) * bins), bins - 1) / bins;
+  const cells = () => items(view, 'heat_filtered');
+  const pointFills = () => JSON.stringify(items(view, 'map_points').map(i => i.fill));
+  const cellFills = () => JSON.stringify(cells().map(i => i.fill));
+  const legend = () => heatLegends(view)[1];
+  const labels = () => texts(legend()[4], 'legend-label');
+  const points = pointFills();
+  const options = spec.params.find(p => p.name === 'HEAT_COLOR').bind.options;
+  if (options.length !== 12) fail(`HEAT_COLOR offers ${options.join(', ')}`);
+  for (const variable of options) {
+    await set(view, { HEAT_COLOR: variable });
+    // Each cell's mean, worked out here from the rows.
+    const sums = new Map();
+    for (const r of rows) {
+      if (r.time == null || r.depth == null || r[variable] == null) continue;
+      const key = `${slot(r.time, times, bx)},${slot(r.depth, depths, by)}`, sum = sums.get(key) || [0, 0];
+      sums.set(key, [sum[0] + r[variable], sum[1] + 1]);
+    }
+    const shift = view.signal('heatColourShift'), drawn = cells();
+    if (drawn.length !== sums.size) fail(`coloured by ${variable} the heatmap has ${drawn.length} cells; ${sums.size} hold a quake with one`);
+    const wrong = drawn.filter(c => {
+      const sum = sums.get(`${c.datum.heat_x0},${c.datum.heat_y0}`), mean = sum && sum[0] / sum[1];
+      return !sum || Math.abs(c.datum.cell_value + shift - mean) > 1e-6 * Math.max(1, Math.abs(mean));
+    });
+    if (wrong.length) fail(`coloured by ${variable}, ${wrong.length} cells are not at the mean of their quakes`);
+    if (drawn.some(c => !/^rgb\(/.test(c.fill)) || new Set(drawn.map(c => c.fill)).size < 5) fail(`coloured by ${variable} the cells are filled ${[...new Set(drawn.map(c => c.fill))].slice(0, 4).join(', ')}`);
+    if (legend()[0] !== view.signal('VAR_LABEL')[variable]) fail(`coloured by ${variable} the heatmap's legend is titled ${legend()[0]}`);
+    // The legend reads in the variable's own units, over its whole range. A
+    // tick may stand a hair outside it: Vega labels 2 for a range from 2.001.
+    const [lo, hi] = extent(variable), read = labels(), slack = (hi - lo) * 0.05, number = l => asNumber(l.replace(/,/g, ''));
+    if (read.length < 2 || (variable === 'time' ? read.some(l => !/^[A-Z][a-z]{2} \d\d$/.test(l)) : read.some(l => !(number(l) >= lo - slack && number(l) <= hi + slack))))
+      fail(`coloured by ${variable}, which runs ${lo} to ${hi}, the heatmap's legend reads ${read.join(' ')}`);
+    if (pointFills() !== points) fail(`colouring the heatmap by ${variable} recoloured the map's points`);
+  }
+  await set(view, { HEAT_COLOR: 'mag' });
+  const [before, read] = [cellFills(), labels().join(' ')];
+  // The points' picker is no longer the cells'.
+  await set(view, { COLOR_VAR: 'depth' });
+  if (cellFills() !== before) fail('colouring the points by depth recoloured the heatmap');
+  // Its scale is the variable's whole range: a statistic moves the cells, not the legend.
+  await set(view, { CELL_METRIC: 'max' });
+  if (cellFills() === before || labels().join(' ') !== read) fail(`the cell statistic left the cells ${cellFills() === before ? 'as they were' : 'changed'} and the legend reading ${labels().join(' ')}`);
+  await set(view, { CELL_METRIC: 'mean' });
+  // It shares the points' contrast and scheme.
+  await set(view, { COLOR_EXP: 3 });
+  if (cellFills() === before) fail('colour contrast did not change the heatmap');
+  await set(view, { COLOR_EXP: 1, COLOR_SCHEME: 'viridis' });
+  if (cellFills() === before) fail('the colour scheme did not change the heatmap');
+  say(`heatmap colour: ${options.length} variables, each cell at the mean of its quakes; legend by magnitude reads ${read}`);
+}
+
+{ // Log axes: bins of equal width in sign(v) * log(1 + |v|).
+  const view = await open(compiled, { ...FLAT, HEAT_X: 'depth', HEAT_Y: 'felt', heat_x_bins: 12, heat_y_bins: 8 });
+  const rows = spec.datasets.eq;
+  const T = v => (v < 0 ? -1 : 1) * Math.log(1 + Math.abs(v)), U = t => (t < 0 ? -1 : 1) * (Math.exp(Math.abs(t)) - 1), same_ = v => v;
+  const span = (v, f) => { const xs = rows.map(r => r[v]).filter(x => x != null).map(f); const lo = Math.min(...xs); return [lo, (Math.max(...xs) - lo) || 1]; };
+  // The cells worked out here: which each quake falls in, and how many.
+  const expected = (x, fx, bx, y, fy, by) => {
+    const [[xlo, xreach], [ylo, yreach]] = [span(x, fx), span(y, fy)], counts = new Map();
+    for (const r of rows) {
+      if (r[x] == null || r[y] == null) continue;
+      const key = `${Math.min(Math.floor((fx(r[x]) - xlo) / xreach * bx), bx - 1) / bx},${Math.min(Math.floor((fy(r[y]) - ylo) / yreach * by), by - 1) / by}`;
+      counts.set(key, (counts.get(key) || 0) + 1);
+    }
+    return JSON.stringify([...counts].map(([key, n]) => `${key},${n}`).sort());
+  };
+  const drawn = name => JSON.stringify(items(view, name).map(i => `${i.datum.heat_x0},${i.datum.heat_y0},${i.datum.n}`).sort());
+  const linear = drawn('heat_all');
+  if (linear !== expected('depth', same_, 12, 'felt', same_, 8)) fail('depth by felt reports, unlogged, is not binned evenly in the values');
+  await set(view, { HEAT_X_LOG: true });
+  if (drawn('heat_all') !== expected('depth', T, 12, 'felt', same_, 8)) fail('with Log X ticked, depth is not binned evenly in its logarithm');
+  await set(view, { HEAT_Y_LOG: true });
+  const logged = drawn('heat_all');
+  if (logged !== expected('depth', T, 12, 'felt', T, 8)) fail('with both boxes ticked, depth by felt reports is not binned evenly in their logarithms');
+  if (logged === linear) fail('ticking the log boxes left the heatmap as it was');
+  if (drawn('heat_filtered') !== logged) fail('on log axes the coloured cells and the grey disagree');
+  // A cell's tooltip names the values at its edges, not their logarithms.
+  const [dlo, dreach] = span('depth', T), [flo, freach] = span('felt', T);
+  const parse = text => text.split(': ')[1].split(' to ').map(asNumber);
+  const close = (a, b) => Math.abs(a - b) <= 6e-4 * Math.max(1, Math.abs(b));
+  let tips = 0;
+  for (const name of ['heat_all', 'heat_filtered']) for (const cell of items(view, name)) {
+    const d = cell.datum, [x0, x1] = parse(cell.tooltip.X), [y0, y1] = parse(cell.tooltip.Y);
+    const want = [U(dlo + d.heat_x0 * dreach), U(dlo + d.heat_x1 * dreach), U(flo + d.heat_y0 * freach), U(flo + d.heat_y1 * freach)];
+    if (![x0, x1, y0, y1].every((v, i) => close(v, want[i]))) { fail(`a log cell reads ${cell.tooltip.X} and ${cell.tooltip.Y}; its edges are at ${want.map(v => v.toPrecision(4)).join(', ')}`); break; }
+    tips++;
+  }
+  // Six evenly spaced ticks, each reading the value it stands at: from the
+  // lowest to the highest, and further apart in value the further along.
+  await set(view, { HEAT_X: 'felt', HEAT_Y: 'time' });
+  const read = axes(view, 'heat_view').labels.map(l => asNumber(l.replace(/,/g, ''))).filter(Number.isFinite);
+  const felt = rows.map(r => r.felt).filter(v => v != null);
+  const gaps = read.slice(1).map((v, i) => v - read[i]);
+  if (read.length !== 6 || read[0] !== Math.min(...felt) || read[5] !== Math.max(...felt) || gaps.some((g, i) => !(g > 0) || (i && !(g > gaps[i - 1]))))
+    fail(`a log axis for felt reports, ${Math.min(...felt)} to ${Math.max(...felt)}, is labelled ${read.join(' ')}`);
+  // Time has no logarithm worth drawing: its box does nothing.
+  const dated = drawn('heat_all');
+  if (dated !== expected('felt', T, 12, 'time', same_, 8)) fail('with Log Y ticked, a time axis is not binned evenly in time');
+  await set(view, { HEAT_X: 'depth', HEAT_Y: 'felt', HEAT_X_LOG: false, HEAT_Y_LOG: false });
+  if (drawn('heat_all') !== linear) fail('unticking the log boxes did not bring the cells back');
+  say(`log axes: depth by felt reports binned evenly in log(1 + |v|), ${tips} tooltips at their cells' edges; felt reports ticks ${read.join(', ')}`);
+}
+
+{ // One quake, on log axes and coloured by time: nothing has any range.
+  const logged = errors.length;
+  const view = await open(compile((() => { const one = structuredClone(spec); one.datasets.eq = [spec.datasets.eq.find(r => Object.values(r).every(v => v != null))]; return one; })()),
+    { ...FLAT, HEAT_X: 'felt', HEAT_Y: 'depth', HEAT_X_LOG: true, HEAT_Y_LOG: true, HEAT_COLOR: 'time' });
+  for (const name of ['heat_all', 'heat_filtered']) {
+    const drawn = items(view, name);
+    if (drawn.length !== 1 || ![drawn[0].x, drawn[0].y, drawn[0].width, drawn[0].height].every(Number.isFinite) || !(drawn[0].width > 0))
+      fail(`one quake on log axes drew ${drawn.length} cells in ${name}`);
+  }
+  const labels = axes(view, 'heat_view').labels;
+  if (labels.some(l => !Number.isFinite(asNumber(l.replace(/,/g, ''))))) fail(`one quake on log axes is labelled ${labels.join(' ')}`);
+  if (errors.length > logged) fail('one quake on log axes made the dataflow log errors');
 }
 
 { // The colour inputs repaint the basemap and the canvas.

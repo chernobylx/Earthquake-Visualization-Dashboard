@@ -59,7 +59,27 @@ const pick = (name, label) => `(() => {
   return true;
 })()`;
 // A taller shape legend; a shorter size legend; a longer size legend.
-const PICKS = [['SHAPE_VAR', 'Alert'], ['SIZE_VAR', 'Pager sig'], ['SIZE_VAR', 'Felt reports'], ['OPACITY_VAR', 'DYFI sig']];
+// And the heatmap's own colour legend, which stands at the chart's right edge:
+// its longest titles, and dates for labels.
+const PICKS = [['SHAPE_VAR', 'Alert'], ['SIZE_VAR', 'Pager sig'], ['SIZE_VAR', 'Felt reports'], ['OPACITY_VAR', 'DYFI sig'],
+  ['HEAT_COLOR', 'Mag sig'], ['HEAT_COLOR', 'CDI'], ['HEAT_COLOR', 'Time'], ['HEAT_COLOR', 'Longitude'], ['HEAT_COLOR', 'Pager sig']];
+// A box, ticked or cleared as a hand would.
+const tick = name => `(() => { document.querySelector('input[type="checkbox"][name="${name}"]').click(); return true; })()`;
+const TICKS = ['HEAT_X_LOG', 'HEAT_Y_LOG'];
+// The heatmap's controls: a picker over its bin slider for each axis, the
+// colour's variable over its statistic, and the two log boxes.
+const HEAT_COLUMNS = [['HEAT_X', 'heat_x_bins'], ['HEAT_Y', 'heat_y_bins'], ['HEAT_COLOR', 'CELL_METRIC'], ['HEAT_X_LOG', 'HEAT_Y_LOG']];
+const HEAT_GRID = `(() => {
+  const out = {};
+  for (const name of ${JSON.stringify(HEAT_COLUMNS.flat())}) {
+    const el = document.querySelector('#heat_controls [name="' + name + '"]');
+    const b = el && el.closest('.vega-bind').getBoundingClientRect();
+    out[name] = b ? [b.left, b.top, b.right, b.bottom].map(Math.round) : null;
+    // A picker too narrow to read is no picker.
+    if (el && el.tagName === 'SELECT') out[name].push(Math.round(el.getBoundingClientRect().width));
+  }
+  return JSON.stringify(out);
+})()`;
 // A slider, moved as a hand would move it.
 const slide = (name, value) => `(() => {
   const s = document.querySelector('input[type="range"][name="${name}"]');
@@ -148,6 +168,18 @@ try {
       if (grid.gap < 0) fail(`the points' controls reach ${-grid.gap} px over the chart`);
     }
 
+    const heat = JSON.parse(await page.evalJs(HEAT_GRID));
+    const absent = HEAT_COLUMNS.flat().filter(name => !heat[name]);
+    if (absent.length) fail(`the heatmap's controls lack ${absent.join(', ')}`);
+    else HEAT_COLUMNS.forEach(([upper, lower], i) => {
+      const [top, under] = [heat[upper], heat[lower]];
+      // By their feet: a box is shorter than a picker, and each row is set on its bottom edge.
+      if (top[3] !== heat.HEAT_X[3] || under[3] !== heat.heat_x_bins[3]) fail(`${upper} and ${lower} are not on the two rows of the heatmap's controls`);
+      if (under[0] !== top[0] || under[1] < top[3]) fail(`${lower} is not under ${upper}: ${under.slice(0, 4).join(',')} against ${top.slice(0, 4).join(',')}`);
+      if (i && top[0] < heat[HEAT_COLUMNS[i - 1][0]][2]) fail(`${upper} is not to the right of ${HEAT_COLUMNS[i - 1][0]}`);
+      for (const name of [upper, lower]) if (heat[name].length > 4 && heat[name][4] < 70) fail(`the ${name} picker is ${heat[name][4]} px wide`);
+    });
+
     const before = JSON.parse(await page.evalJs(DRAWN));
     if (before.past > 0) fail(`"${before.what}" is drawn ${before.past} px outside the chart`);
     for (const [name, label] of PICKS) {
@@ -156,6 +188,14 @@ try {
       const after = JSON.parse(await page.evalJs(DRAWN));
       if (after.past > 0) fail(`${name} = ${label}: "${after.what}" is drawn ${after.past} px outside the chart`);
       if (after.plots.join(' ') !== before.plots.join(' ')) fail(`${name} = ${label} moved a plot: ${before.plots.join(' ')} -> ${after.plots.join(' ')}`);
+    }
+    for (const name of TICKS) {
+      if (!(await page.evalJs(`!!document.querySelector('input[type="checkbox"][name="${name}"]')`))) { fail(`there is no ${name} box`); continue; }
+      await page.evalJs(tick(name));
+      await sleep(2000);
+      const after = JSON.parse(await page.evalJs(DRAWN));
+      if (after.past > 0) fail(`${name} ticked: "${after.what}" is drawn ${after.past} px outside the chart`);
+      if (after.plots.join(' ') !== before.plots.join(' ')) fail(`${name} ticked moved a plot: ${before.plots.join(' ')} -> ${after.plots.join(' ')}`);
     }
     for (const [name, value] of SLIDES) {
       if (!(await page.evalJs(`!!document.querySelector('input[type="range"][name="${name}"]')`))) { fail(`there is no ${name} slider`); continue; }

@@ -283,20 +283,35 @@
       "bind": {"input": "range", "name": "Heatmap Y bins", "min": 1, "max": 100, "step": 1, "element": "#heat_controls"}
     },
     {
+      "name": "HEAT_COLOR",
+      "value": "mmi",
+      "bind": {
+        "input": "select",
+        "name": "Heatmap colour",
+        "element": "#heat_controls",
+        "options": ["time", "mag", "depth", "sig", "lat", "lon", "cdi", "felt", "mmi", "mag_sig", "pager_sig", "dyfi_sig"],
+        "labels": ["Time", "Magnitude", "Depth", "Significance", "Latitude", "Longitude", "CDI", "Felt reports", "MMI", "Mag sig", "Pager sig", "DYFI sig"]
+      }
+    },
+    {
       "name": "CELL_METRIC",
       "value": "mean",
       "bind": {
         "input": "select",
-        "name": "Cell colour",
+        "name": "Cell statistic",
         "element": "#heat_controls",
         "options": ["mean", "max", "min", "median"],
         "labels": ["Mean", "Max", "Min", "Median"]
       }
     },
+    {"name": "HEAT_X_LOG", "value": false, "bind": {"input": "checkbox", "name": "Log X", "element": "#heat_controls"}},
+    {"name": "HEAT_Y_LOG", "value": false, "bind": {"input": "checkbox", "name": "Log Y", "element": "#heat_controls"}},
     {"name": "PLOT_WIDTH", "value": 700},
     {"name": "sizeFloor", "expr": "extent(pluck(data('eq'), SIZE_VAR))[0] || 0"},
     {"name": "opacityFloor", "expr": "extent(pluck(data('eq'), OPACITY_VAR))[0] || 0"},
     {"name": "colourFloor", "expr": "extent(pluck(data('eq'), COLOR_VAR))[0] || 0"},
+    {"name": "heatColourFloor", "expr": "extent(pluck(data('eq'), HEAT_COLOR))[0] || 0"},
+    {"name": "heatColourCeil", "expr": "extent(pluck(data('eq'), HEAT_COLOR))[1] || 0"},
     {
       "name": "sizeShift",
       "expr": "sizeFloor < 0 ? floor(sizeFloor / pow(10, floor(log(abs(sizeFloor)) / LN10))) * pow(10, floor(log(abs(sizeFloor)) / LN10)) : 0"
@@ -308,6 +323,10 @@
     {
       "name": "colourShift",
       "expr": "colourFloor < 0 ? floor(colourFloor / pow(10, floor(log(abs(colourFloor)) / LN10))) * pow(10, floor(log(abs(colourFloor)) / LN10)) : 0"
+    },
+    {
+      "name": "heatColourShift",
+      "expr": "HEAT_COLOR === 'time' ? heatColourFloor : heatColourFloor < 0 ? floor(heatColourFloor / pow(10, floor(log(abs(heatColourFloor)) / LN10))) * pow(10, floor(log(abs(heatColourFloor)) / LN10)) : 0"
     },
     {"name": "fillByFlag", "expr": "FILL_VAR === 'tsunami' || FILL_VAR === 'is_sig'"},
     {"name": "fillExtent", "expr": "extent(pluck(data('eq'), FILL_VAR))"},
@@ -347,6 +366,9 @@
     },
     {"name": "heatXExtent", "expr": "extent(pluck(data('eq'), HEAT_X))"},
     {"name": "heatXSpan", "expr": "(heatXExtent[1] - heatXExtent[0]) || 1"},
+    {"name": "heatXLog", "expr": "HEAT_X_LOG && HEAT_X !== 'time'"},
+    {"name": "heatXLo", "expr": "heatXLog ? (heatXExtent[0] < 0 ? -1 : 1) * log(1 + abs(heatXExtent[0])) : heatXExtent[0]"},
+    {"name": "heatXReach", "expr": "((heatXLog ? (heatXExtent[1] < 0 ? -1 : 1) * log(1 + abs(heatXExtent[1])) : heatXExtent[1]) - heatXLo) || 1"},
     {"name": "heatXTickBase", "expr": "pow(10, floor(log(heatXSpan / 6) / LN10))"},
     {
       "name": "heatXTickStep",
@@ -354,10 +376,13 @@
     },
     {
       "name": "heatXTicks",
-      "expr": "HEAT_X === 'time' ? sequence(0, 1 + 1e-9, 0.2) : sequence((ceil(heatXExtent[0] / heatXTickStep - 1e-9) * heatXTickStep - heatXExtent[0]) / heatXSpan, 1 + 1e-9, heatXTickStep / heatXSpan)"
+      "expr": "HEAT_X === 'time' || heatXLog ? sequence(0, 1 + 1e-9, 0.2) : sequence((ceil(heatXExtent[0] / heatXTickStep - 1e-9) * heatXTickStep - heatXExtent[0]) / heatXSpan, 1 + 1e-9, heatXTickStep / heatXSpan)"
     },
     {"name": "heatYExtent", "expr": "extent(pluck(data('eq'), HEAT_Y))"},
     {"name": "heatYSpan", "expr": "(heatYExtent[1] - heatYExtent[0]) || 1"},
+    {"name": "heatYLog", "expr": "HEAT_Y_LOG && HEAT_Y !== 'time'"},
+    {"name": "heatYLo", "expr": "heatYLog ? (heatYExtent[0] < 0 ? -1 : 1) * log(1 + abs(heatYExtent[0])) : heatYExtent[0]"},
+    {"name": "heatYReach", "expr": "((heatYLog ? (heatYExtent[1] < 0 ? -1 : 1) * log(1 + abs(heatYExtent[1])) : heatYExtent[1]) - heatYLo) || 1"},
     {"name": "heatYTickBase", "expr": "pow(10, floor(log(heatYSpan / 6) / LN10))"},
     {
       "name": "heatYTickStep",
@@ -365,7 +390,7 @@
     },
     {
       "name": "heatYTicks",
-      "expr": "HEAT_Y === 'time' ? sequence(0, 1 + 1e-9, 0.2) : sequence((ceil(heatYExtent[0] / heatYTickStep - 1e-9) * heatYTickStep - heatYExtent[0]) / heatYSpan, 1 + 1e-9, heatYTickStep / heatYSpan)"
+      "expr": "HEAT_Y === 'time' || heatYLog ? sequence(0, 1 + 1e-9, 0.2) : sequence((ceil(heatYExtent[0] / heatYTickStep - 1e-9) * heatYTickStep - heatYExtent[0]) / heatYSpan, 1 + 1e-9, heatYTickStep / heatYSpan)"
     }
   ],
   "bounds": "flush",
@@ -376,7 +401,7 @@
       "bounds": "flush",
       "spacing": 200,
       "resolve": {
-        "scale": {"opacity": "independent"},
+        "scale": {"opacity": "independent", "fill": "independent"},
         "legend": {"color": "independent", "size": "independent", "shape": "independent"}
       },
       "hconcat": [
@@ -616,11 +641,11 @@
               "data": {"name": "eq"},
               "transform": [
                 {
-                  "calculate": "isValid(datum[HEAT_X]) ? (datum[HEAT_X] - heatXExtent[0]) / heatXSpan : NaN",
+                  "calculate": "isValid(datum[HEAT_X]) ? ((heatXLog ? (datum[HEAT_X] < 0 ? -1 : 1) * log(1 + abs(datum[HEAT_X])) : datum[HEAT_X]) - heatXLo) / heatXReach : NaN",
                   "as": "heat_xn"
                 },
                 {
-                  "calculate": "isValid(datum[HEAT_Y]) ? (datum[HEAT_Y] - heatYExtent[0]) / heatYSpan : NaN",
+                  "calculate": "isValid(datum[HEAT_Y]) ? ((heatYLog ? (datum[HEAT_Y] < 0 ? -1 : 1) * log(1 + abs(datum[HEAT_Y])) : datum[HEAT_Y]) - heatYLo) / heatYReach : NaN",
                   "as": "heat_yn"
                 },
                 {"filter": "isValid(datum.heat_xn) && isValid(datum.heat_yn)"},
@@ -635,12 +660,16 @@
                 },
                 {"calculate": "datum.heat_y0 + 1 / heat_y_bins", "as": "heat_y1"},
                 {"aggregate": [{"op": "count", "as": "n"}], "groupby": ["heat_x0", "heat_x1", "heat_y0", "heat_y1"]},
+                {"calculate": "heatXLog ? ((heatXLo + datum.heat_x0 * heatXReach) < 0 ? -1 : 1) * (exp(abs((heatXLo + datum.heat_x0 * heatXReach))) - 1) : (heatXLo + datum.heat_x0 * heatXReach)", "as": "heat_xv0"},
+                {"calculate": "heatXLog ? ((heatXLo + datum.heat_x1 * heatXReach) < 0 ? -1 : 1) * (exp(abs((heatXLo + datum.heat_x1 * heatXReach))) - 1) : (heatXLo + datum.heat_x1 * heatXReach)", "as": "heat_xv1"},
                 {
-                  "calculate": "VAR_LABEL[HEAT_X] + ': ' + (HEAT_X === 'time' ? utcFormat(heatXExtent[0] + datum.heat_x0 * heatXSpan, '%Y-%m-%d %H:%M') + ' to ' + utcFormat(heatXExtent[0] + datum.heat_x1 * heatXSpan, '%Y-%m-%d %H:%M') : format(abs(heatXExtent[0] + datum.heat_x0 * heatXSpan) < heatXSpan * 1e-9 ? 0 : heatXExtent[0] + datum.heat_x0 * heatXSpan, '.4~g') + ' to ' + format(abs(heatXExtent[0] + datum.heat_x1 * heatXSpan) < heatXSpan * 1e-9 ? 0 : heatXExtent[0] + datum.heat_x1 * heatXSpan, '.4~g'))",
+                  "calculate": "VAR_LABEL[HEAT_X] + ': ' + (HEAT_X === 'time' ? utcFormat(datum.heat_xv0, '%Y-%m-%d %H:%M') + ' to ' + utcFormat(datum.heat_xv1, '%Y-%m-%d %H:%M') : format(abs(datum.heat_xv0) < heatXSpan * 1e-9 ? 0 : datum.heat_xv0, '.4~g') + ' to ' + format(abs(datum.heat_xv1) < heatXSpan * 1e-9 ? 0 : datum.heat_xv1, '.4~g'))",
                   "as": "tip_x"
                 },
+                {"calculate": "heatYLog ? ((heatYLo + datum.heat_y0 * heatYReach) < 0 ? -1 : 1) * (exp(abs((heatYLo + datum.heat_y0 * heatYReach))) - 1) : (heatYLo + datum.heat_y0 * heatYReach)", "as": "heat_yv0"},
+                {"calculate": "heatYLog ? ((heatYLo + datum.heat_y1 * heatYReach) < 0 ? -1 : 1) * (exp(abs((heatYLo + datum.heat_y1 * heatYReach))) - 1) : (heatYLo + datum.heat_y1 * heatYReach)", "as": "heat_yv1"},
                 {
-                  "calculate": "VAR_LABEL[HEAT_Y] + ': ' + (HEAT_Y === 'time' ? utcFormat(heatYExtent[0] + datum.heat_y0 * heatYSpan, '%Y-%m-%d %H:%M') + ' to ' + utcFormat(heatYExtent[0] + datum.heat_y1 * heatYSpan, '%Y-%m-%d %H:%M') : format(abs(heatYExtent[0] + datum.heat_y0 * heatYSpan) < heatYSpan * 1e-9 ? 0 : heatYExtent[0] + datum.heat_y0 * heatYSpan, '.4~g') + ' to ' + format(abs(heatYExtent[0] + datum.heat_y1 * heatYSpan) < heatYSpan * 1e-9 ? 0 : heatYExtent[0] + datum.heat_y1 * heatYSpan, '.4~g'))",
+                  "calculate": "VAR_LABEL[HEAT_Y] + ': ' + (HEAT_Y === 'time' ? utcFormat(datum.heat_yv0, '%Y-%m-%d %H:%M') + ' to ' + utcFormat(datum.heat_yv1, '%Y-%m-%d %H:%M') : format(abs(datum.heat_yv0) < heatYSpan * 1e-9 ? 0 : datum.heat_yv0, '.4~g') + ' to ' + format(abs(datum.heat_yv1) < heatYSpan * 1e-9 ? 0 : datum.heat_yv1, '.4~g'))",
                   "as": "tip_y"
                 }
               ],
@@ -654,7 +683,7 @@
                     "title": {"expr": "VAR_LABEL[HEAT_X]"},
                     "values": {"expr": "heatXTicks"},
                     "labelOverlap": true,
-                    "labelExpr": "HEAT_X === 'time' ? utcFormat(heatXExtent[0] + datum.value * heatXSpan, heatXSpan > 3.2e10 ? '%b %Y' : heatXSpan < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(abs(heatXExtent[0] + datum.value * heatXSpan) < heatXSpan * 1e-9 ? 0 : heatXExtent[0] + datum.value * heatXSpan, '.4~g')"
+                    "labelExpr": "HEAT_X === 'time' ? utcFormat(heatXExtent[0] + datum.value * heatXSpan, heatXSpan > 3.2e10 ? '%b %Y' : heatXSpan < 4.4e8 ? '%b %d %H:%M' : '%b %d') : heatXLog ? format(((heatXLo + datum.value * heatXReach) < 0 ? -1 : 1) * (exp(abs((heatXLo + datum.value * heatXReach))) - 1), abs(((heatXLo + datum.value * heatXReach) < 0 ? -1 : 1) * (exp(abs((heatXLo + datum.value * heatXReach))) - 1)) >= 100 ? ',.0f' : abs(((heatXLo + datum.value * heatXReach) < 0 ? -1 : 1) * (exp(abs((heatXLo + datum.value * heatXReach))) - 1)) >= 10 ? '.1~f' : '.2~f') : format(abs(heatXExtent[0] + datum.value * heatXSpan) < heatXSpan * 1e-9 ? 0 : heatXExtent[0] + datum.value * heatXSpan, '.4~g')"
                   }
                 },
                 "x2": {"field": "heat_x1"},
@@ -665,7 +694,7 @@
                   "axis": {
                     "title": {"expr": "VAR_LABEL[HEAT_Y]"},
                     "values": {"expr": "heatYTicks"},
-                    "labelExpr": "HEAT_Y === 'time' ? utcFormat(heatYExtent[0] + datum.value * heatYSpan, heatYSpan > 3.2e10 ? '%b %Y' : heatYSpan < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(abs(heatYExtent[0] + datum.value * heatYSpan) < heatYSpan * 1e-9 ? 0 : heatYExtent[0] + datum.value * heatYSpan, '.4~g')"
+                    "labelExpr": "HEAT_Y === 'time' ? utcFormat(heatYExtent[0] + datum.value * heatYSpan, heatYSpan > 3.2e10 ? '%b %Y' : heatYSpan < 4.4e8 ? '%b %d %H:%M' : '%b %d') : heatYLog ? format(((heatYLo + datum.value * heatYReach) < 0 ? -1 : 1) * (exp(abs((heatYLo + datum.value * heatYReach))) - 1), abs(((heatYLo + datum.value * heatYReach) < 0 ? -1 : 1) * (exp(abs((heatYLo + datum.value * heatYReach))) - 1)) >= 100 ? ',.0f' : abs(((heatYLo + datum.value * heatYReach) < 0 ? -1 : 1) * (exp(abs((heatYLo + datum.value * heatYReach))) - 1)) >= 10 ? '.1~f' : '.2~f') : format(abs(heatYExtent[0] + datum.value * heatYSpan) < heatYSpan * 1e-9 ? 0 : heatYExtent[0] + datum.value * heatYSpan, '.4~g')"
                   }
                 },
                 "y2": {"field": "heat_y1"},
@@ -711,11 +740,11 @@
                 {"filter": {"param": "BRUSH_HIST2"}},
                 {"filter": {"param": "BRUSH_HIST3"}},
                 {
-                  "calculate": "isValid(datum[HEAT_X]) ? (datum[HEAT_X] - heatXExtent[0]) / heatXSpan : NaN",
+                  "calculate": "isValid(datum[HEAT_X]) ? ((heatXLog ? (datum[HEAT_X] < 0 ? -1 : 1) * log(1 + abs(datum[HEAT_X])) : datum[HEAT_X]) - heatXLo) / heatXReach : NaN",
                   "as": "heat_xn"
                 },
                 {
-                  "calculate": "isValid(datum[HEAT_Y]) ? (datum[HEAT_Y] - heatYExtent[0]) / heatYSpan : NaN",
+                  "calculate": "isValid(datum[HEAT_Y]) ? ((heatYLog ? (datum[HEAT_Y] < 0 ? -1 : 1) * log(1 + abs(datum[HEAT_Y])) : datum[HEAT_Y]) - heatYLo) / heatYReach : NaN",
                   "as": "heat_yn"
                 },
                 {"filter": "isValid(datum.heat_xn) && isValid(datum.heat_yn)"},
@@ -729,7 +758,7 @@
                   "as": "heat_y0"
                 },
                 {"calculate": "datum.heat_y0 + 1 / heat_y_bins", "as": "heat_y1"},
-                {"calculate": "isValid(datum[COLOR_VAR]) ? datum[COLOR_VAR] - colourShift : null", "as": "color_value"},
+                {"calculate": "isValid(datum[HEAT_COLOR]) ? datum[HEAT_COLOR] - heatColourShift : null", "as": "color_value"},
                 {
                   "aggregate": [
                     {"op": "count", "as": "n"},
@@ -741,16 +770,20 @@
                   "groupby": ["heat_x0", "heat_x1", "heat_y0", "heat_y1"]
                 },
                 {"calculate": "datum[CELL_METRIC]", "as": "cell_value"},
+                {"calculate": "heatXLog ? ((heatXLo + datum.heat_x0 * heatXReach) < 0 ? -1 : 1) * (exp(abs((heatXLo + datum.heat_x0 * heatXReach))) - 1) : (heatXLo + datum.heat_x0 * heatXReach)", "as": "heat_xv0"},
+                {"calculate": "heatXLog ? ((heatXLo + datum.heat_x1 * heatXReach) < 0 ? -1 : 1) * (exp(abs((heatXLo + datum.heat_x1 * heatXReach))) - 1) : (heatXLo + datum.heat_x1 * heatXReach)", "as": "heat_xv1"},
                 {
-                  "calculate": "VAR_LABEL[HEAT_X] + ': ' + (HEAT_X === 'time' ? utcFormat(heatXExtent[0] + datum.heat_x0 * heatXSpan, '%Y-%m-%d %H:%M') + ' to ' + utcFormat(heatXExtent[0] + datum.heat_x1 * heatXSpan, '%Y-%m-%d %H:%M') : format(abs(heatXExtent[0] + datum.heat_x0 * heatXSpan) < heatXSpan * 1e-9 ? 0 : heatXExtent[0] + datum.heat_x0 * heatXSpan, '.4~g') + ' to ' + format(abs(heatXExtent[0] + datum.heat_x1 * heatXSpan) < heatXSpan * 1e-9 ? 0 : heatXExtent[0] + datum.heat_x1 * heatXSpan, '.4~g'))",
+                  "calculate": "VAR_LABEL[HEAT_X] + ': ' + (HEAT_X === 'time' ? utcFormat(datum.heat_xv0, '%Y-%m-%d %H:%M') + ' to ' + utcFormat(datum.heat_xv1, '%Y-%m-%d %H:%M') : format(abs(datum.heat_xv0) < heatXSpan * 1e-9 ? 0 : datum.heat_xv0, '.4~g') + ' to ' + format(abs(datum.heat_xv1) < heatXSpan * 1e-9 ? 0 : datum.heat_xv1, '.4~g'))",
                   "as": "tip_x"
                 },
+                {"calculate": "heatYLog ? ((heatYLo + datum.heat_y0 * heatYReach) < 0 ? -1 : 1) * (exp(abs((heatYLo + datum.heat_y0 * heatYReach))) - 1) : (heatYLo + datum.heat_y0 * heatYReach)", "as": "heat_yv0"},
+                {"calculate": "heatYLog ? ((heatYLo + datum.heat_y1 * heatYReach) < 0 ? -1 : 1) * (exp(abs((heatYLo + datum.heat_y1 * heatYReach))) - 1) : (heatYLo + datum.heat_y1 * heatYReach)", "as": "heat_yv1"},
                 {
-                  "calculate": "VAR_LABEL[HEAT_Y] + ': ' + (HEAT_Y === 'time' ? utcFormat(heatYExtent[0] + datum.heat_y0 * heatYSpan, '%Y-%m-%d %H:%M') + ' to ' + utcFormat(heatYExtent[0] + datum.heat_y1 * heatYSpan, '%Y-%m-%d %H:%M') : format(abs(heatYExtent[0] + datum.heat_y0 * heatYSpan) < heatYSpan * 1e-9 ? 0 : heatYExtent[0] + datum.heat_y0 * heatYSpan, '.4~g') + ' to ' + format(abs(heatYExtent[0] + datum.heat_y1 * heatYSpan) < heatYSpan * 1e-9 ? 0 : heatYExtent[0] + datum.heat_y1 * heatYSpan, '.4~g'))",
+                  "calculate": "VAR_LABEL[HEAT_Y] + ': ' + (HEAT_Y === 'time' ? utcFormat(datum.heat_yv0, '%Y-%m-%d %H:%M') + ' to ' + utcFormat(datum.heat_yv1, '%Y-%m-%d %H:%M') : format(abs(datum.heat_yv0) < heatYSpan * 1e-9 ? 0 : datum.heat_yv0, '.4~g') + ' to ' + format(abs(datum.heat_yv1) < heatYSpan * 1e-9 ? 0 : datum.heat_yv1, '.4~g'))",
                   "as": "tip_y"
                 },
                 {
-                  "calculate": "CELL_METRIC + ' ' + VAR_LABEL[COLOR_VAR] + ': ' + format(datum.cell_value + colourShift, '.4~g')",
+                  "calculate": "CELL_METRIC + ' ' + VAR_LABEL[HEAT_COLOR] + ': ' + (HEAT_COLOR === 'time' ? utcFormat(datum.cell_value + heatColourShift, '%Y-%m-%d %H:%M') : format(datum.cell_value + heatColourShift, '.4~g'))",
                   "as": "tip_colour"
                 }
               ],
@@ -764,7 +797,7 @@
                     "title": {"expr": "VAR_LABEL[HEAT_X]"},
                     "values": {"expr": "heatXTicks"},
                     "labelOverlap": true,
-                    "labelExpr": "HEAT_X === 'time' ? utcFormat(heatXExtent[0] + datum.value * heatXSpan, heatXSpan > 3.2e10 ? '%b %Y' : heatXSpan < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(abs(heatXExtent[0] + datum.value * heatXSpan) < heatXSpan * 1e-9 ? 0 : heatXExtent[0] + datum.value * heatXSpan, '.4~g')"
+                    "labelExpr": "HEAT_X === 'time' ? utcFormat(heatXExtent[0] + datum.value * heatXSpan, heatXSpan > 3.2e10 ? '%b %Y' : heatXSpan < 4.4e8 ? '%b %d %H:%M' : '%b %d') : heatXLog ? format(((heatXLo + datum.value * heatXReach) < 0 ? -1 : 1) * (exp(abs((heatXLo + datum.value * heatXReach))) - 1), abs(((heatXLo + datum.value * heatXReach) < 0 ? -1 : 1) * (exp(abs((heatXLo + datum.value * heatXReach))) - 1)) >= 100 ? ',.0f' : abs(((heatXLo + datum.value * heatXReach) < 0 ? -1 : 1) * (exp(abs((heatXLo + datum.value * heatXReach))) - 1)) >= 10 ? '.1~f' : '.2~f') : format(abs(heatXExtent[0] + datum.value * heatXSpan) < heatXSpan * 1e-9 ? 0 : heatXExtent[0] + datum.value * heatXSpan, '.4~g')"
                   }
                 },
                 "x2": {"field": "heat_x1"},
@@ -775,15 +808,23 @@
                   "axis": {
                     "title": {"expr": "VAR_LABEL[HEAT_Y]"},
                     "values": {"expr": "heatYTicks"},
-                    "labelExpr": "HEAT_Y === 'time' ? utcFormat(heatYExtent[0] + datum.value * heatYSpan, heatYSpan > 3.2e10 ? '%b %Y' : heatYSpan < 4.4e8 ? '%b %d %H:%M' : '%b %d') : format(abs(heatYExtent[0] + datum.value * heatYSpan) < heatYSpan * 1e-9 ? 0 : heatYExtent[0] + datum.value * heatYSpan, '.4~g')"
+                    "labelExpr": "HEAT_Y === 'time' ? utcFormat(heatYExtent[0] + datum.value * heatYSpan, heatYSpan > 3.2e10 ? '%b %Y' : heatYSpan < 4.4e8 ? '%b %d %H:%M' : '%b %d') : heatYLog ? format(((heatYLo + datum.value * heatYReach) < 0 ? -1 : 1) * (exp(abs((heatYLo + datum.value * heatYReach))) - 1), abs(((heatYLo + datum.value * heatYReach) < 0 ? -1 : 1) * (exp(abs((heatYLo + datum.value * heatYReach))) - 1)) >= 100 ? ',.0f' : abs(((heatYLo + datum.value * heatYReach) < 0 ? -1 : 1) * (exp(abs((heatYLo + datum.value * heatYReach))) - 1)) >= 10 ? '.1~f' : '.2~f') : format(abs(heatYExtent[0] + datum.value * heatYSpan) < heatYSpan * 1e-9 ? 0 : heatYExtent[0] + datum.value * heatYSpan, '.4~g')"
                   }
                 },
                 "y2": {"field": "heat_y1"},
-                "color": {
+                "fill": {
                   "field": "cell_value",
                   "type": "quantitative",
-                  "scale": {"type": "pow", "exponent": {"expr": "COLOR_EXP"}, "scheme": {"name": {"signal": "COLOR_SCHEME"}, "extent": [0.2, 1]}},
-                  "legend": null
+                  "scale": {
+                    "type": "pow",
+                    "exponent": {"expr": "COLOR_EXP"},
+                    "scheme": {"name": {"signal": "COLOR_SCHEME"}, "extent": [0.2, 1]},
+                    "domain": {"expr": "[heatColourFloor - heatColourShift, heatColourCeil - heatColourShift]"}
+                  },
+                  "legend": {
+                    "title": {"signal": "VAR_LABEL[HEAT_COLOR]"},
+                    "labelExpr": "HEAT_COLOR === 'time' ? utcFormat(datum.value + heatColourShift, '%b %d') : heatColourShift ? format(datum.value + heatColourShift, '.4~g') : datum.label"
+                  }
                 },
                 "opacity": {
                   "field": "n",
@@ -1277,7 +1318,7 @@
     }
   ],
   "resolve": {
-    "scale": {"opacity": "independent"},
+    "scale": {"opacity": "independent", "fill": "independent"},
     "legend": {"color": "independent", "size": "independent", "shape": "independent"}
   }
 }

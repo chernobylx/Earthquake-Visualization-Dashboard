@@ -439,3 +439,29 @@ above where they differ.
     stands in. The heatmap's bins are not touched. On the default month the three
     open at 15, 18 and 98 bins. `docs/check_bins.mjs` checks the round trip in a
     browser.
+20. **The heatmap's own colour, and log axes.** Jonathan: "Add a dropdown to allow
+    selecting the variable bound to the color of the heatmap. Also add checkboxes to
+    allow log scales for each of the heatmaps axes." A picker, "Heatmap colour"
+    (`HEAT_COLOR`), over the twelve variables an axis takes, opening on `mmi`, which
+    is what the cells showed while they followed the points. The statistic picker is
+    relabelled "Cell statistic". The cells are encoded through `fill`, a channel
+    nothing else uses, so they have a scale and a legend of their own while the map's
+    points and the histograms' bars still share one; `resolve` could only have split
+    those along with them. That scale is the heatmap's own at both levels of the
+    layout, or its legend stood beside the count legend instead of under it. Its
+    domain is the variable's whole range, so a brush or a statistic moves the cells
+    and not the legend. Two boxes, "Log X" and "Log Y". *My calls:* the points'
+    colour picker no longer recolours the heatmap, which is what a picker of its own
+    means; the cells keep the points' scheme and contrast slider rather than gaining
+    two more controls; time is a colour option, offset by its first value so that
+    contrast has something to work on, and its legend and tooltip read as dates.
+    "Log" is sign(v) x log(1 + |v|): felt reports, `cdi`, `mmi` and the three
+    significance parts are mostly zeros and depth is held negative, so a plain
+    logarithm would have had nothing to say about most quakes. The cells are still
+    laid out from 0 to 1, so nothing under them changes; only the normalisation and
+    every way back to a value (tooltips, tick labels) do. A log axis has six evenly
+    spaced ticks labelled with the values they stand at, as a time axis does; round
+    ticks (1, 10, 100) would need per-tick arithmetic a Vega expression cannot do
+    without a second set of axis coordinates. A time axis ignores its box. The strip
+    under the heatmap now runs to the chart's right edge, under the legends, so that
+    four columns fit at 1200 px.

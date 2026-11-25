@@ -47,8 +47,9 @@ GROUPS = [
                        'count, which the Freedman–Diaconis rule sets until you '
                        'move it; they open on time, magnitude and depth. Grey bars '
                        'are the totals, and one box puts the counts on a log scale'),
-        ('Heatmap', 'Any two variables on a grid you size; cells coloured by the '
-                    'mean, max, min or median. Hover a cell for its numbers'),
+        ('Heatmap', 'Any two variables on a grid you size, either axis on a log '
+                    'scale; cells coloured by the mean, max, min or median of a '
+                    'third. Hover a cell for its numbers'),
     ]),
     ('Filtering', [
         ('Brush', 'Drag any histogram to filter every other view'),

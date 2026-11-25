@@ -459,10 +459,11 @@ def test_every_data_colour_uses_trimmed_magma_on_the_picked_variable():
         for definition in (colour, colour.get('condition', {})):
             if 'field' in definition:
                 colours.append((node.get('name'), definition))
-    assert len(colours) == 5, [d for d, _ in colours]
+    # The map's points and the histograms' bars. The heatmap's cells are on a
+    # scale of their own, through `fill`: see the heatmap's tests.
+    assert len(colours) == 4, [d for d, _ in colours]
     for name, definition in colours:
-        # The heatmap colours a cell by a statistic of the picked variable.
-        assert definition['field'] == ('cell_value' if name == 'heat_filtered' else 'color_value'), name
+        assert definition['field'] == 'color_value', name
         assert definition.get('scale') == {
             'type': 'pow', 'exponent': {'expr': 'COLOR_EXP'}, 'scheme': MAGMA}, name
         # `signal`, not `expr`: Vega-Lite 5.20 hands a legend title's expr to
@@ -669,17 +670,21 @@ def test_the_point_legends_stack_in_one_column():
     Vega stacks the legends that belong to one view. Opacity has to be the
     map's own, because the heatmap's opacity is a count; so the map is given
     its colour and size legends too, at both levels of the layout. The colour
-    *scale* is still shared with the histograms and the heatmap, whose own
-    copies of the legend are switched off.
+    *scale* is still shared with the histograms, whose own copies of the
+    legend are switched off.
+
+    The heatmap's `fill` scale is its own in the same way, or its legend would
+    be the whole chart's and stand to the right of everything, beside the
+    heatmap's count legend instead of under it.
     """
     spec = load_template()
     own_legends = {
-        'scale': {'opacity': 'independent'},
+        'scale': {'opacity': 'independent', 'fill': 'independent'},
         'legend': {'color': 'independent', 'size': 'independent', 'shape': 'independent'},
     }
     assert spec['resolve'] == own_legends
     assert spec['vconcat'][0]['resolve'] == own_legends
-    for name in ('hist1_filtered', 'hist2_filtered', 'hist3_filtered', 'heat_filtered'):
+    for name in ('hist1_filtered', 'hist2_filtered', 'hist3_filtered'):
         assert layer(spec, name)['encoding']['color']['legend'] is None, name
     for name in ('heat_all', 'heat_filtered'):
         opacity = layer(spec, name)['encoding']['opacity']
@@ -784,14 +789,24 @@ def test_contrast_is_measured_from_the_bottom_of_a_range_below_zero():
         assert params[shift]['expr'] == rounded_down(floor)
         assert enc[channel]['legend']['labelExpr'] == REAL_UNITS.format(shift)
     assert params['colourShift']['expr'] == rounded_down('colourFloor')
-    # The coloured bars and cells are on the same scale, so the same offset;
-    # a quake with no value still has none.
-    for name in ('hist1_filtered', 'hist2_filtered', 'hist3_filtered', 'heat_filtered'):
+    # The coloured bars are on the same scale, so the same offset; a quake
+    # with no value still has none.
+    for name in ('hist1_filtered', 'hist2_filtered', 'hist3_filtered'):
         calculated = {t.get('as'): t.get('calculate') for t in layer(spec, name)['transform']}
         assert calculated['color_value'] == 'isValid(datum[COLOR_VAR]) ? datum[COLOR_VAR] - colourShift : null'
-    # ...and the heatmap's tooltip reports the statistic in real units.
-    tips = {t.get('as'): t.get('calculate') for t in layer(spec, 'heat_filtered')['transform']}
-    assert 'datum.cell_value + colourShift' in tips['tip_colour']
+    # The heatmap's cells have their own variable, and so their own offset. A
+    # time is offset by the first one, so that contrast has something to work on.
+    assert params['heatColourFloor']['expr'] == "extent(pluck(data('eq'), HEAT_COLOR))[0] || 0"
+    assert params['heatColourCeil']['expr'] == "extent(pluck(data('eq'), HEAT_COLOR))[1] || 0"
+    assert params['heatColourShift']['expr'] == (
+        "HEAT_COLOR === 'time' ? heatColourFloor : " + rounded_down('heatColourFloor'))
+    calculated = {t.get('as'): t.get('calculate') for t in layer(spec, 'heat_filtered')['transform']}
+    assert calculated['color_value'] == 'isValid(datum[HEAT_COLOR]) ? datum[HEAT_COLOR] - heatColourShift : null'
+    # ...and its tooltip reports the statistic in real units, a time as a time.
+    assert calculated['tip_colour'] == (
+        "CELL_METRIC + ' ' + VAR_LABEL[HEAT_COLOR] + ': ' + (HEAT_COLOR === 'time' ? "
+        "utcFormat(datum.cell_value + heatColourShift, '%Y-%m-%d %H:%M') : "
+        "format(datum.cell_value + heatColourShift, '.4~g'))")
 
 
 def test_a_point_outside_a_brush_is_half_as_opaque():
@@ -875,7 +890,84 @@ def test_the_cell_colour_is_the_picked_statistic_of_the_colour_variable():
     assert all(a['field'] == 'color_value' and a['as'] == op for op, a in ops.items())
     after = unit['transform'][unit['transform'].index(aggregate_of(unit)) + 1:]
     assert {'calculate': 'datum[CELL_METRIC]', 'as': 'cell_value'} in after
-    assert unit['encoding']['color']['field'] == 'cell_value'
+    assert metric['bind']['name'] == 'Cell statistic'
+    assert unit['encoding']['fill']['field'] == 'cell_value'
+
+
+def test_a_picker_chooses_what_colours_the_heatmap():
+    """Its own variable, not the points': any of the twelve an axis can show.
+    So the cells need a scale and a legend of their own. They get them through
+    `fill`, a channel nothing else uses; `resolve` could only have split the
+    map's colours from the histograms' along with them.
+    """
+    spec = load_template()
+    params = {p['name']: p for p in spec['params']}
+    assert params['HEAT_COLOR']['value'] == 'mmi'   # what the cells opened on, with the points
+    assert params['HEAT_COLOR']['bind'] == {
+        'input': 'select', 'name': 'Heatmap colour', 'element': '#heat_controls',
+        'options': HEAT_VARS, 'labels': HIST_LABELS}
+    enc = layer(spec, 'heat_filtered')['encoding']
+    assert 'color' not in enc
+    assert enc['fill'] == {
+        'field': 'cell_value',
+        'type': 'quantitative',
+        # The points' scheme and contrast. Over the variable's whole range, not
+        # the cells on screen, so a brush does not rescale the legend.
+        'scale': {'type': 'pow', 'exponent': {'expr': 'COLOR_EXP'}, 'scheme': MAGMA,
+                  'domain': {'expr': '[heatColourFloor - heatColourShift, heatColourCeil - heatColourShift]'}},
+        'legend': {
+            'title': {'signal': 'VAR_LABEL[HEAT_COLOR]'},
+            'labelExpr': "HEAT_COLOR === 'time' ? utcFormat(datum.value + heatColourShift, '%b %d') : "
+                         + REAL_UNITS.format('heatColourShift')},
+    }
+    assert 'COLOR_VAR' not in json.dumps(layer(spec, 'heat_view'))
+    assert 'fill' not in layer(spec, 'heat_all')['encoding']
+
+
+def symlog(x: str) -> str:
+    return f'({x} < 0 ? -1 : 1) * log(1 + abs({x}))'
+
+
+def unlog(t: str) -> str:
+    return f'({t} < 0 ? -1 : 1) * (exp(abs({t})) - 1)'
+
+
+def test_a_box_puts_each_heatmap_axis_on_a_log_scale():
+    """Bins of equal width in sign(v) * log(1 + |v|): most of these variables
+    have zeros, and depth is handed over negative, so a plain logarithm would
+    have nothing to say about most quakes. A time axis stays as it is.
+
+    The cells are still laid out from 0 to 1 along each axis, so the scale
+    under them never changes; only what a position stands for does.
+    """
+    spec = load_template()
+    params = {p['name']: p for p in spec['params']}
+    for axis, upper in (('x', 'X'), ('y', 'Y')):
+        var, ext = f'HEAT_{upper}', f'heat{upper}Extent'
+        log, lo, reach = f'heat{upper}Log', f'heat{upper}Lo', f'heat{upper}Reach'
+        assert params[f'{var}_LOG']['value'] is False
+        assert params[f'{var}_LOG']['bind'] == {
+            'input': 'checkbox', 'name': f'Log {upper}', 'element': '#heat_controls'}
+        assert params[log]['expr'] == f"{var}_LOG && {var} !== 'time'"
+        assert params[lo]['expr'] == f"{log} ? {symlog(ext + '[0]')} : {ext}[0]"
+        assert params[reach]['expr'] == f"(({log} ? {symlog(ext + '[1]')} : {ext}[1]) - {lo}) || 1"
+        # Evenly spaced ticks, as a time axis has, each labelled with its value.
+        assert params[f'heat{upper}Ticks']['expr'].startswith(
+            f"{var} === 'time' || {log} ? sequence(0, 1 + 1e-9, 0.2) : ")
+        for name in ('heat_all', 'heat_filtered'):
+            unit = layer(spec, name)
+            calculated = {t.get('as'): t.get('calculate') for t in unit['transform']}
+            assert calculated[f'heat_{axis}n'] == (
+                f"isValid(datum[{var}]) ? (({log} ? {symlog(f'datum[{var}]')} : datum[{var}]) - {lo}) / {reach} : NaN")
+            # What each edge of a cell stands at, for the tooltip.
+            for edge in '01':
+                at = f'({lo} + datum.heat_{axis}{edge} * {reach})'
+                assert calculated[f'heat_{axis}v{edge}'] == f"{log} ? {unlog(at)} : {at}", name
+                assert f'datum.heat_{axis}v{edge}' in calculated[f'tip_{axis}']
+            assert f'{ext}[0] + datum.heat_{axis}0' not in calculated[f'tip_{axis}']
+            label = unit['encoding'][axis]['axis']['labelExpr']
+            assert f"{var} === 'time' ? utcFormat(" in label and f" : {log} ? format(" in label
+            assert unlog(f'({lo} + datum.value * {reach})') in label
 
 
 def test_colour_inputs_set_the_canvas_and_every_part_of_the_basemap():
@@ -1004,7 +1096,8 @@ CONTAINERS = {
     '#hist1_controls': ['HIST1', 'hist1_bins', 'LOG_COUNTS'],
     '#hist2_controls': ['HIST2', 'hist2_bins'],
     '#hist3_controls': ['HIST3', 'hist3_bins'],
-    '#heat_controls': ['HEAT_X', 'heat_x_bins', 'HEAT_Y', 'heat_y_bins', 'CELL_METRIC'],
+    '#heat_controls': ['HEAT_X', 'heat_x_bins', 'HEAT_Y', 'heat_y_bins', 'HEAT_COLOR', 'CELL_METRIC',
+                       'HEAT_X_LOG', 'HEAT_Y_LOG'],
     '#point_controls': ['SIZE_VAR', 'SIZE_EXP', 'SIZE_MIN', 'COLOR_VAR', 'COLOR_EXP',
                         'OPACITY_VAR', 'OPACITY_EXP', 'OPACITY_MIN', 'SHAPE_VAR', 'FILL_VAR'],
     '#colour_controls': ['CANVAS', 'WATER', 'LAND', 'BORDER', 'GRATICULE', 'COLOR_SCHEME'],

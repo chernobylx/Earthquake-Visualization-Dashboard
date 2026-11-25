@@ -654,8 +654,13 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
 .under-heat {
     top: calc(var(--heat-top) + var(--heat-height) + 46px);
     left: var(--heat-left);
-    width: var(--heat-width);
+    /* To the chart's right edge, past the heatmap's legends: at a narrow
+       window the heatmap alone is too narrow for four columns of controls. */
+    width: calc(var(--chart-right, calc(var(--heat-left) + var(--heat-width))) - var(--heat-left));
 }
+/* Three columns of a picker over what goes with it, and a narrow fourth for
+   the two log boxes. */
+#heat_controls { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; }
 
 /* Each histogram's, directly beside it and as tall: its variable, its bins,
    and beside the first the box that puts all three's counts on a log scale.

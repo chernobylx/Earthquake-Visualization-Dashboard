@@ -29,7 +29,8 @@ others.
   spin, tilt and roll; the variable behind each point's size, colour, opacity, shape and
   fill; the
   variable and bin count of each histogram, and whether their counts run on a log
-  scale; the heatmap's two axes, its grid, and the statistic that colours a cell; the
+  scale; the heatmap's two axes and whether each is logarithmic, its grid, and the
+  variable and statistic that colour a cell; the
   colour scale, and the colours of the canvas, water, land, borders and graticule. These are the
   chart's own controls rather than the app's, so moving one redraws at once with no
   trip to the server. On the orthographic, gnomonic and stereographic projections the
@@ -113,6 +114,14 @@ gives its variable, 100 at most: bins twice the interquartile range over the cub
 of the count wide. A new query or a table filter sets them again, except on a slider
 you have moved. The map says how many earthquakes the filtered table holds,
 and a heatmap cell names its ranges, its count and its colour's statistic on hover.
+The heatmap is coloured by a variable of its own, any of the twelve an axis takes,
+with its own legend under the count legend beside it; it opens on `mmi`, shares the
+points' colour scale and contrast, and no longer follows the points' colour picker.
+A box for each of its axes bins that axis evenly in sign(v) × log(1 + |v|) instead of
+in v, which spreads out a variable crowded near zero, such as depth or felt reports,
+and still has a place for zeros and for depths, which the chart holds as negatives.
+A log axis has six evenly spaced ticks, each labelled with the value it stands at, so
+they are not round numbers; a time axis ignores its box.
 
 The chart is drawn as wide as the table, and its histograms as wide as the room left
 beside them by their controls and the colours. Vega-Lite cannot size a concatenated chart
