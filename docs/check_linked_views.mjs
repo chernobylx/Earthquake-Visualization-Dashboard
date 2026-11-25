@@ -44,9 +44,16 @@ df = pd.DataFrame({
     'lat': rng.uniform(-60, 60, n), 'lon': rng.uniform(-180, 180, n),
     'mag': rng.uniform(2, 8, n), 'sig': rng.integers(50, 900, n),
     'depth': rng.uniform(-10, 700, n), 'tsunami': rng.integers(0, 2, n).astype(bool),
-    'cdi': rng.uniform(0, 9, n), 'alert': rng.choice(['green', 'yellow'], n),
+    'cdi': rng.uniform(0, 9, n), 'alert': rng.choice(['green', 'yellow', 'orange', 'red'], n, p=[0.7, 0.15, 0.1, 0.05]),
+    'felt': rng.integers(0, 400, n), 'mmi': rng.uniform(1, 9, n),
     'url': [f'https://earthquake.usgs.gov/earthquakes/eventpage/x{i}' for i in range(n)],
 }).astype({'sig': 'int64'})
+# What the loader works out. dyfi_sig runs below zero here, as depth does.
+df['mag_sig'] = np.floor(df['mag'] ** 2 * 100 / 6.5 + 0.5)
+df['pager_sig'] = df['alert'].map({'red': 2000, 'orange': 1000, 'yellow': 650, 'green': 0}).astype(float)
+df['dyfi_sig'] = df['sig'] - np.maximum(df['mag_sig'], df['pager_sig'])
+df['is_sig'] = df['sig'] > 600
+df.loc[::45, 'mmi'] = np.nan
 # USGS rows can lack a value; the chart has to leave such a row out of the view
 # that needs it without dropping it from the others.
 df.loc[[7, 99], 'time'] = pd.NaT
@@ -363,13 +370,19 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   const brightness = fill => { const m = /rgb\((\d+), (\d+), (\d+)\)/.exec(fill); return m ? 0.2126 * m[1] + 0.7152 * m[2] + 0.0722 * m[3] : NaN; };
   const flat = {};
   for (const [exp, picker, read, what, raw] of [['SIZE_EXP', 'SIZE_VAR', i => i.size, 'size', i => i.size], ['COLOR_EXP', 'COLOR_VAR', i => brightness(i.fill), 'brightness', i => i.fill], ['OPACITY_EXP', 'OPACITY_VAR', i => i.opacity, 'opacity', i => i.opacity]]) {
-    for (const variable of ['mag', 'sig', 'depth']) {
+    const offered = spec.params.find(p => p.name === picker).bind.options;
+    if (offered.length !== 9 || offered.includes('lat') || offered.includes('lon')) fail(`${picker} offers ${offered.join(', ')}`);
+    for (const variable of offered) {
       await set(view, { [picker]: variable });
+      if (points().length !== ROWS || points().some(p => !Number.isFinite(read(p)) && p.datum[variable] != null))
+        fail(`${picker} = ${variable} left a quake without ${what}`);
       const ranked = points().map((p, i) => [p.datum[variable], i]).filter(r => r[0] != null).sort((a, b) => a[0] - b[0]);
       const middle = ranked[Math.floor(ranked.length / 2)][1];
       const seen = [];
       for (const contrast of [1, 0.3, 0.1]) { await set(view, { [exp]: contrast }); seen.push(read(points()[middle])); }
-      if (!(seen[0] < seen[1] && seen[1] < seen[2]))
+      // Where the values run on. Most quakes have a pager_sig of 0, the
+      // bottom of the scale, and that stays put whatever the contrast.
+      if (variable !== 'pager_sig' && !(seen[0] < seen[1] && seen[1] < seen[2]))
         fail(`${exp} by ${variable}: the middling quake's ${what} goes ${seen.map(v => v.toFixed(2)).join(' -> ')} as contrast falls from 1 to 0.1`);
       await set(view, { [exp]: 0 });
       // A quake with no value to colour by stays grey; the rest are one colour.
@@ -405,8 +418,53 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   // ...and the heatmap keeps its own, for the count behind a cell's opacity.
   const ofPoints = legends.filter(l => l[0] !== 'Quakes per cell');
   const xs = new Set(ofPoints.map(l => l[1]));
-  if (ofPoints.length !== 3 || xs.size !== 1 || legends.length !== 4) fail(`the legends are not three in a column and one apart: ${JSON.stringify(legends)}`);
+  if (ofPoints.length !== 4 || xs.size !== 1 || legends.length !== 5) fail(`the legends are not four in a column and one apart: ${JSON.stringify(legends)}`);
   say(`point pickers: ${moved.join(', ')} each redrew ${points().length} points; legends ${legends.map(l => l[0]).join(' | ')} stacked at x ${[...xs].join(', ')}`);
+}
+
+{ // The shape picker: a point's shape says whether a tsunami followed, what
+  // alert PAGER gave, or whether USGS counts the quake as significant.
+  const view = await open(compiled, FLAT);
+  const points = () => items(view, 'map_points');
+  const level = v => (v === true ? 'yes' : v === false ? 'no' : v == null ? 'none' : String(v));
+  const said = [];
+  for (const [variable, title, levels] of [['tsunami', 'Tsunami', ['no', 'yes']], ['alert', 'PAGER alert', ['green', 'yellow', 'orange', 'red']], ['is_sig', 'Significant (sig > 600)', ['no', 'yes']]]) {
+    await set(view, { SHAPE_VAR: variable });
+    if (points().length !== ROWS) fail(`shape by ${variable} drew ${points().length} of ${ROWS} quakes`);
+    // One shape to a level, and no two levels the same shape.
+    const shapes = new Map();
+    for (const p of points()) {
+      const l = level(p.datum[variable]);
+      if (!shapes.has(l)) shapes.set(l, new Set());
+      shapes.get(l).add(p.shape);
+    }
+    if ([...shapes.values()].some(s => s.size !== 1)) fail(`shape by ${variable}: one level drawn in more than one shape`);
+    const used = [...shapes.values()].map(s => [...s][0]);
+    if (new Set(used).size !== shapes.size || shapes.size !== levels.length)
+      fail(`shape by ${variable}: ${shapes.size} levels (${[...shapes.keys()].join(', ')}) drawn in ${new Set(used).size} shapes (${used.join(', ')})`);
+    // Filled, in the colour its colour variable gives it: not an outline.
+    if (points().some(p => !p.fill || p.fill === 'transparent' || p.stroke)) fail(`shape by ${variable}: a point is hollow or outlined`);
+    // The legend names the variable and lists its levels in their own order,
+    // in a colour that shows on the canvas.
+    let labels = null, fills = [];
+    walk(view.scenegraph().root, n => {
+      if (n.role === 'legend') for (const legend of n.items) if (texts(legend, 'legend-title')[0] === title) {
+        labels = texts(legend, 'legend-label');
+        walk(legend, m => { if (m.marktype === 'symbol') for (const i of m.items) fills.push(i.fill); });
+      }
+    });
+    if (JSON.stringify(labels) !== JSON.stringify(levels)) fail(`the shape legend for ${variable} reads ${JSON.stringify(labels)}, not ${levels.join(', ')}`);
+    // The same grey as the size legend's symbols, which shows on the canvas.
+    const sizeFills = [];
+    walk(view.scenegraph().root, n => {
+      if (n.role === 'legend') for (const legend of n.items) if (texts(legend, 'legend-title')[0] === 'Magnitude')
+        walk(legend, m => { if (m.marktype === 'symbol') for (const i of m.items) sizeFills.push(i.fill); });
+    });
+    if (!fills.length || !sizeFills.length || new Set([...fills, ...sizeFills]).size !== 1 || fills[0] !== 'grey')
+      fail(`the shape legend's symbols for ${variable} are filled ${[...new Set(fills)].join(', ')}; the size legend's are ${[...new Set(sizeFills)].join(', ')}`);
+    said.push(`${variable}: ${[...shapes].map(([l, s]) => `${l} ${[...s][0]}`).join(', ')}`);
+  }
+  say(`point shape: ${said.join(' | ')}`);
 }
 
 { // The three histograms: any variable, any bin count, each with its own brush.
@@ -537,7 +595,7 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   };
   const cell = d => `${d.heat_x0},${d.heat_y0}`;
   let compared = 0;
-  for (const [vars, bins] of [[['time', 'mag', 'depth'], [32, 10, 4]], [['lat', 'lon', 'time'], [3, 17, 7]], [['depth', 'sig', 'mag'], [20, 1, 9]]]) {
+  for (const [vars, bins] of [[['time', 'mag', 'depth'], [32, 10, 4]], [['lat', 'lon', 'time'], [3, 17, 7]], [['depth', 'sig', 'mag'], [20, 1, 9]], [['cdi', 'felt', 'mmi'], [9, 40, 8]], [['mag_sig', 'pager_sig', 'dyfi_sig'], [12, 4, 25]]]) {
     await set(view, Object.fromEntries([1, 2, 3].flatMap(n => [[`HIST${n}`, vars[n - 1]], [`hist${n}_bins`, bins[n - 1]]])));
     for (const n of [1, 2, 3]) {
       agree(`hist${n}`, d => d.bin_start, `histogram ${n} bars (${vars[n - 1]}, ${bins[n - 1]} bins)`); compared++;

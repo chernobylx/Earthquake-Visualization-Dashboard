@@ -26,7 +26,7 @@ others.
   every other view narrows to match, drawn over grey bars that keep the unfiltered
   totals in view.
 - **A chart that redraws as you move its controls** — fifteen projections with zoom,
-  spin, tilt and roll; the variable behind each point's size, colour and opacity; the
+  spin, tilt and roll; the variable behind each point's size, colour, opacity and shape; the
   variable and bin count of each histogram, and whether their counts run on a log
   scale; the heatmap's two axes, its grid, and the statistic that colours a cell; the
   colour scale, and the colours of the canvas, water, land, borders and graticule. These are the
@@ -96,8 +96,10 @@ histogram; and the colours' in the chart's bottom right corner. Spin and tilt ea
 have a minutes slider under their degrees, for aiming at high zoom; a bin slider always
 sits directly under the selector for its axis, and a contrast slider under each of the
 points' size, colour and opacity pickers; at a contrast of 0 every point is drawn
-alike. The points' size, colour and
-opacity legends are stacked beside the map. A histogram's brush keeps its place when you change its
+alike. Size, colour and opacity take any numeric field but latitude and longitude; a
+histogram or a heatmap axis takes time or any numeric field. A point's shape shows
+`tsunami`, `alert` or `is_sig`, and the points are filled. The points' size, colour,
+shape and opacity legends are stacked beside the map. A histogram's brush keeps its place when you change its
 variable or its bin count. The map says how many earthquakes the filtered table holds,
 and a heatmap cell names its ranges, its count and its colour's statistic on hover.
 

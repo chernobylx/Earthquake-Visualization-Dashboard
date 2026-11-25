@@ -105,7 +105,16 @@
         "depth": "Depth (km)",
         "sig": "Significance",
         "lat": "Latitude",
-        "lon": "Longitude"
+        "lon": "Longitude",
+        "cdi": "Reported intensity (CDI)",
+        "felt": "Felt reports",
+        "mmi": "Instrumental intensity (MMI)",
+        "mag_sig": "Magnitude significance",
+        "pager_sig": "PAGER significance",
+        "dyfi_sig": "DYFI significance",
+        "tsunami": "Tsunami",
+        "alert": "PAGER alert",
+        "is_sig": "Significant (sig > 600)"
       }
     },
     {
@@ -115,8 +124,8 @@
         "input": "select",
         "name": "Point size",
         "element": "#point_controls",
-        "options": ["mag", "depth", "sig"],
-        "labels": ["Magnitude", "Depth", "Significance"]
+        "options": ["mag", "depth", "sig", "cdi", "felt", "mmi", "mag_sig", "pager_sig", "dyfi_sig"],
+        "labels": ["Magnitude", "Depth", "Significance", "CDI", "Felt reports", "MMI", "Mag sig", "Pager sig", "DYFI sig"]
       }
     },
     {
@@ -131,8 +140,8 @@
         "input": "select",
         "name": "Colour",
         "element": "#point_controls",
-        "options": ["mag", "depth", "sig"],
-        "labels": ["Magnitude", "Depth", "Significance"]
+        "options": ["mag", "depth", "sig", "cdi", "felt", "mmi", "mag_sig", "pager_sig", "dyfi_sig"],
+        "labels": ["Magnitude", "Depth", "Significance", "CDI", "Felt reports", "MMI", "Mag sig", "Pager sig", "DYFI sig"]
       }
     },
     {
@@ -147,8 +156,8 @@
         "input": "select",
         "name": "Point opacity",
         "element": "#point_controls",
-        "options": ["mag", "depth", "sig"],
-        "labels": ["Magnitude", "Depth", "Significance"]
+        "options": ["mag", "depth", "sig", "cdi", "felt", "mmi", "mag_sig", "pager_sig", "dyfi_sig"],
+        "labels": ["Magnitude", "Depth", "Significance", "CDI", "Felt reports", "MMI", "Mag sig", "Pager sig", "DYFI sig"]
       }
     },
     {
@@ -157,14 +166,25 @@
       "bind": {"input": "range", "name": "Opacity contrast", "min": 0, "max": 10, "step": 0.1, "element": "#point_controls"}
     },
     {
+      "name": "SHAPE_VAR",
+      "value": "tsunami",
+      "bind": {
+        "input": "select",
+        "name": "Point shape",
+        "element": "#point_controls",
+        "options": ["tsunami", "alert", "is_sig"],
+        "labels": ["Tsunami", "Alert", "Significant"]
+      }
+    },
+    {
       "name": "HIST1",
       "value": "time",
       "bind": {
         "input": "select",
         "name": "Histogram 1",
         "element": "#hist1_controls",
-        "options": ["time", "mag", "depth", "sig", "lat", "lon"],
-        "labels": ["Time", "Magnitude", "Depth", "Significance", "Latitude", "Longitude"]
+        "options": ["time", "mag", "depth", "sig", "lat", "lon", "cdi", "felt", "mmi", "mag_sig", "pager_sig", "dyfi_sig"],
+        "labels": ["Time", "Magnitude", "Depth", "Significance", "Latitude", "Longitude", "CDI", "Felt reports", "MMI", "Mag sig", "Pager sig", "DYFI sig"]
       }
     },
     {
@@ -180,8 +200,8 @@
         "input": "select",
         "name": "Histogram 2",
         "element": "#hist2_controls",
-        "options": ["time", "mag", "depth", "sig", "lat", "lon"],
-        "labels": ["Time", "Magnitude", "Depth", "Significance", "Latitude", "Longitude"]
+        "options": ["time", "mag", "depth", "sig", "lat", "lon", "cdi", "felt", "mmi", "mag_sig", "pager_sig", "dyfi_sig"],
+        "labels": ["Time", "Magnitude", "Depth", "Significance", "Latitude", "Longitude", "CDI", "Felt reports", "MMI", "Mag sig", "Pager sig", "DYFI sig"]
       }
     },
     {
@@ -196,8 +216,8 @@
         "input": "select",
         "name": "Histogram 3",
         "element": "#hist3_controls",
-        "options": ["time", "mag", "depth", "sig", "lat", "lon"],
-        "labels": ["Time", "Magnitude", "Depth", "Significance", "Latitude", "Longitude"]
+        "options": ["time", "mag", "depth", "sig", "lat", "lon", "cdi", "felt", "mmi", "mag_sig", "pager_sig", "dyfi_sig"],
+        "labels": ["Time", "Magnitude", "Depth", "Significance", "Latitude", "Longitude", "CDI", "Felt reports", "MMI", "Mag sig", "Pager sig", "DYFI sig"]
       }
     },
     {
@@ -212,8 +232,8 @@
         "input": "select",
         "name": "Heatmap X",
         "element": "#heat_controls",
-        "options": ["time", "mag", "depth", "sig", "lat", "lon"],
-        "labels": ["Time", "Magnitude", "Depth", "Significance", "Latitude", "Longitude"]
+        "options": ["time", "mag", "depth", "sig", "lat", "lon", "cdi", "felt", "mmi", "mag_sig", "pager_sig", "dyfi_sig"],
+        "labels": ["Time", "Magnitude", "Depth", "Significance", "Latitude", "Longitude", "CDI", "Felt reports", "MMI", "Mag sig", "Pager sig", "DYFI sig"]
       }
     },
     {
@@ -228,8 +248,8 @@
         "input": "select",
         "name": "Heatmap Y",
         "element": "#heat_controls",
-        "options": ["time", "mag", "depth", "sig", "lat", "lon"],
-        "labels": ["Time", "Magnitude", "Depth", "Significance", "Latitude", "Longitude"]
+        "options": ["time", "mag", "depth", "sig", "lat", "lon", "cdi", "felt", "mmi", "mag_sig", "pager_sig", "dyfi_sig"],
+        "labels": ["Time", "Magnitude", "Depth", "Significance", "Latitude", "Longitude", "CDI", "Felt reports", "MMI", "Mag sig", "Pager sig", "DYFI sig"]
       }
     },
     {
@@ -326,7 +346,7 @@
       "description": "Map and heatmap",
       "resolve": {
         "scale": {"opacity": "independent"},
-        "legend": {"color": "independent", "size": "independent"}
+        "legend": {"color": "independent", "size": "independent", "shape": "independent"}
       },
       "hconcat": [
         {
@@ -435,7 +455,11 @@
                   "calculate": "(isValid(datum[COLOR_VAR]) ? datum[COLOR_VAR] : colourFloor) - colourShift",
                   "as": "color_value"
                 },
-                {"calculate": "isValid(datum[COLOR_VAR])", "as": "has_colour"}
+                {"calculate": "isValid(datum[COLOR_VAR])", "as": "has_colour"},
+                {
+                  "calculate": "datum[SHAPE_VAR] === true ? 'yes' : datum[SHAPE_VAR] === false ? 'no' : isValid(datum[SHAPE_VAR]) ? '' + datum[SHAPE_VAR] : 'none'",
+                  "as": "shape_value"
+                }
               ],
               "params": [{"name": "BRUSH_MAP", "select": {"type": "interval"}}],
               "projection": {
@@ -443,7 +467,7 @@
                 "rotate": {"expr": "[rotate0, rotate1, rotate2]"},
                 "scale": {"expr": "zoom"}
               },
-              "mark": {"type": "circle", "cursor": "pointer"},
+              "mark": {"type": "point", "filled": true, "cursor": "pointer"},
               "encoding": {
                 "latitude": {"field": "lat", "type": "quantitative"},
                 "longitude": {"field": "lon", "type": "quantitative"},
@@ -490,6 +514,12 @@
                     "value": 1
                   },
                   "value": 0.5
+                },
+                "shape": {
+                  "field": "shape_value",
+                  "type": "nominal",
+                  "scale": {"domain": {"expr": "SHAPE_VAR === 'alert' ? ['green', 'yellow', 'orange', 'red'] : ['no', 'yes']"}},
+                  "legend": {"title": {"signal": "VAR_LABEL[SHAPE_VAR]"}}
                 },
                 "href": {"field": "url", "type": "nominal"},
                 "tooltip": [
@@ -1180,6 +1210,6 @@
   ],
   "resolve": {
     "scale": {"opacity": "independent"},
-    "legend": {"color": "independent", "size": "independent"}
+    "legend": {"color": "independent", "size": "independent", "shape": "independent"}
   }
 }

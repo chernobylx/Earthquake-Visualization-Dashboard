@@ -39,6 +39,12 @@ def make_frame() -> pd.DataFrame:
         'tsunami': [False, True, False],
         'cdi': [3.4, None, float('nan')],
         'alert': ['green', None, None],
+        'felt': [12, 0, 0],
+        'mmi': [4.4, None, 0.0],
+        'mag_sig': [650.0, 259.0, 81.0],
+        'pager_sig': [0.0, 0.0, 0.0],
+        'dyfi_sig': [7.0, 12.0, 0.0],
+        'is_sig': [True, False, False],
         'url': ['https://earthquake.usgs.gov/a', 'https://earthquake.usgs.gov/b',
                 'https://earthquake.usgs.gov/c'],
     }).astype({'sig': 'int64'})
@@ -108,10 +114,10 @@ def test_the_template_fetches_no_quake_data_of_its_own():
 def test_points_link_to_usgs_in_a_new_tab():
     """Carried over from the Altair chart (#46): the point is the link."""
     spec = load_template()
-    circles = [u for u in units(spec)
-               if (u['mark'] if isinstance(u['mark'], str) else u['mark']['type']) == 'circle']
-    assert circles, 'expected the map scatterplot'
-    assert circles[0]['encoding']['href'] == {'field': 'url', 'type': 'nominal'}
+    points = [u for u in units(spec)
+              if (u['mark'] if isinstance(u['mark'], str) else u['mark']['type']) == 'point']
+    assert points, 'expected the map scatterplot'
+    assert points[0]['encoding']['href'] == {'field': 'url', 'type': 'nominal'}
     assert spec['usermeta']['embedOptions']['loader']['target'] == '_blank'
 
 
@@ -234,11 +240,15 @@ def test_the_chart_draws_depth_downwards():
 
 
 def test_only_the_columns_the_template_reads_are_sent():
-    """Every filter re-sends the rows; at the 20,000-row cap the unused ones
-    were about a fifth of the payload.
+    """Every filter re-sends the rows, so what no picker offers stays behind.
+    Every variable a picker does offer has to be there.
     """
     keys = set(rows_of(build_spec(make_frame()))[0])
     assert keys == set(KEPT_COLUMNS)
+    params = {p['name']: p for p in load_template()['params']}
+    offered = {option for name in ('SIZE_VAR', 'HIST1', 'HEAT_X', 'SHAPE_VAR')
+               for option in params[name]['bind']['options']}
+    assert offered <= keys, offered - keys
 
 
 def test_a_non_dict_camera_is_ignored():
@@ -358,7 +368,11 @@ def test_every_data_colour_uses_trimmed_magma_on_the_picked_variable():
         assert 'colourShift' in calculated['color_value'], name
 
 
-POINT_VARS = ['mag', 'depth', 'sig']
+# Every quantitative variable but where the quake was: the map shows that.
+POINT_VARS = ['mag', 'depth', 'sig', 'cdi', 'felt', 'mmi', 'mag_sig', 'pager_sig', 'dyfi_sig']
+POINT_LABELS = ['Magnitude', 'Depth', 'Significance', 'CDI', 'Felt reports', 'MMI',
+                'Mag sig', 'Pager sig', 'DYFI sig']
+SHAPE_VARS = ['tsunami', 'alert', 'is_sig']
 
 
 def test_pickers_choose_what_drives_each_point():
@@ -367,6 +381,7 @@ def test_pickers_choose_what_drives_each_point():
     for name, default in (('SIZE_VAR', 'mag'), ('COLOR_VAR', 'sig'), ('OPACITY_VAR', 'mag')):
         assert params[name]['value'] == default
         assert params[name]['bind']['options'] == POINT_VARS
+        assert params[name]['bind']['labels'] == POINT_LABELS
     # Under each picker, a slider for its scale's exponent: past 1 it spreads
     # the top of the range apart, which is where the big quakes are.
     for name, label in (('SIZE_EXP', 'Size'), ('COLOR_EXP', 'Colour'), ('OPACITY_EXP', 'Opacity')):
@@ -385,6 +400,42 @@ def test_pickers_choose_what_drives_each_point():
     assert enc['opacity']['scale'] == {
         'type': 'pow', 'exponent': {'expr': 'OPACITY_EXP'}, 'range': [0.01, 1]}
     assert enc['color']['condition']['field'] == 'color_value'
+
+
+def test_a_picker_chooses_what_sets_each_points_shape():
+    spec = load_template()
+    params = {p['name']: p for p in spec['params']}
+    assert params['SHAPE_VAR']['value'] == 'tsunami'
+    assert params['SHAPE_VAR']['bind'] == {
+        'input': 'select', 'name': 'Point shape', 'element': '#point_controls',
+        'options': SHAPE_VARS, 'labels': ['Tsunami', 'Alert', 'Significant']}
+    # After the three pairs, so it heads a fourth column of the Points block.
+    names = [p['name'] for p in spec['params']]
+    assert names.index('SHAPE_VAR') == names.index('OPACITY_EXP') + 1
+    unit = layer(spec, 'map_points')
+    # A circle mark has one shape. A point mark is hollow unless told otherwise.
+    assert unit['mark'] == {'type': 'point', 'filled': True, 'cursor': 'pointer'}
+    calculated = {t.get('as'): t.get('calculate') for t in unit['transform']}
+    # Booleans read yes and no; an alert reads as its level; a blank is its own kind.
+    assert calculated['shape_value'] == (
+        "datum[SHAPE_VAR] === true ? 'yes' : datum[SHAPE_VAR] === false ? 'no' : "
+        "isValid(datum[SHAPE_VAR]) ? '' + datum[SHAPE_VAR] : 'none'")
+    shape = unit['encoding']['shape']
+    assert (shape['field'], shape['type']) == ('shape_value', 'nominal')
+    # The levels in their own order, not the alphabet's, and all of them in the
+    # legend whether or not a quake on screen has one.
+    assert shape['scale']['domain'] == {
+        'expr': "SHAPE_VAR === 'alert' ? ['green', 'yellow', 'orange', 'red'] : ['no', 'yes']"}
+    assert shape['legend']['title'] == {'signal': 'VAR_LABEL[SHAPE_VAR]'}
+
+
+def test_every_variable_a_picker_offers_has_a_label():
+    spec = load_template()
+    params = {p['name']: p for p in spec['params']}
+    labels = params['VAR_LABEL']['value']
+    for name in ('SIZE_VAR', 'COLOR_VAR', 'OPACITY_VAR', 'SHAPE_VAR', 'HIST1', 'HIST2', 'HIST3', 'HEAT_X', 'HEAT_Y'):
+        for option in params[name]['bind']['options']:
+            assert labels.get(option), f'{name} offers {option}, which has no axis or legend title'
 
 
 def test_the_chart_is_a_top_row_over_the_histograms():
@@ -408,7 +459,7 @@ def test_the_point_legends_stack_in_one_column():
     spec = load_template()
     own_legends = {
         'scale': {'opacity': 'independent'},
-        'legend': {'color': 'independent', 'size': 'independent'},
+        'legend': {'color': 'independent', 'size': 'independent', 'shape': 'independent'},
     }
     assert spec['resolve'] == own_legends
     assert spec['vconcat'][0]['resolve'] == own_legends
@@ -425,7 +476,11 @@ def test_the_point_keeps_its_link_and_tooltip():
     assert [t['title'] for t in enc['tooltip']][:2] == ['Location', 'Time (UTC)']
 
 
-HIST_VARS = ['time', 'mag', 'depth', 'sig', 'lat', 'lon']
+# Time and every quantitative variable.
+HIST_VARS = ['time', 'mag', 'depth', 'sig', 'lat', 'lon', 'cdi', 'felt', 'mmi',
+             'mag_sig', 'pager_sig', 'dyfi_sig']
+HIST_LABELS = ['Time', 'Magnitude', 'Depth', 'Significance', 'Latitude', 'Longitude',
+               'CDI', 'Felt reports', 'MMI', 'Mag sig', 'Pager sig', 'DYFI sig']
 BRUSHES = ['BRUSH_MAP', 'BRUSH_HIST1', 'BRUSH_HIST2', 'BRUSH_HIST3']
 HISTOGRAMS = ((1, 'time', 32), (2, 'mag', 10), (3, 'depth', 10))
 VISIBLE = 'datum.transformed_lat >= (PROJECTION'
@@ -442,6 +497,7 @@ def test_three_histograms_each_pick_a_variable_and_a_bin_count():
     for n, default, bins in HISTOGRAMS:
         assert params[f'HIST{n}']['value'] == default
         assert params[f'HIST{n}']['bind']['options'] == HIST_VARS
+        assert params[f'HIST{n}']['bind']['labels'] == HIST_LABELS
         assert params[f'hist{n}_bins']['value'] == bins
         assert params[f'hist{n}_bins']['bind'] == {
             'input': 'range', 'name': 'Bins', 'min': 1, 'max': 100, 'step': 1,
@@ -563,6 +619,7 @@ def test_the_heatmap_picks_both_axes_and_their_bins():
     params = {p['name']: p for p in spec['params']}
     assert (params['HEAT_X']['value'], params['HEAT_Y']['value']) == ('time', 'depth')
     assert params['HEAT_X']['bind']['options'] == params['HEAT_Y']['bind']['options'] == HEAT_VARS
+    assert params['HEAT_X']['bind']['labels'] == params['HEAT_Y']['bind']['labels'] == HIST_LABELS
     assert (params['heat_x_bins']['value'], params['heat_y_bins']['value']) == (30, 10)
     for axis in 'xy':
         bind = params[f'heat_{axis}_bins']['bind']
@@ -727,7 +784,8 @@ CONTAINERS = {
     '#hist2_controls': ['HIST2', 'hist2_bins'],
     '#hist3_controls': ['HIST3', 'hist3_bins'],
     '#heat_controls': ['HEAT_X', 'heat_x_bins', 'HEAT_Y', 'heat_y_bins', 'CELL_METRIC'],
-    '#point_controls': ['SIZE_VAR', 'SIZE_EXP', 'COLOR_VAR', 'COLOR_EXP', 'OPACITY_VAR', 'OPACITY_EXP'],
+    '#point_controls': ['SIZE_VAR', 'SIZE_EXP', 'COLOR_VAR', 'COLOR_EXP', 'OPACITY_VAR', 'OPACITY_EXP',
+                        'SHAPE_VAR'],
     '#colour_controls': ['CANVAS', 'WATER', 'LAND', 'BORDER', 'GRATICULE', 'COLOR_SCHEME'],
 }
 VIEW_WIDTHS = ('map_view', 'hist1_view', 'hist2_view', 'hist3_view', 'heat_view')

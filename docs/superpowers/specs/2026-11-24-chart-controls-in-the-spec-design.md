@@ -329,3 +329,18 @@ above where they differ.
 9. **Graticule colour.** A colour input.
 10. **Heatmap tooltip.** A cell names its two ranges in real units, its count, and the
     statistic behind its colour.
+11. **More variables, and a shape.** After the loader gained the significance columns
+    (`2026-11-24-significance-preprocessing-design.md`), Jonathan asked that the point
+    pickers offer every quantitative variable but `lat` and `lon`, the histograms and
+    the heatmap every quantitative variable and time, and for a fourth point picker,
+    shape, over `tsunami`, `alert` and `is_sig`, with the points filled "for now".
+    The points are a filled `point` mark, since a `circle` has one shape. The shape
+    scale's domain is fixed by an expression: no and yes, or the four alert levels in
+    order of severity, so a level keeps its shape whatever is on screen and the legend
+    lists them all. `spec.KEPT_COLUMNS` grew to every column a picker offers.
+    *My calls:* shape opens on `tsunami`, the first listed; a boolean reads yes or no;
+    short names in the dropdowns ("Mag sig", "Pager sig", "DYFI sig") so they fit their
+    110 px, with full titles on axes and legends; a value outside the domain (an alert
+    that is not a PAGER level) is drawn as a circle. The fourth legend makes the
+    legends taller than the map, which pushes the histograms down about 50 px, and
+    30 px more when shape is by alert; left as it is.

@@ -26,9 +26,12 @@ import pandas as pd
 # the flattened Plotly Cloud bundle, where this file sits at the bundle root.
 TEMPLATE_PATH = Path(__file__).parent / 'specs' / 'linked_views.vl.json'
 
-# The columns the template reads. Every table filter re-sends the rows, so the
-# rest -- tsunami, cdi, alert -- would only be payload.
-KEPT_COLUMNS = ('time', 'place', 'lat', 'lon', 'mag', 'depth', 'sig', 'url')
+# The columns the template reads: what a tooltip or a link shows, and every
+# variable a picker offers. Every table filter re-sends the rows, so a column
+# no picker offers would only be payload.
+KEPT_COLUMNS = ('time', 'place', 'lat', 'lon', 'mag', 'depth', 'sig', 'url',
+                'cdi', 'felt', 'mmi', 'mag_sig', 'pager_sig', 'dyfi_sig',
+                'tsunami', 'alert', 'is_sig')
 
 
 @lru_cache(maxsize=1)
