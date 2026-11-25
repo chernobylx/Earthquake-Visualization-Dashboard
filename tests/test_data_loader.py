@@ -236,7 +236,7 @@ def test_reloading_a_query_costs_usgs_nothing(usgs):
 
 def parts_frame():
     return pd.DataFrame({
-        #         imputed  kept blank  red     orange    yellow    green    blank mag  unknown
+        #         blank    blank       red     orange    yellow    green    blank mag  unknown
         'alert': [None,    None,       'red',  'orange', 'yellow', 'green', 'green',   'purple'],
         'sig':   [499,     500,        2100,   1000,     601,      600,     300,       50],
         'mag':   [5.0,     5.5,        7.8,    6.5,      6.0,      6.2,     None,      2.0],
@@ -259,11 +259,11 @@ def same(column, expected):
     assert [v for v in column if v == v] == pytest.approx([e for e in expected if e == e], abs=1e-3)
 
 
-def test_a_blank_alert_under_500_is_green():
+def test_a_blank_alert_is_green():
     alert = parts()['alert']
-    # 499 is filled in; 500 is not, and nor is anything USGS did say.
-    assert [None if pd.isna(a) else a for a in alert] == [
-        'green', None, 'red', 'orange', 'yellow', 'green', 'green', 'purple']
+    # Whatever the score: USGS scores a quake PAGER never looked at with an
+    # alert part of 0, even above 500. What USGS did say is left alone.
+    assert list(alert) == ['green', 'green', 'red', 'orange', 'yellow', 'green', 'green', 'purple']
     assert alert.dtype == object
 
 
@@ -285,10 +285,10 @@ def test_a_half_rounds_up():
 
 
 def test_pager_sig():
-    # From the alert as filled in. No alert, or one PAGER does not have, is no
-    # figure. Yellow is 650: USGS's page on significance says 500, but the
+    # From the alert as filled in, so a blank one is 0. An alert PAGER does
+    # not have is no figure. Yellow is 650: USGS's page on significance says 500, but the
     # scores in its feed are built with 650.
-    same(parts()['pager_sig'], [0, NAN, 2000, 1000, 650, 0, 0, NAN])
+    same(parts()['pager_sig'], [0, 0, 2000, 1000, 650, 0, 0, NAN])
     assert parts()['pager_sig'].dtype == 'float64'
 
 
@@ -298,7 +298,7 @@ def test_dyfi_sig():
     # Above the whole-number mag_sig, so it is a whole number as well.
     dyfi_sig = parts()['dyfi_sig']
     # The yellow row scores 601, under its own alert part: -49, not clamped to 0.
-    assert [None if v != v else v for v in dyfi_sig] == [114, None, 100, 0, -49, 9, None, None]
+    assert [None if v != v else v for v in dyfi_sig] == [114, 35, 100, 0, -49, 9, None, None]
     assert parts()['dyfi_sig'].dtype == 'float64'
 
 
@@ -331,7 +331,7 @@ def test_columns_with_nothing_in_them_keep_their_types():
         'alert': [None, None], 'sig': [10, 700], 'mag': [1.0, 6.0],
         'cdi': [None, None], 'felt': [None, None], 'mmi': [None, None],
     }))
-    assert [None if pd.isna(a) else a for a in df['alert']] == ['green', None]
+    assert list(df['alert']) == ['green', 'green']
     for column in ('alert', 'cdi', 'felt', 'mmi', 'mag_sig', 'pager_sig', 'dyfi_sig', 'is_sig'):
         assert df[column].dtype == COL_TYPES[column], column
     assert list(df['felt']) == [0, 0] and list(df['cdi']) == [0.0, 0.0]

@@ -86,3 +86,9 @@ feed". The fill rule for a blank alert still reads `sig` below 500; it was not c
 Still open, put to Jonathan and not answered: 91 of 94 blank-alert quakes with `sig` of
 500 or more since 2024 fit an alert part of 0, and the rules leave their `pager_sig` and
 `dyfi_sig` blank.
+
+**Every blank alert is green.** Jonathan's answer to the open point above: "Yes, all
+green". The fill no longer reads `sig`, so a blank alert always gives a `pager_sig` of 0
+and a `dyfi_sig`. `pager_sig` and `dyfi_sig` are now blank only for an alert that is not
+a PAGER level, and `mag_sig` and `dyfi_sig` for a quake with no magnitude. This replaces
+step 1's "and `sig` < 500" and the call about blank alerts above.

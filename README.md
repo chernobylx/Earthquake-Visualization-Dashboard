@@ -188,7 +188,7 @@ loader enforces their types before the visualizer will accept a frame:
 | `sig` | int | USGS significance score |
 | `tsunami` | bool | Whether a tsunami was generated |
 | `cdi` | float | Community Decimal Intensity (reported shaking); 0 where USGS has none |
-| `alert` | string | PAGER alert level: green, yellow, orange, or red. A blank one is filled in as green where `sig` is below 500 |
+| `alert` | string | PAGER alert level: green, yellow, orange, or red. A blank one is filled in as green |
 | `felt` | int | "Did You Feel It?" reports received; 0 where USGS has none |
 | `mmi` | float | Modified Mercalli Intensity (instrumental shaking). A blank one is 0 where `cdi` is 0, and otherwise stays blank |
 | `mag_sig` | float | The magnitude part of `sig`: `mag² × 100 / 6.5`, to the nearest whole number |
@@ -201,8 +201,7 @@ USGS scores a quake as the larger of a magnitude part and an alert part, plus a 
 felt reports ([its own account](https://earthquake.usgs.gov/earthquakes/browse/significant.php));
 `mag_sig`, `pager_sig` and `dyfi_sig` work those back out. That page gives a yellow alert
 as 500, but the scores in the feed are built with 650, which is what the loader uses. `dyfi_sig` is taken from the
-rounded `mag_sig`, so it is a whole number as well. A quake with no alert
-and a `sig` of 500 or more keeps its blank alert and has no `pager_sig` or `dyfi_sig`.
+rounded `mag_sig`, so it is a whole number as well.
 
 A single request is capped at 20,000 records by the API.
 

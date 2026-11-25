@@ -120,8 +120,8 @@ def add_significance_parts(df: pd.DataFrame) -> pd.DataFrame:
     part, plus a "Did You Feel It?" part. This fills in two columns USGS often
     leaves blank and works the parts back out:
 
-    - `alert`: a blank one is green when `sig` is below 500. Anything PAGER
-      had flagged yellow or worse would score 500 at least.
+    - `alert`: a blank one is green. USGS scores a quake PAGER never looked
+      at with an alert part of 0, whatever its `sig`.
     - `mag_sig`: mag squared, times 100, over 6.5, to the nearest whole number.
     - `pager_sig`: red 2000, orange 1000, yellow 650, green 0.
     - `dyfi_sig`: what is left of `sig` above the larger of those two.
@@ -130,10 +130,9 @@ def add_significance_parts(df: pd.DataFrame) -> pd.DataFrame:
     - `is_sig`: `sig` above 600.
 
     `dyfi_sig` is taken from the rounded `mag_sig`, so it is a whole number
-    too. A quake with no alert and a `sig` of 500 or more
-    keeps its blank, and then has no `pager_sig` or `dyfi_sig`; one with no
-    magnitude has no `mag_sig` or `dyfi_sig`. There is no saying which of the
-    two parts was the larger when one of them is missing.
+    too. A quake with no magnitude has no `mag_sig` or `dyfi_sig`, and one
+    whose alert is not a PAGER level has no `pager_sig` or `dyfi_sig`: there
+    is no saying which of the two parts was the larger when one is missing.
     """
     df = df.copy()
 
@@ -142,7 +141,7 @@ def add_significance_parts(df: pd.DataFrame) -> pd.DataFrame:
         return pd.to_numeric(df[column], errors='coerce').astype('float64')
 
     alert = df['alert'].astype(object)
-    df['alert'] = alert.where(~(alert.isna() & (df['sig'] < 500)), 'green')
+    df['alert'] = alert.where(alert.notna(), 'green')
     # To the nearest whole number, a half going up. Rounded to nine places
     # first: 5.85 squared, times 100, over 6.5 is 526.5, and floating point
     # puts some such halves a hair below.
