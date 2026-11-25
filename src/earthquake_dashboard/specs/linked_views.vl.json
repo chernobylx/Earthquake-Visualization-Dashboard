@@ -581,7 +581,7 @@
                     "field": "color_value",
                     "type": "quantitative",
                     "scale": {"type": "pow", "exponent": {"expr": "COLOR_EXP"}},
-                    "legend": {"title": {"signal": "VAR_LABEL[COLOR_VAR]"}, "labelExpr": "colourShift ? format(datum.value + colourShift, NUMBER_FORMAT) : datum.label"}
+                    "legend": {"title": {"signal": "VAR_LABEL[COLOR_VAR]"}, "labelExpr": "COLOR_EXP_OFF ? '' : colourShift ? format(datum.value + colourShift, NUMBER_FORMAT) : datum.label"}
                   },
                   "value": "grey"
                 },

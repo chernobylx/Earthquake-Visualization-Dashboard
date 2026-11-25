@@ -604,3 +604,17 @@ above where they differ.
     coloured on the points' own scale and the request named the heatmap.
     *How it was checked:* the headless check moves the colour contrast's slider
     and ticks its box and compares the cells' fills with what they were.
+28. **A bare legend when colour has no contrast.** Two reviews of items 25 to 27
+    found a flaw older than them: at a contrast of 0 the colour scale puts every
+    legend tick at the middle of the bar, and Vega, which hides labels that
+    collide, keeps the first and the last and drew one over the other. Jonathan:
+    "Yes, fix it". The points' colour legend's `labelExpr` now begins
+    `COLOR_EXP_OFF ? '' :`, so with the box ticked the bar is one colour under its
+    title and carries no labels. The heatmap's legend needs nothing, its scale
+    being linear since item 27; size and opacity have symbol legends, whose
+    labels each have a row.
+    *How it was checked:* the headless check ticks each contrast's box under each
+    of its nine variables and fails if two labels a reader can see are drawn at
+    one place; it failed for all nine colour variables before the change. In the
+    browser the labels read 0, 2, 4, 6, then nothing, then 0, 2, 4, 6 again, and
+    I looked at the ticked legend.

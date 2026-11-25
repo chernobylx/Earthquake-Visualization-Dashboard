@@ -615,8 +615,12 @@ def test_every_data_colour_uses_trimmed_magma_on_the_picked_variable():
         # `signal`, not `expr`: Vega-Lite 5.20 hands a legend title's expr to
         # Vega untranslated, and the legend then reads "null".
         # One colour scale, and one legend for it: the map's, beside the map.
+        # With the contrast off every quake is one colour and the scale puts
+        # every tick at the middle of the bar, where Vega drew the first label
+        # and the last on top of each other. The bar is left bare instead.
         wanted = {'title': {'signal': 'VAR_LABEL[COLOR_VAR]'},
-                  'labelExpr': REAL_UNITS.format('colourShift')} if name == 'map_points' else None
+                  'labelExpr': "COLOR_EXP_OFF ? '' : " + REAL_UNITS.format('colourShift')
+                  } if name == 'map_points' else None
         assert definition.get('legend', 'unset') == wanted, name
         calculated = {t.get('as'): t.get('calculate') for t in layer(load_template(), name)['transform']}
         assert 'datum[COLOR_VAR]' in calculated.get('color_value', ''), name

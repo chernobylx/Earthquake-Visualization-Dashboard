@@ -512,6 +512,43 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
       say(`colour floor: the darkest quake's brightness is ${seen[0].darkest.toFixed(1)} at 0, ${seen[0.2].darkest.toFixed(1)} at 0.2 and ${seen[0.6].darkest.toFixed(1)} at 0.6; one colour at 1`);
     }
   }
+  { // With a contrast off its scale puts every legend tick in one place. No
+    // two labels a reader can see may be drawn there, whatever the variable.
+    const overprinted = () => {
+      const hits = [];
+      for (const [title, , , , legend] of pointLegends(view)) {
+        const seen = new Map();
+        // Where each label is in the legend, not in the entry that holds it:
+        // a symbol legend's entries are groups, each with its own corner.
+        (function down(mark, ox, oy) {
+          for (const i of mark.items || []) {
+            const [x, y] = [ox + (i.x || 0), oy + (i.y || 0)];
+            if (mark.marktype === 'text' && mark.role === 'legend-label' && String(i.text ?? '').trim() && i.opacity !== 0) {
+              const at = `${Math.round(x)},${Math.round(y)}`;
+              if (seen.has(at)) hits.push(`${title}: "${seen.get(at)}" over "${i.text}"`); else seen.set(at, i.text);
+            }
+            if (mark.marktype === 'group') for (const child of i.items || []) down(child, x, y);
+          }
+        })({ marktype: 'group', items: [{ items: legend.items }] }, 0, 0);
+      }
+      return hits;
+    };
+    const legible = () => pointLegends(view).reduce((n, l) => n + texts(l[4], 'legend-label').filter(t => t.trim()).length, 0);
+    let tried = 0;
+    for (const [exp, picker] of [['SIZE_EXP', 'SIZE_VAR'], ['COLOR_EXP', 'COLOR_VAR'], ['OPACITY_EXP', 'OPACITY_VAR']]) {
+      for (const variable of spec.params.find(p => p.name === picker).bind.options) {
+        await set(view, { [picker]: variable, [`${exp}_OFF`]: false });
+        const open = legible();
+        if (overprinted().length) fail(`${picker} = ${variable}: legend labels are drawn over each other: ${overprinted().join('; ')}`);
+        await set(view, { [`${exp}_OFF`]: true });
+        if (overprinted().length) fail(`${exp}_OFF ticked by ${variable}: legend labels are drawn over each other: ${overprinted().join('; ')}`);
+        await set(view, { [`${exp}_OFF`]: false });
+        if (legible() !== open) fail(`${exp}_OFF unticked by ${variable}: the legends have ${legible()} labels, where there were ${open}`);
+        tried++;
+      }
+    }
+    say(`no legend label is drawn over another with a contrast off: ${tried} variables tried`);
+  }
   say(`contrast sliders run from 0.1 to 10 in powers of ten; with the box ticked every point has size ${flat.size}, colour ${flat.brightness}, opacity ${flat.opacity}`);
   // A legend still reads in the variable's own units: depths, not offsets.
   await set(view, { SIZE_VAR: 'depth', COLOR_VAR: 'depth', OPACITY_VAR: 'depth' });
