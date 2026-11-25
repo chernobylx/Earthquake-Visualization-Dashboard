@@ -76,6 +76,31 @@ def layer(spec, name):
     return next(n for n in nodes(spec) if n.get('name') == name)
 
 
+def lineage(spec, name):
+    """The view called `name` and every view it sits in, outermost first."""
+    def walk(node, above):
+        here = [*above, node]
+        if node.get('name') == name:
+            return here
+        for key in ('hconcat', 'vconcat', 'concat', 'layer'):
+            for child in node.get(key, []):
+                found = walk(child, here)
+                if found:
+                    return found
+        return None
+    return walk(spec, [])
+
+
+def encoding_of(spec, name):
+    """What the view called `name` encodes. Vega-Lite hands a view's encoding
+    to every layer in it, and a layer's own channel replaces the one handed down.
+    """
+    merged = {}
+    for view in lineage(spec, name):
+        merged.update(view.get('encoding', {}))
+    return merged
+
+
 def rows_of(spec):
     return spec['datasets']['eq']
 
@@ -107,6 +132,40 @@ def test_every_quake_layer_reads_the_one_shared_dataset():
         if data == {'values': [{}]}:
             continue  # one empty row to hang a line of text on
         assert data == {'name': 'eq'}, f"{unit.get('description')} reads {data}"
+
+
+def test_what_the_layers_of_a_view_share_is_written_once():
+    """JSON has no way to say "the same as above", but Vega-Lite does for the
+    layers of one view: the view's own encoding and projection go to each of
+    them. So the camera is written on the map, not on each of its four layers;
+    the heatmap's axes on the heatmap, not on both of its layers; and a
+    histogram's axes on the pair of layers that draw its bars. The layer that
+    carries a histogram's brush plots another field, so it sits beside that pair.
+
+    Bars are grey unless a layer colours them, which is the chart's config to
+    say. No axis asks for overlapping labels to be thinned: Vega-Lite does that
+    unasked on every axis here.
+    """
+    spec = load_template()
+    assert layer(spec, 'map_view')['projection'] == {
+        'type': {'expr': 'PROJECTION'}, 'rotate': {'expr': '[rotate0, rotate1, rotate2]'},
+        'scale': {'expr': 'zoom'}}
+    assert not any('projection' in unit for unit in units(spec))
+    heat = layer(spec, 'heat_view')
+    assert set(heat['encoding']) == {'x', 'x2', 'y', 'y2'}
+    for unit in heat['layer']:
+        assert not set(unit['encoding']) & {'x', 'x2', 'y', 'y2'}, unit['name']
+    for n in (1, 2, 3):
+        brush, bars = layer(spec, f'hist{n}_view')['layer']
+        assert (brush['name'], bars['name']) == (f'hist{n}_brush', f'hist{n}_bars')
+        assert set(bars['encoding']) == {'x', 'x2', 'y'}
+        assert [unit['name'] for unit in bars['layer']] == [f'hist{n}_all', f'hist{n}_filtered']
+        for unit in bars['layer']:
+            assert not set(unit.get('encoding', {})) & {'x', 'x2', 'y'}, unit['name']
+        assert 'color' not in brush['encoding']
+        assert 'encoding' not in layer(spec, f'hist{n}_all')
+    assert spec['config']['bar'] == {'color': 'grey'}
+    assert 'labelOverlap' not in json.dumps(spec)
 
 
 def test_the_template_fetches_no_quake_data_of_its_own():
@@ -728,17 +787,18 @@ def test_three_histograms_each_pick_a_variable_and_a_bin_count():
         assert brush == {'name': f'BRUSH_HIST{n}', 'select': {
             'type': 'interval', 'encodings': ['x'], 'fields': [f'hist{n}_norm']}}
         # A fixed domain: switching the variable or the bins cannot move the brush.
-        assert layer(spec, f'hist{n}_brush')['encoding']['x']['scale'] == {
+        assert encoding_of(spec, f'hist{n}_brush')['x']['scale'] == {
             'domain': [0, 1], 'nice': False}
-        assert layer(spec, f'hist{n}_all')['encoding']['color'] == {'value': 'grey'}
+        # Grey, which is what the config makes a bar that no layer colours.
+        assert 'color' not in encoding_of(spec, f'hist{n}_all')
         # The grey bars share the brush's axis, so their scale is fixed too.
-        assert layer(spec, f'hist{n}_all')['encoding']['x']['scale'] == {'domain': [0, 1], 'nice': False}
-        coloured = layer(spec, f'hist{n}_filtered')['encoding']
+        assert encoding_of(spec, f'hist{n}_all')['x']['scale'] == {'domain': [0, 1], 'nice': False}
+        coloured = encoding_of(spec, f'hist{n}_filtered')
         assert coloured['color']['field'] == 'color_value'
         assert coloured['x']['scale'] == {'domain': [0, 1], 'nice': False}
         # A time axis is labelled with dates, any other with numbers.
         for part in ('brush', 'all', 'filtered'):
-            axis = layer(spec, f'hist{n}_{part}')['encoding']['x']['axis']
+            axis = encoding_of(spec, f'hist{n}_{part}')['x']['axis']
             assert f"HIST{n} === 'time' ? utcFormat(" in axis['labelExpr']
 
 
@@ -862,7 +922,7 @@ def test_the_heatmap_picks_both_axes_and_their_bins():
         assert (bind['min'], bind['max'], bind['step']) == (1, 100, 1)
     for name in ('heat_all', 'heat_filtered'):
         unit = layer(spec, name)
-        enc = unit['encoding']
+        enc = encoding_of(spec, name)
         # Binned from 0 to 1 along each axis; drawn where the axis puts that,
         # which on a log axis is somewhere else. See the log axes' test.
         assert [enc[c]['field'] for c in ('x', 'x2', 'y', 'y2')] == [
@@ -1025,7 +1085,7 @@ def test_a_box_puts_each_heatmap_axis_on_a_log_scale():
             for edge in '01':
                 assert calculated[f'heat_{axis}a{edge}'] == (
                     f'{log} ? {lo} + datum.heat_{axis}{edge} * {reach} : datum.heat_{axis}{edge}')
-            enc = unit['encoding']
+            enc = encoding_of(spec, name)
             assert (enc[axis]['field'], enc[f'{axis}2']['field']) == (f'heat_{axis}a0', f'heat_{axis}a1')
             assert enc[axis]['scale'] == {
                 'domain': {'expr': f'{log} ? [{lo}, {lo} + {reach}] : [0, 1]'}, 'nice': False, 'clamp': True}
@@ -1135,7 +1195,7 @@ def test_a_checkbox_puts_every_histogram_on_log_counts():
     assert box['bind'] == {'input': 'checkbox', 'name': 'Log counts', 'element': '#hist1_controls'}
     for view in ('hist1', 'hist2', 'hist3'):
         for part in ('brush', 'all', 'filtered'):
-            y = layer(spec, f'{view}_{part}')['encoding']['y']
+            y = encoding_of(spec, f'{view}_{part}')['y']
             assert y['scale'] == COUNT_SCALE, f'{view}_{part}'
 
 
