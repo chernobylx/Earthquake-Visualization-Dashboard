@@ -101,6 +101,13 @@ def encoding_of(spec, name):
     return merged
 
 
+def transforms_of(spec, name):
+    """Every transform the view called `name` reads its rows through: those of
+    the views it sits in, outermost first, then its own.
+    """
+    return [t for view in lineage(spec, name) for t in view.get('transform', [])]
+
+
 def rows_of(spec):
     return spec['datasets']['eq']
 
@@ -166,6 +173,29 @@ def test_what_the_layers_of_a_view_share_is_written_once():
         assert 'encoding' not in layer(spec, f'hist{n}_all')
     assert spec['config']['bar'] == {'color': 'grey'}
     assert 'labelOverlap' not in json.dumps(spec)
+
+
+def test_what_every_view_reads_is_worked_out_once():
+    """The chart names its rows once, at the top, and every layer that draws
+    quakes inherits them from there -- the same one dataset the map brush needs
+    them all to share. Where a quake stands along each histogram's axis is
+    worked out there too: the histogram that draws it reads that, and so does
+    every layer that one of the three brushes filters.
+    """
+    spec = load_template()
+    assert spec['data'] == {'name': 'eq'}
+    assert spec['transform'] == [
+        {'calculate': f'isValid(datum[HIST{n}]) ? (datum[HIST{n}] - hist{n}Extent[0]) / hist{n}Span : NaN',
+         'as': f'hist{n}_norm'} for n in (1, 2, 3)]
+    quakes = ['map_points', 'heat_all', 'heat_filtered',
+              *(f'hist{n}_{part}' for n in (1, 2, 3) for part in ('brush', 'all', 'filtered'))]
+    for name in quakes:
+        assert all('data' not in view for view in lineage(spec, name)[1:]), name
+        own = layer(spec, name).get('transform', [])
+        assert not any(str(t.get('as')).endswith('_norm') for t in own), name
+    assert json.dumps(spec['vconcat']).count('"name": "eq"') == 0
+    for n in (1, 2, 3):
+        assert 'transform' not in layer(spec, f'hist{n}_brush')
 
 
 def test_the_template_fetches_no_quake_data_of_its_own():
@@ -498,7 +528,7 @@ def test_no_rows_is_empty(data):
 
 # `signal`, not `expr`: Vega-Lite 5.20 rejects an expr for a scheme's name and
 # passes a signal through to Vega, which takes one.
-MAGMA = {'name': {'signal': 'COLOR_SCHEME'}, 'extent': [0.2, 1]}
+RAMP = {'scheme': {'signal': 'COLOR_SCHEME'}, 'extent': [0.2, 1]}
 # A legend's ticks are labelled in the variable's own units; see the shifts.
 REAL_UNITS = "{0} ? format(datum.value + {0}, '.4~g') : datum.label"
 
@@ -511,6 +541,10 @@ def test_every_data_colour_uses_trimmed_magma_on_the_picked_variable():
     is close to the chart's #0e0435 background, and most quakes sit at the low
     end of any variable: they would all but vanish at the black end.
     """
+    # The scheme and how much of it is used: once, in the config, for every
+    # scale that runs along a ramp -- `heatmap` is the ramp a rect is given.
+    assert load_template()['config']['range'] == {'ramp': RAMP, 'heatmap': RAMP}
+    assert json.dumps(load_template()['vconcat']).count('COLOR_SCHEME') == 0
     colours = []
     for node in nodes(load_template()):
         colour = node.get('encoding', {}).get('color')
@@ -525,7 +559,7 @@ def test_every_data_colour_uses_trimmed_magma_on_the_picked_variable():
     for name, definition in colours:
         assert definition['field'] == 'color_value', name
         assert definition.get('scale') == {
-            'type': 'pow', 'exponent': {'expr': 'COLOR_EXP'}, 'scheme': MAGMA}, name
+            'type': 'pow', 'exponent': {'expr': 'COLOR_EXP'}}, name
         # `signal`, not `expr`: Vega-Lite 5.20 hands a legend title's expr to
         # Vega untranslated, and the legend then reads "null".
         # One colour scale, and one legend for it: the map's, beside the map.
@@ -764,7 +798,7 @@ HIST_LABELS = ['Time', 'Magnitude', 'Depth', 'Significance', 'Latitude', 'Longit
                'CDI', 'Felt reports', 'MMI', 'Mag sig', 'Pager sig', 'DYFI sig']
 BRUSHES = ['BRUSH_MAP', 'BRUSH_HIST1', 'BRUSH_HIST2', 'BRUSH_HIST3']
 HISTOGRAMS = ((1, 'time', 32), (2, 'mag', 10), (3, 'depth', 10))
-VISIBLE = 'datum.transformed_lat >= (PROJECTION'
+VISIBLE = 'datum.transformed_lat >= horizonLat'
 
 
 def position(transforms, predicate):
@@ -814,14 +848,43 @@ def test_every_coloured_layer_filters_by_visibility_then_all_four_brushes():
     """
     spec = load_template()
     for name in ('hist1_filtered', 'hist2_filtered', 'hist3_filtered', 'heat_filtered'):
-        ts = layer(spec, name)['transform']
-        visible = position(ts, lambda t: str(t.get('filter', '')).startswith(VISIBLE))
+        ts = transforms_of(spec, name)
+        visible = position(ts, lambda t: t.get('filter') == VISIBLE)
         norms = [position(ts, lambda t, f=f: t.get('as') == f)
                  for f in ('hist1_norm', 'hist2_norm', 'hist3_norm')]
         brushes = [position(ts, lambda t, b=b: t.get('filter') == {'param': b}) for b in BRUSHES]
-        assert visible < min(norms) and max(norms) < min(brushes), name
+        assert visible < min(brushes) and max(norms) < min(brushes), name
         aggregates = [i for i, t in enumerate(ts) if 'aggregate' in t]
         assert all(i > max(brushes) for i in aggregates), name
+
+
+def test_the_far_side_of_the_globe_is_cut_at_one_named_latitude():
+    """How far round a projection shows, as the lowest latitude -- measured
+    from the middle of the view -- that it still draws. Five layers leave out
+    what lies beyond it; the cutoff is worked out once.
+    """
+    spec = load_template()
+    params = {p['name']: p for p in spec['params']}
+    assert params['horizonLat']['expr'] == (
+        "PROJECTION === 'orthographic' ? 0 : PROJECTION === 'gnomonic' ? 30 : "
+        "PROJECTION === 'stereographic' ? -52 : -90")
+    cut = [unit['name'] for unit in units(spec) if {'filter': VISIBLE} in unit.get('transform', [])]
+    assert cut == ['map_points', 'heat_filtered', 'hist1_filtered', 'hist2_filtered', 'hist3_filtered']
+    assert json.dumps(spec).count("PROJECTION === 'gnomonic'") == 1
+
+
+def test_a_plain_axis_has_about_six_round_ticks():
+    """A step of 1, 2, 5 or 10 times a power of ten, whichever comes nearest
+    to a sixth of the range. The same arithmetic for each histogram and each
+    axis of the heatmap, each step of it under a name.
+    """
+    params = {p['name']: p for p in load_template()['params']}
+    for stem in ('hist1', 'hist2', 'hist3', 'heatX', 'heatY'):
+        base, ratio = f'{stem}TickBase', f'{stem}TickRatio'
+        assert params[base]['expr'] == f'pow(10, floor(log({stem}Span / 6) / LN10))'
+        assert params[ratio]['expr'] == f'{stem}Span / 6 / {base}'
+        assert params[f'{stem}TickStep']['expr'] == (
+            f'({ratio} < 1.5 ? 1 : {ratio} < 3.5 ? 2 : {ratio} < 7.5 ? 5 : 10) * {base}')
 
 
 def test_a_point_is_coloured_only_inside_all_four_brushes():
@@ -842,8 +905,9 @@ def test_contrast_is_measured_from_the_bottom_of_a_range_below_zero():
     # The offset is the range's bottom rounded down to its leading digit --
     # -697 to -700 -- so that the legend's round ticks stay round in real units.
     def rounded_down(floor):
-        step = f'pow(10, floor(log(abs({floor})) / LN10))'
-        return f'{floor} < 0 ? floor({floor} / {step}) * {step} : 0'
+        unit = f'{floor}Unit'
+        assert params[unit]['expr'] == f'pow(10, floor(log(abs({floor})) / LN10))'
+        return f'{floor} < 0 ? floor({floor} / {unit}) * {unit} : 0'
 
     for channel, floor, shift in (('size', 'sizeFloor', 'sizeShift'),
                                   ('opacity', 'opacityFloor', 'opacityShift')):
@@ -988,7 +1052,7 @@ def test_a_picker_chooses_what_colours_the_heatmap():
         'type': 'quantitative',
         # The points' scheme and contrast. Over the variable's whole range, not
         # the cells on screen, so a brush does not rescale the legend.
-        'scale': {'type': 'pow', 'exponent': {'expr': 'COLOR_EXP'}, 'scheme': MAGMA,
+        'scale': {'type': 'pow', 'exponent': {'expr': 'COLOR_EXP'},
                   'domain': {'expr': '[heatColourFloor - heatColourShift, heatColourCeil - heatColourShift]'}},
         'legend': {
             'title': {'signal': 'VAR_LABEL[HEAT_COLOR]'},

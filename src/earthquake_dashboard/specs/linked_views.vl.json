@@ -1,6 +1,11 @@
 {
   "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
   "data": {"name": "eq"},
+  "transform": [
+    {"calculate": "isValid(datum[HIST1]) ? (datum[HIST1] - hist1Extent[0]) / hist1Span : NaN", "as": "hist1_norm"},
+    {"calculate": "isValid(datum[HIST2]) ? (datum[HIST2] - hist2Extent[0]) / hist2Span : NaN", "as": "hist2_norm"},
+    {"calculate": "isValid(datum[HIST3]) ? (datum[HIST3] - hist3Extent[0]) / hist3Span : NaN", "as": "hist3_norm"}
+  ],
   "usermeta": {"embedOptions": {"loader": {"target": "_blank"}}},
   "background": {"expr": "CANVAS"},
   "config": {
@@ -16,6 +21,10 @@
       "tickColor": {"expr": "GRATICULE"}
     },
     "bar": {"color": "grey"},
+    "range": {
+      "ramp": {"scheme": {"signal": "COLOR_SCHEME"}, "extent": [0.2, 1]},
+      "heatmap": {"scheme": {"signal": "COLOR_SCHEME"}, "extent": [0.2, 1]}
+    },
     "legend": {"titleLimit": 112, "labelLimit": 80},
     "padding": 10,
     "font": "monospace",
@@ -83,6 +92,10 @@
     {"name": "rotate0", "expr": "rotate0_deg + rotate0_min / 60"},
     {"name": "rotate1", "expr": "rotate1_deg + rotate1_min / 60"},
     {"name": "rotate2", "expr": "rotate2_deg"},
+    {
+      "name": "horizonLat",
+      "expr": "PROJECTION === 'orthographic' ? 0 : PROJECTION === 'gnomonic' ? 30 : PROJECTION === 'stereographic' ? -52 : -90"
+    },
     {"name": "CANVAS", "value": "#09070e", "bind": {"input": "color", "name": "Canvas", "element": "#colour_controls"}},
     {"name": "WATER", "value": "#17172b", "bind": {"input": "color", "name": "Water", "element": "#colour_controls"}},
     {"name": "LAND", "value": "#3a2f4d", "bind": {"input": "color", "name": "Land", "element": "#colour_controls"}},
@@ -317,32 +330,22 @@
     {"name": "colourFloor", "expr": "extent(pluck(data('eq'), COLOR_VAR))[0] || 0"},
     {"name": "heatColourFloor", "expr": "extent(pluck(data('eq'), HEAT_COLOR))[0] || 0"},
     {"name": "heatColourCeil", "expr": "extent(pluck(data('eq'), HEAT_COLOR))[1] || 0"},
-    {
-      "name": "sizeShift",
-      "expr": "sizeFloor < 0 ? floor(sizeFloor / pow(10, floor(log(abs(sizeFloor)) / LN10))) * pow(10, floor(log(abs(sizeFloor)) / LN10)) : 0"
-    },
-    {
-      "name": "opacityShift",
-      "expr": "opacityFloor < 0 ? floor(opacityFloor / pow(10, floor(log(abs(opacityFloor)) / LN10))) * pow(10, floor(log(abs(opacityFloor)) / LN10)) : 0"
-    },
-    {
-      "name": "colourShift",
-      "expr": "colourFloor < 0 ? floor(colourFloor / pow(10, floor(log(abs(colourFloor)) / LN10))) * pow(10, floor(log(abs(colourFloor)) / LN10)) : 0"
-    },
-    {
-      "name": "heatColourShift",
-      "expr": "HEAT_COLOR === 'time' ? heatColourFloor : heatColourFloor < 0 ? floor(heatColourFloor / pow(10, floor(log(abs(heatColourFloor)) / LN10))) * pow(10, floor(log(abs(heatColourFloor)) / LN10)) : 0"
-    },
+    {"name": "sizeFloorUnit", "expr": "pow(10, floor(log(abs(sizeFloor)) / LN10))"},
+    {"name": "sizeShift", "expr": "sizeFloor < 0 ? floor(sizeFloor / sizeFloorUnit) * sizeFloorUnit : 0"},
+    {"name": "opacityFloorUnit", "expr": "pow(10, floor(log(abs(opacityFloor)) / LN10))"},
+    {"name": "opacityShift", "expr": "opacityFloor < 0 ? floor(opacityFloor / opacityFloorUnit) * opacityFloorUnit : 0"},
+    {"name": "colourFloorUnit", "expr": "pow(10, floor(log(abs(colourFloor)) / LN10))"},
+    {"name": "colourShift", "expr": "colourFloor < 0 ? floor(colourFloor / colourFloorUnit) * colourFloorUnit : 0"},
+    {"name": "heatColourFloorUnit", "expr": "pow(10, floor(log(abs(heatColourFloor)) / LN10))"},
+    {"name": "heatColourShift", "expr": "HEAT_COLOR === 'time' ? heatColourFloor : heatColourFloor < 0 ? floor(heatColourFloor / heatColourFloorUnit) * heatColourFloorUnit : 0"},
     {"name": "fillByFlag", "expr": "FILL_VAR === 'tsunami' || FILL_VAR === 'is_sig'"},
     {"name": "fillExtent", "expr": "extent(pluck(data('eq'), FILL_VAR))"},
     {"name": "fillSpan", "expr": "(fillExtent[1] - fillExtent[0]) || 1"},
     {"name": "hist1Extent", "expr": "extent(pluck(data('eq'), HIST1))"},
     {"name": "hist1Span", "expr": "(hist1Extent[1] - hist1Extent[0]) || 1"},
     {"name": "hist1TickBase", "expr": "pow(10, floor(log(hist1Span / 6) / LN10))"},
-    {
-      "name": "hist1TickStep",
-      "expr": "(hist1Span / 6 / hist1TickBase < 1.5 ? 1 : hist1Span / 6 / hist1TickBase < 3.5 ? 2 : hist1Span / 6 / hist1TickBase < 7.5 ? 5 : 10) * hist1TickBase"
-    },
+    {"name": "hist1TickRatio", "expr": "hist1Span / 6 / hist1TickBase"},
+    {"name": "hist1TickStep", "expr": "(hist1TickRatio < 1.5 ? 1 : hist1TickRatio < 3.5 ? 2 : hist1TickRatio < 7.5 ? 5 : 10) * hist1TickBase"},
     {
       "name": "hist1Ticks",
       "expr": "HIST1 === 'time' ? sequence(0, 1 + 1e-9, 0.2) : sequence((ceil(hist1Extent[0] / hist1TickStep - 1e-9) * hist1TickStep - hist1Extent[0]) / hist1Span, 1 + 1e-9, hist1TickStep / hist1Span)"
@@ -350,10 +353,8 @@
     {"name": "hist2Extent", "expr": "extent(pluck(data('eq'), HIST2))"},
     {"name": "hist2Span", "expr": "(hist2Extent[1] - hist2Extent[0]) || 1"},
     {"name": "hist2TickBase", "expr": "pow(10, floor(log(hist2Span / 6) / LN10))"},
-    {
-      "name": "hist2TickStep",
-      "expr": "(hist2Span / 6 / hist2TickBase < 1.5 ? 1 : hist2Span / 6 / hist2TickBase < 3.5 ? 2 : hist2Span / 6 / hist2TickBase < 7.5 ? 5 : 10) * hist2TickBase"
-    },
+    {"name": "hist2TickRatio", "expr": "hist2Span / 6 / hist2TickBase"},
+    {"name": "hist2TickStep", "expr": "(hist2TickRatio < 1.5 ? 1 : hist2TickRatio < 3.5 ? 2 : hist2TickRatio < 7.5 ? 5 : 10) * hist2TickBase"},
     {
       "name": "hist2Ticks",
       "expr": "HIST2 === 'time' ? sequence(0, 1 + 1e-9, 0.2) : sequence((ceil(hist2Extent[0] / hist2TickStep - 1e-9) * hist2TickStep - hist2Extent[0]) / hist2Span, 1 + 1e-9, hist2TickStep / hist2Span)"
@@ -361,10 +362,8 @@
     {"name": "hist3Extent", "expr": "extent(pluck(data('eq'), HIST3))"},
     {"name": "hist3Span", "expr": "(hist3Extent[1] - hist3Extent[0]) || 1"},
     {"name": "hist3TickBase", "expr": "pow(10, floor(log(hist3Span / 6) / LN10))"},
-    {
-      "name": "hist3TickStep",
-      "expr": "(hist3Span / 6 / hist3TickBase < 1.5 ? 1 : hist3Span / 6 / hist3TickBase < 3.5 ? 2 : hist3Span / 6 / hist3TickBase < 7.5 ? 5 : 10) * hist3TickBase"
-    },
+    {"name": "hist3TickRatio", "expr": "hist3Span / 6 / hist3TickBase"},
+    {"name": "hist3TickStep", "expr": "(hist3TickRatio < 1.5 ? 1 : hist3TickRatio < 3.5 ? 2 : hist3TickRatio < 7.5 ? 5 : 10) * hist3TickBase"},
     {
       "name": "hist3Ticks",
       "expr": "HIST3 === 'time' ? sequence(0, 1 + 1e-9, 0.2) : sequence((ceil(hist3Extent[0] / hist3TickStep - 1e-9) * hist3TickStep - hist3Extent[0]) / hist3Span, 1 + 1e-9, hist3TickStep / hist3Span)"
@@ -390,10 +389,8 @@
     },
     {"name": "heatXRound", "expr": "heatXLog && heatXRoundCount >= 3"},
     {"name": "heatXTickBase", "expr": "pow(10, floor(log(heatXSpan / 6) / LN10))"},
-    {
-      "name": "heatXTickStep",
-      "expr": "(heatXSpan / 6 / heatXTickBase < 1.5 ? 1 : heatXSpan / 6 / heatXTickBase < 3.5 ? 2 : heatXSpan / 6 / heatXTickBase < 7.5 ? 5 : 10) * heatXTickBase"
-    },
+    {"name": "heatXTickRatio", "expr": "heatXSpan / 6 / heatXTickBase"},
+    {"name": "heatXTickStep", "expr": "(heatXTickRatio < 1.5 ? 1 : heatXTickRatio < 3.5 ? 2 : heatXTickRatio < 7.5 ? 5 : 10) * heatXTickBase"},
     {
       "name": "heatXTicks",
       "expr": "HEAT_X === 'time' ? sequence(0, 1 + 1e-9, 0.2) : heatXRound ? LOG_TICKS : heatXLog ? sequence(heatXLo, heatXLo + heatXReach * (1 + 1e-9), heatXReach / 5) : sequence((ceil(heatXExtent[0] / heatXTickStep - 1e-9) * heatXTickStep - heatXExtent[0]) / heatXSpan, 1 + 1e-9, heatXTickStep / heatXSpan)"
@@ -419,10 +416,8 @@
     },
     {"name": "heatYRound", "expr": "heatYLog && heatYRoundCount >= 3"},
     {"name": "heatYTickBase", "expr": "pow(10, floor(log(heatYSpan / 6) / LN10))"},
-    {
-      "name": "heatYTickStep",
-      "expr": "(heatYSpan / 6 / heatYTickBase < 1.5 ? 1 : heatYSpan / 6 / heatYTickBase < 3.5 ? 2 : heatYSpan / 6 / heatYTickBase < 7.5 ? 5 : 10) * heatYTickBase"
-    },
+    {"name": "heatYTickRatio", "expr": "heatYSpan / 6 / heatYTickBase"},
+    {"name": "heatYTickStep", "expr": "(heatYTickRatio < 1.5 ? 1 : heatYTickRatio < 3.5 ? 2 : heatYTickRatio < 7.5 ? 5 : 10) * heatYTickBase"},
     {
       "name": "heatYTicks",
       "expr": "HEAT_Y === 'time' ? sequence(0, 1 + 1e-9, 0.2) : heatYRound ? LOG_TICKS : heatYLog ? sequence(heatYLo, heatYLo + heatYReach * (1 + 1e-9), heatYReach / 5) : sequence((ceil(heatYExtent[0] / heatYTickStep - 1e-9) * heatYTickStep - heatYExtent[0]) / heatYSpan, 1 + 1e-9, heatYTickStep / heatYSpan)"
@@ -499,30 +494,15 @@
             {
               "description": "Scatterplot",
               "name": "map_points",
-              "data": {"name": "eq"},
               "transform": [
                 {
                   "calculate": "asin(clamp(sin(datum.lat * PI / 180) * sin(-rotate1 * PI / 180) + cos(datum.lat * PI / 180) * cos(-rotate1 * PI / 180) * cos((datum.lon + rotate0) * PI / 180), -1, 1)) * 180 / PI",
                   "as": "transformed_lat"
                 },
-                {
-                  "filter": "datum.transformed_lat >= (PROJECTION === 'orthographic' ? 0 : (PROJECTION === 'gnomonic' ? 30 : (PROJECTION === 'stereographic' ? -52 : -90)))"
-                },
+                {"filter": "datum.transformed_lat >= horizonLat"},
                 {
                   "calculate": "utcFormat(toDate(datum.time), '%Y-%m-%d %H:%M:%S') + ' UTC'",
                   "as": "_utc_time"
-                },
-                {
-                  "calculate": "isValid(datum[HIST1]) ? (datum[HIST1] - hist1Extent[0]) / hist1Span : NaN",
-                  "as": "hist1_norm"
-                },
-                {
-                  "calculate": "isValid(datum[HIST2]) ? (datum[HIST2] - hist2Extent[0]) / hist2Span : NaN",
-                  "as": "hist2_norm"
-                },
-                {
-                  "calculate": "isValid(datum[HIST3]) ? (datum[HIST3] - hist3Extent[0]) / hist3Span : NaN",
-                  "as": "hist3_norm"
                 },
                 {
                   "calculate": "(isValid(datum[SIZE_VAR]) ? datum[SIZE_VAR] : sizeFloor) - sizeShift",
@@ -577,7 +557,7 @@
                     },
                     "field": "color_value",
                     "type": "quantitative",
-                    "scale": {"type": "pow", "exponent": {"expr": "COLOR_EXP"}, "scheme": {"name": {"signal": "COLOR_SCHEME"}, "extent": [0.2, 1]}},
+                    "scale": {"type": "pow", "exponent": {"expr": "COLOR_EXP"}},
                     "legend": {"title": {"signal": "VAR_LABEL[COLOR_VAR]"}, "labelExpr": "colourShift ? format(datum.value + colourShift, '.4~g') : datum.label"}
                   },
                   "value": "grey"
@@ -595,7 +575,7 @@
                     },
                     "field": "color_value",
                     "type": "quantitative",
-                    "scale": {"type": "pow", "exponent": {"expr": "COLOR_EXP"}, "scheme": {"name": {"signal": "COLOR_SCHEME"}, "extent": [0.2, 1]}},
+                    "scale": {"type": "pow", "exponent": {"expr": "COLOR_EXP"}},
                     "legend": null
                   },
                   "value": "grey"
@@ -686,7 +666,6 @@
             {
               "description": "heatmap static",
               "name": "heat_all",
-              "data": {"name": "eq"},
               "transform": [
                 {
                   "calculate": "isValid(datum[HEAT_X]) ? ((heatXLog ? (datum[HEAT_X] < 0 ? -1 : 1) * log(1 + abs(datum[HEAT_X])) : datum[HEAT_X]) - heatXLo) / heatXReach : NaN",
@@ -743,27 +722,12 @@
             {
               "description": "heatmap filtered",
               "name": "heat_filtered",
-              "data": {"name": "eq"},
               "transform": [
                 {
                   "calculate": "asin(clamp(sin(datum.lat * PI / 180) * sin(-rotate1 * PI / 180) + cos(datum.lat * PI / 180) * cos(-rotate1 * PI / 180) * cos((datum.lon + rotate0) * PI / 180), -1, 1)) * 180 / PI",
                   "as": "transformed_lat"
                 },
-                {
-                  "filter": "datum.transformed_lat >= (PROJECTION === 'orthographic' ? 0 : (PROJECTION === 'gnomonic' ? 30 : (PROJECTION === 'stereographic' ? -52 : -90)))"
-                },
-                {
-                  "calculate": "isValid(datum[HIST1]) ? (datum[HIST1] - hist1Extent[0]) / hist1Span : NaN",
-                  "as": "hist1_norm"
-                },
-                {
-                  "calculate": "isValid(datum[HIST2]) ? (datum[HIST2] - hist2Extent[0]) / hist2Span : NaN",
-                  "as": "hist2_norm"
-                },
-                {
-                  "calculate": "isValid(datum[HIST3]) ? (datum[HIST3] - hist3Extent[0]) / hist3Span : NaN",
-                  "as": "hist3_norm"
-                },
+                {"filter": "datum.transformed_lat >= horizonLat"},
                 {"filter": {"param": "BRUSH_MAP"}},
                 {"filter": {"param": "BRUSH_HIST1"}},
                 {"filter": {"param": "BRUSH_HIST2"}},
@@ -828,7 +792,6 @@
                   "scale": {
                     "type": "pow",
                     "exponent": {"expr": "COLOR_EXP"},
-                    "scheme": {"name": {"signal": "COLOR_SCHEME"}, "extent": [0.2, 1]},
                     "domain": {"expr": "[heatColourFloor - heatColourShift, heatColourCeil - heatColourShift]"}
                   },
                   "legend": {
@@ -865,13 +828,6 @@
             {
               "description": "Histogram 1 Invisible",
               "name": "hist1_brush",
-              "data": {"name": "eq"},
-              "transform": [
-                {
-                  "calculate": "isValid(datum[HIST1]) ? (datum[HIST1] - hist1Extent[0]) / hist1Span : NaN",
-                  "as": "hist1_norm"
-                }
-              ],
               "params": [
                 {
                   "name": "BRUSH_HIST1",
@@ -931,12 +887,7 @@
                 {
                   "description": "Histogram 1 Static",
                   "name": "hist1_all",
-                  "data": {"name": "eq"},
                   "transform": [
-                    {
-                      "calculate": "isValid(datum[HIST1]) ? (datum[HIST1] - hist1Extent[0]) / hist1Span : NaN",
-                      "as": "hist1_norm"
-                    },
                     {"filter": "isValid(datum.hist1_norm)"},
                     {
                       "calculate": "min(floor(datum.hist1_norm * hist1_bins), hist1_bins - 1) / hist1_bins",
@@ -949,27 +900,12 @@
                 {
                   "description": "Histogram 1 Filtered",
                   "name": "hist1_filtered",
-                  "data": {"name": "eq"},
                   "transform": [
                     {
                       "calculate": "asin(clamp(sin(datum.lat * PI / 180) * sin(-rotate1 * PI / 180) + cos(datum.lat * PI / 180) * cos(-rotate1 * PI / 180) * cos((datum.lon + rotate0) * PI / 180), -1, 1)) * 180 / PI",
                       "as": "transformed_lat"
                     },
-                    {
-                      "filter": "datum.transformed_lat >= (PROJECTION === 'orthographic' ? 0 : (PROJECTION === 'gnomonic' ? 30 : (PROJECTION === 'stereographic' ? -52 : -90)))"
-                    },
-                    {
-                      "calculate": "isValid(datum[HIST1]) ? (datum[HIST1] - hist1Extent[0]) / hist1Span : NaN",
-                      "as": "hist1_norm"
-                    },
-                    {
-                      "calculate": "isValid(datum[HIST2]) ? (datum[HIST2] - hist2Extent[0]) / hist2Span : NaN",
-                      "as": "hist2_norm"
-                    },
-                    {
-                      "calculate": "isValid(datum[HIST3]) ? (datum[HIST3] - hist3Extent[0]) / hist3Span : NaN",
-                      "as": "hist3_norm"
-                    },
+                    {"filter": "datum.transformed_lat >= horizonLat"},
                     {"filter": {"param": "BRUSH_MAP"}},
                     {"filter": {"param": "BRUSH_HIST1"}},
                     {"filter": {"param": "BRUSH_HIST2"}},
@@ -987,7 +923,7 @@
                     "color": {
                       "field": "color_value",
                       "type": "quantitative",
-                      "scale": {"type": "pow", "exponent": {"expr": "COLOR_EXP"}, "scheme": {"name": {"signal": "COLOR_SCHEME"}, "extent": [0.2, 1]}},
+                      "scale": {"type": "pow", "exponent": {"expr": "COLOR_EXP"}},
                       "legend": null
                     }
                   }
@@ -1005,13 +941,6 @@
             {
               "description": "Histogram 2 Invisible",
               "name": "hist2_brush",
-              "data": {"name": "eq"},
-              "transform": [
-                {
-                  "calculate": "isValid(datum[HIST2]) ? (datum[HIST2] - hist2Extent[0]) / hist2Span : NaN",
-                  "as": "hist2_norm"
-                }
-              ],
               "params": [
                 {
                   "name": "BRUSH_HIST2",
@@ -1071,12 +1000,7 @@
                 {
                   "description": "Histogram 2 Static",
                   "name": "hist2_all",
-                  "data": {"name": "eq"},
                   "transform": [
-                    {
-                      "calculate": "isValid(datum[HIST2]) ? (datum[HIST2] - hist2Extent[0]) / hist2Span : NaN",
-                      "as": "hist2_norm"
-                    },
                     {"filter": "isValid(datum.hist2_norm)"},
                     {
                       "calculate": "min(floor(datum.hist2_norm * hist2_bins), hist2_bins - 1) / hist2_bins",
@@ -1089,27 +1013,12 @@
                 {
                   "description": "Histogram 2 Filtered",
                   "name": "hist2_filtered",
-                  "data": {"name": "eq"},
                   "transform": [
                     {
                       "calculate": "asin(clamp(sin(datum.lat * PI / 180) * sin(-rotate1 * PI / 180) + cos(datum.lat * PI / 180) * cos(-rotate1 * PI / 180) * cos((datum.lon + rotate0) * PI / 180), -1, 1)) * 180 / PI",
                       "as": "transformed_lat"
                     },
-                    {
-                      "filter": "datum.transformed_lat >= (PROJECTION === 'orthographic' ? 0 : (PROJECTION === 'gnomonic' ? 30 : (PROJECTION === 'stereographic' ? -52 : -90)))"
-                    },
-                    {
-                      "calculate": "isValid(datum[HIST1]) ? (datum[HIST1] - hist1Extent[0]) / hist1Span : NaN",
-                      "as": "hist1_norm"
-                    },
-                    {
-                      "calculate": "isValid(datum[HIST2]) ? (datum[HIST2] - hist2Extent[0]) / hist2Span : NaN",
-                      "as": "hist2_norm"
-                    },
-                    {
-                      "calculate": "isValid(datum[HIST3]) ? (datum[HIST3] - hist3Extent[0]) / hist3Span : NaN",
-                      "as": "hist3_norm"
-                    },
+                    {"filter": "datum.transformed_lat >= horizonLat"},
                     {"filter": {"param": "BRUSH_MAP"}},
                     {"filter": {"param": "BRUSH_HIST1"}},
                     {"filter": {"param": "BRUSH_HIST2"}},
@@ -1127,7 +1036,7 @@
                     "color": {
                       "field": "color_value",
                       "type": "quantitative",
-                      "scale": {"type": "pow", "exponent": {"expr": "COLOR_EXP"}, "scheme": {"name": {"signal": "COLOR_SCHEME"}, "extent": [0.2, 1]}},
+                      "scale": {"type": "pow", "exponent": {"expr": "COLOR_EXP"}},
                       "legend": null
                     }
                   }
@@ -1145,13 +1054,6 @@
             {
               "description": "Histogram 3 Invisible",
               "name": "hist3_brush",
-              "data": {"name": "eq"},
-              "transform": [
-                {
-                  "calculate": "isValid(datum[HIST3]) ? (datum[HIST3] - hist3Extent[0]) / hist3Span : NaN",
-                  "as": "hist3_norm"
-                }
-              ],
               "params": [
                 {
                   "name": "BRUSH_HIST3",
@@ -1211,12 +1113,7 @@
                 {
                   "description": "Histogram 3 Static",
                   "name": "hist3_all",
-                  "data": {"name": "eq"},
                   "transform": [
-                    {
-                      "calculate": "isValid(datum[HIST3]) ? (datum[HIST3] - hist3Extent[0]) / hist3Span : NaN",
-                      "as": "hist3_norm"
-                    },
                     {"filter": "isValid(datum.hist3_norm)"},
                     {
                       "calculate": "min(floor(datum.hist3_norm * hist3_bins), hist3_bins - 1) / hist3_bins",
@@ -1229,27 +1126,12 @@
                 {
                   "description": "Histogram 3 Filtered",
                   "name": "hist3_filtered",
-                  "data": {"name": "eq"},
                   "transform": [
                     {
                       "calculate": "asin(clamp(sin(datum.lat * PI / 180) * sin(-rotate1 * PI / 180) + cos(datum.lat * PI / 180) * cos(-rotate1 * PI / 180) * cos((datum.lon + rotate0) * PI / 180), -1, 1)) * 180 / PI",
                       "as": "transformed_lat"
                     },
-                    {
-                      "filter": "datum.transformed_lat >= (PROJECTION === 'orthographic' ? 0 : (PROJECTION === 'gnomonic' ? 30 : (PROJECTION === 'stereographic' ? -52 : -90)))"
-                    },
-                    {
-                      "calculate": "isValid(datum[HIST1]) ? (datum[HIST1] - hist1Extent[0]) / hist1Span : NaN",
-                      "as": "hist1_norm"
-                    },
-                    {
-                      "calculate": "isValid(datum[HIST2]) ? (datum[HIST2] - hist2Extent[0]) / hist2Span : NaN",
-                      "as": "hist2_norm"
-                    },
-                    {
-                      "calculate": "isValid(datum[HIST3]) ? (datum[HIST3] - hist3Extent[0]) / hist3Span : NaN",
-                      "as": "hist3_norm"
-                    },
+                    {"filter": "datum.transformed_lat >= horizonLat"},
                     {"filter": {"param": "BRUSH_MAP"}},
                     {"filter": {"param": "BRUSH_HIST1"}},
                     {"filter": {"param": "BRUSH_HIST2"}},
@@ -1267,7 +1149,7 @@
                     "color": {
                       "field": "color_value",
                       "type": "quantitative",
-                      "scale": {"type": "pow", "exponent": {"expr": "COLOR_EXP"}, "scheme": {"name": {"signal": "COLOR_SCHEME"}, "extent": [0.2, 1]}},
+                      "scale": {"type": "pow", "exponent": {"expr": "COLOR_EXP"}},
                       "legend": null
                     }
                   }
