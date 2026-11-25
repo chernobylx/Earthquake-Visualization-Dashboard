@@ -423,3 +423,19 @@ above where they differ.
     10.6 before, 19 at the largest); at 0.01 the weakest quakes would have opened as
     2 px dots. What does change: the size legend starts at the lowest value rather
     than 0, and a quake twice the magnitude is no longer drawn at twice the area.
+19. **Bins by the Freedman-Diaconis rule.** Jonathan: "When chart is loaded, set the
+    number of bins in each histogram by the Freedman-Diaconis Rule." A bin is
+    2 x IQR / n^(1/3) wide and there are as many as span the values, from 1 to the
+    slider's 100. Python works it out in `spec_from_rows()`, for the rows and the
+    variable each histogram shows, because a bound param cannot also be an expression
+    and a Vega expression has no quartiles. *My calls:* "loaded" is every spec the
+    server sends -- a new query, a table filter, a new window width -- but a slider
+    moved by hand is kept. The spec carries the rule's count twice, in the slider and
+    in an unbound param beside it (`hist1_rule`...), which the chart reports back;
+    while the two agree the slider has not been moved. So changing a histogram's
+    variable does not re-bin it at once, only at the next spec. Quartiles are
+    interpolated linearly. Where the IQR is 0 (most quakes have a `cdi`, `mmi` and
+    `pager_sig` of 0) the rule has no answer and Sturges' rule, ceil(log2 n) + 1,
+    stands in. The heatmap's bins are not touched. On the default month the three
+    open at 15, 18 and 98 bins. `docs/check_bins.mjs` checks the round trip in a
+    browser.

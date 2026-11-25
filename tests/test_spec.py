@@ -19,6 +19,7 @@ from earthquake_dashboard.spec import (
     KEPT_COLUMNS,
     OBSERVED_SIGNALS,
     build_spec,
+    freedman_diaconis_bins,
     load_template,
     plot_widths,
     refresh,
@@ -144,6 +145,113 @@ def test_every_bound_param_survives_a_refresh():
     built = {p['name']: p for p in build_spec(make_frame(), controls=controls)['params']}
     for name, value in controls.items():
         assert built[name]['value'] == value, name
+
+
+# --- how many bins a histogram opens with --------------------------------------
+
+def test_the_freedman_diaconis_rule_counts_bins():
+    """A bin as wide as twice the middle half of the values, over the cube root
+    of how many there are; and as many bins as it takes to span them all. The
+    quartiles are interpolated linearly, as numpy and pandas do by default.
+    """
+    # 1..8: quartiles 2.75 and 6.25, so 2 * 3.5 / 2 = 3.5 wide; 7 / 3.5 = 2.
+    assert freedman_diaconis_bins([1, 2, 3, 4, 5, 6, 7, 8]) == 2
+    # 0..63: quartiles 15.75 and 47.25, so 2 * 31.5 / 4 = 15.75 wide; 63 / 15.75 = 4.
+    assert freedman_diaconis_bins(list(range(64))) == 4
+    # ...and 4, not 5 by a rounding error in the cube root or the division.
+    assert freedman_diaconis_bins([v / 7 for v in range(64)]) == 4
+    # A part of a bin is a bin: 0..99 is 99 / (2 * 49.5 / 100 ** (1 / 3)) = 4.64.
+    assert freedman_diaconis_bins(list(range(100))) == 5
+    # Which way the numbers run is all one: depth is handed over negative.
+    assert freedman_diaconis_bins([-v for v in range(100)]) == 5
+    assert type(freedman_diaconis_bins(list(range(100)))) is int
+
+
+def test_the_rule_reads_only_the_values_that_are_there():
+    nan = float('nan')
+    assert freedman_diaconis_bins([1, None, 2, 3, nan, 4, 5, 6, None, 7, 8]) == 2
+
+
+def test_the_rule_keeps_to_what_the_slider_can_show():
+    """One far quake stretches the span without widening the bins, and the
+    slider stops at 100."""
+    assert freedman_diaconis_bins([*range(1000), 10 ** 6]) == 100
+    assert freedman_diaconis_bins([*range(1000), 10 ** 6], high=40) == 40
+    assert freedman_diaconis_bins([1, 2, 3, 4, 5, 6, 7, 8], low=3) == 3
+
+
+def test_where_the_rule_has_no_answer_sturges_does():
+    """Half the values alike or more, and the middle half has no width to
+    divide by: most quakes have a `cdi`, an `mmi` and a `pager_sig` of 0. Then
+    it is Sturges' rule, one more than the base-2 logarithm of the count.
+    """
+    assert freedman_diaconis_bins([0] * 90 + list(range(1, 11))) == 8   # ceil(log2(100)) + 1
+    assert freedman_diaconis_bins([5.0, 5.0, 5.0, 5.0]) == 3            # no span at all
+    assert freedman_diaconis_bins([4.2]) == 1
+    assert freedman_diaconis_bins([]) == 1
+    assert freedman_diaconis_bins([None, float('nan')]) == 1
+
+
+def spread_frame(n: int = 64) -> pd.DataFrame:
+    """`n` quakes whose time, magnitude and depth each step evenly, so the rule
+    gives the same count for all three: 4 for 64 of them, 5 for 100."""
+    frame = pd.concat([make_frame().iloc[[0]]] * n, ignore_index=True)
+    frame['time'] = pd.to_datetime(pd.date_range('2026-09-01', periods=n, freq='1h'), utc=True)
+    frame['mag'] = [2 + i / 16 for i in range(n)]
+    frame['depth'] = [float(i * 3) for i in range(n)]
+    frame['sig'] = [0] * (n - 4) + [100, 200, 300, 400]
+    return frame
+
+
+HIST_BINS = ('hist1_bins', 'hist2_bins', 'hist3_bins')
+HIST_RULES = ('hist1_rule', 'hist2_rule', 'hist3_rule')
+
+
+def test_a_chart_opens_with_the_rule_s_bins():
+    """Each histogram's bin slider starts where the rule puts it for the
+    variable that histogram shows, and the spec says so in a param beside it.
+    """
+    template = {p['name']: p for p in load_template()['params']}
+    for rule in HIST_RULES:
+        assert 'bind' not in template[rule]
+    params = {p['name']: p for p in build_spec(spread_frame())['params']}
+    for bins, rule in zip(HIST_BINS, HIST_RULES, strict=True):
+        assert params[bins]['value'] == 4, bins
+        assert type(params[bins]['value']) is int
+        assert params[rule]['value'] == 4, rule
+    # By the variable each shows. Most of these have a `sig` of 0: Sturges, 7.
+    params = {p['name']: p for p in build_spec(spread_frame(), controls={'HIST2': 'sig'})['params']}
+    assert [params[b]['value'] for b in HIST_BINS] == [4, 7, 4]
+    assert [params[r]['value'] for r in HIST_RULES] == [4, 7, 4]
+
+
+def test_the_rule_gives_way_to_a_slider_that_was_moved():
+    """The chart reports each slider and what the rule had set it to. While the
+    two agree nobody has moved it, and a chart built from new rows gets the
+    rule's count for those rows. Once they differ the slider is the user's,
+    and it is carried over like any other control.
+    """
+    untouched = {'hist1_bins': 4, 'hist1_rule': 4, 'hist2_bins': 4, 'hist2_rule': 4,
+                 'hist3_bins': 4, 'hist3_rule': 4}
+    params = {p['name']: p for p in build_spec(spread_frame(100), controls=untouched)['params']}
+    assert [params[b]['value'] for b in HIST_BINS] == [5, 5, 5]
+    assert [params[r]['value'] for r in HIST_RULES] == [5, 5, 5]
+
+    moved = {**untouched, 'hist2_bins': 40}
+    params = {p['name']: p for p in build_spec(spread_frame(100), controls=moved)['params']}
+    assert [params[b]['value'] for b in HIST_BINS] == [5, 40, 5]
+    # What the rule says is still reported, so the slider stays the user's.
+    assert [params[r]['value'] for r in HIST_RULES] == [5, 5, 5]
+
+    # A picker changed and its slider left alone: the next chart fits the new variable.
+    switched = {**untouched, 'HIST3': 'sig'}
+    params = {p['name']: p for p in build_spec(spread_frame(), controls=switched)['params']}
+    assert [params[b]['value'] for b in HIST_BINS] == [4, 4, 7]
+
+
+def test_the_chart_reports_what_the_rule_set():
+    assert set(HIST_RULES) < set(OBSERVED_SIGNALS)
+    assert not set(HIST_RULES) & set(BOUND_PARAMS)
 
 
 def test_the_unused_variable_param_is_gone():

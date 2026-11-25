@@ -533,7 +533,23 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   if (bySig[0].fillOpacity !== 0 || bySig.at(-1).fillOpacity !== 1) fail(`the fill opens from ${bySig[0].fillOpacity} to ${bySig.at(-1).fillOpacity}, not 0 to 1 by significance`);
   const shapes = new Set(points.map(p => `${p.datum.alert} ${p.shape}`));
   if (shapes.size !== 4) fail(`the chart opens with shapes ${[...shapes].join(', ')}, not one to an alert level`);
-  say(`as it opens: ${points.length} quakes, ${grey.length} grey for want of an MMI, ${hues.size} colours from ${ranked[0].fill} to ${ranked.at(-1).fill}; ${[...shapes].join(', ')}`);
+  // Each histogram opens with as many bins as the Freedman-Diaconis rule
+  // gives its variable: bins 2 * IQR / n^(1/3) wide across the whole span.
+  // Worked out again here, so that this does not take Python's word for it.
+  const rule = variable => {
+    const v = spec.datasets.eq.map(r => r[variable]).filter(x => x != null).sort((a, b) => a - b), n = v.length;
+    const q = p => { const h = (n - 1) * p, lo = Math.floor(h); return v[lo] + (h - lo) * (v[Math.min(lo + 1, n - 1)] - v[lo]); };
+    return Math.min(100, Math.max(1, Math.ceil((v[n - 1] - v[0]) / (2 * (q(0.75) - q(0.25)) / Math.cbrt(n)) - 1e-9)));
+  };
+  const opened = [];
+  for (const n of [1, 2, 3]) {
+    const variable = view.signal(`HIST${n}`), want = rule(variable), bars = items(view, `hist${n}_all`).length;
+    if (view.signal(`hist${n}_bins`) !== want || view.signal(`hist${n}_rule`) !== want)
+      fail(`histogram ${n} opens with ${view.signal(`hist${n}_bins`)} ${variable} bins (reported as ${view.signal(`hist${n}_rule`)}); the rule gives ${want}`);
+    if (!(bars > 0 && bars <= want)) fail(`histogram ${n} opens with ${bars} bars in ${want} bins`);
+    opened.push(`${variable} ${want}`);
+  }
+  say(`as it opens: ${points.length} quakes, ${grey.length} grey for want of an MMI, ${hues.size} colours from ${ranked[0].fill} to ${ranked.at(-1).fill}; ${[...shapes].join(', ')}; bins by the rule: ${opened.join(', ')}`);
 }
 
 { // The shape picker: a point's shape says whether a tsunami followed, what
@@ -914,9 +930,10 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   // The time histogram spans the quakes, not the whole days they fall in.
   const [from, to] = view.signal('hist1Extent').map(d => +d);
   const bars = items(view, 'hist1_all').length;
-  say(`one-day query: time axis spans ${((to - from) / 3600e3).toFixed(1)} h, ${bars} of 32 bars drawn`);
+  const drawn = view.signal('hist1_bins');
+  say(`one-day query: time axis spans ${((to - from) / 3600e3).toFixed(1)} h, ${bars} of ${drawn} bars drawn`);
   if (to - from > 25 * 3600e3) fail(`a one-day query drew a time axis ${((to - from) / 3600e3).toFixed(0)} hours long`);
-  if (bars < 30) fail(`a one-day query filled ${bars} of 32 time bars`);
+  if (bars < drawn - 2) fail(`a one-day query filled ${bars} of ${drawn} time bars`);
 }
 
 // A query of one quake: every variable has no range at all.

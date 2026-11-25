@@ -214,6 +214,7 @@
       "value": 32,
       "bind": {"input": "range", "name": "Bins", "min": 1, "max": 100, "step": 1, "element": "#hist1_controls"}
     },
+    {"name": "hist1_rule", "value": 32},
     {"name": "LOG_COUNTS", "value": true, "bind": {"input": "checkbox", "name": "Log counts", "element": "#hist1_controls"}},
     {
       "name": "HIST2",
@@ -231,6 +232,7 @@
       "value": 10,
       "bind": {"input": "range", "name": "Bins", "min": 1, "max": 100, "step": 1, "element": "#hist2_controls"}
     },
+    {"name": "hist2_rule", "value": 10},
     {
       "name": "HIST3",
       "value": "depth",
@@ -247,6 +249,7 @@
       "value": 10,
       "bind": {"input": "range", "name": "Bins", "min": 1, "max": 100, "step": 1, "element": "#hist3_controls"}
     },
+    {"name": "hist3_rule", "value": 10},
     {
       "name": "HEAT_X",
       "value": "time",

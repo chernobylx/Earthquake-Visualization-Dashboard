@@ -3,8 +3,9 @@
 The chart lives in specs/linked_views.vl.json, not in Python. Its controls --
 the camera, the colours, what each view plots and how finely it bins -- are
 bound params, so moving one redraws the chart in the browser with no round trip
-to the server. The one thing Python still has to do is put the query's rows
-into it.
+to the server. Python puts the query's rows into it, and starts each
+histogram's bin slider where the Freedman-Diaconis rule puts it for those rows,
+which takes quartiles a Vega expression cannot work out.
 
 Dash sends the result to dash-vega-components, which tears the whole view
 down and builds a new one whenever its spec differs at all. A new spec is
@@ -16,10 +17,13 @@ differ the moment a slider has been touched, and a table sort would rebuild.
 import copy
 import hashlib
 import json
+import math
+from collections.abc import Iterable
 from functools import lru_cache
 from pathlib import Path
 from typing import NamedTuple
 
+import numpy as np
 import pandas as pd
 
 # Next to this module, so the path holds both in the installed package and in
@@ -51,9 +55,17 @@ def load_template() -> dict:
 BOUND_PARAMS: tuple[str, ...] = tuple(
     p['name'] for p in load_template()['params'] if 'bind' in p)
 
-# What the page asks the chart to report: the controls, and the width the plots
-# were drawn at, which it compares with the drawn chart to fit the next one.
-OBSERVED_SIGNALS: tuple[str, ...] = (*BOUND_PARAMS, 'PLOT_WIDTH')
+# Each histogram: its picker, its bin slider, and the param that says how many
+# bins the rule gave the chart on screen. A slider that still agrees with that
+# param has not been moved by hand.
+HISTOGRAMS: tuple[tuple[str, str, str], ...] = tuple(
+    (f'HIST{n}', f'hist{n}_bins', f'hist{n}_rule') for n in (1, 2, 3))
+
+# What the page asks the chart to report: the controls, what the rule set each
+# histogram's bins to, and the width the plots were drawn at, which it compares
+# with the drawn chart to fit the next one.
+OBSERVED_SIGNALS: tuple[str, ...] = (
+    *BOUND_PARAMS, *(rule for _, _, rule in HISTOGRAMS), 'PLOT_WIDTH')
 
 # The views that carry a width: the map and the heatmap, which share the top
 # row, and the histograms under them, which share one of their own.
@@ -135,6 +147,32 @@ def chart_rows(df: pd.DataFrame | None) -> list[dict] | None:
     return df.to_dict('records')
 
 
+def freedman_diaconis_bins(values: Iterable, low: int = 1, high: int = 100) -> int:
+    """How many bins of equal width to draw `values` in, from `low` to `high`.
+
+    The Freedman-Diaconis rule: a bin is 2 * IQR / n^(1/3) wide, and there are
+    as many as it takes to reach from the lowest value to the highest. The
+    quartiles are interpolated linearly, numpy's default. Missing values are
+    left out.
+
+    Where half the values or more are alike the IQR is 0 and the rule has no
+    answer; then it is Sturges' rule, ceil(log2(n)) + 1.
+    """
+    numbers = pd.to_numeric(pd.Series(list(values), dtype=object), errors='coerce')
+    numbers = numbers.dropna().to_numpy(dtype='float64')
+    if numbers.size == 0:
+        return low
+    q1, q3 = np.quantile(numbers, [0.25, 0.75])
+    span = float(numbers.max() - numbers.min())
+    width = 2 * float(q3 - q1) / float(np.cbrt(numbers.size))
+    if width > 0 and span > 0:
+        # A hair under, so that a span of exactly four widths is four bins.
+        bins = math.ceil(span / width - 1e-9)
+    else:
+        bins = math.ceil(math.log2(numbers.size)) + 1
+    return int(min(high, max(low, bins)))
+
+
 def spec_from_rows(rows: list[dict], controls: dict | None = None,
                    plot_width=None) -> dict:
     """The template with `rows` inlined as the `eq` dataset.
@@ -142,6 +180,13 @@ def spec_from_rows(rows: list[dict], controls: dict | None = None,
     `controls` is dash-vega-components' signalData: any BOUND_PARAMS value in
     it becomes that param's starting value, so a rebuilt view opens with every
     control where the user left it.
+
+    A histogram's bin slider is the exception until it is moved. It starts
+    where freedman_diaconis_bins() puts it for these rows and the variable that
+    histogram shows, and the count is written beside it in a param the chart
+    reports back. While the slider and that param agree, nobody has moved it,
+    and the next chart gets the rule's count again; once they differ it is
+    carried over like any other control.
 
     `plot_width` is the room the page measured for the plots; see
     plot_widths(). Vega-Lite cannot size a concatenated chart to its container,
@@ -165,6 +210,13 @@ def spec_from_rows(rows: list[dict], controls: dict | None = None,
             param['value'] = copy.deepcopy(value)
         elif param['name'] == 'PLOT_WIDTH':
             param['value'] = left + heat
+    params = {param['name']: param for param in spec['params']}
+    for picker, slider, rule in HISTOGRAMS:
+        variable, bind = params[picker]['value'], params[slider]['bind']
+        bins = freedman_diaconis_bins((row.get(variable) for row in rows), bind['min'], bind['max'])
+        if controls.get(slider) is None or controls.get(slider) == controls.get(rule):
+            params[slider]['value'] = bins
+        params[rule]['value'] = bins
     return spec
 
 

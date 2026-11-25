@@ -107,7 +107,11 @@ either kind: by `tsunami` or `is_sig` a point is filled where it is true and an 
 in the same colour where it is false; by a numeric field every point keeps its outline
 and its fill runs from clear at the field's lowest value to solid at its highest. The points' size, colour,
 shape and opacity legends are stacked beside the map. A histogram's brush keeps its place when you change its
-variable or its bin count. The map says how many earthquakes the filtered table holds,
+variable or its bin count. Each histogram opens with the number of bins the
+[Freedman–Diaconis rule](https://en.wikipedia.org/wiki/Freedman%E2%80%93Diaconis_rule)
+gives its variable, 100 at most: bins twice the interquartile range over the cube root
+of the count wide. A new query or a table filter sets them again, except on a slider
+you have moved. The map says how many earthquakes the filtered table holds,
 and a heatmap cell names its ranges, its count and its colour's statistic on hover.
 
 The chart is drawn as wide as the table, and its histograms as wide as the room left
@@ -283,6 +287,7 @@ exercised directly by the test suite, without standing up a server.
 | `docs/cdp.mjs` | The DevTools Protocol client both figure scripts share |
 | `docs/check_linked_views.mjs` | Runs the Dash chart's spec headlessly under the Vega versions it ships to, and fails if a control or a brush stops working |
 | `docs/check_layout.mjs` | Loads the running app in headless Chrome and fails if a group of controls laid over the chart covers another, covers a plot, or leaves the chart |
+| `docs/check_bins.mjs` | Loads the running app in headless Chrome and fails if a histogram does not open with the Freedman–Diaconis rule's bins, or a bin slider moved by hand is not kept through a redraw |
 | `scripts/bundle_plotly.py` | Flattens the package into a Plotly Cloud upload bundle (`pixi run bundle`) |
 | `scripts/embed_layout.py` | Re-embeds the marimo grid layout into the notebook (`pixi run layout`) |
 | `pixi.toml` / `pyproject.toml` | Environment, packaging, and tool configuration |
