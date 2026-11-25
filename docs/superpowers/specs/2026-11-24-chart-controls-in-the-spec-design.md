@@ -305,8 +305,14 @@ above where they differ.
    sliders ran backwards. Each channel's values are therefore counted from the bottom
    of the variable's range when that is below zero, rounded down to its leading digit
    so legend ticks stay round, and each legend adds the offset back. Positive
-   variables are untouched. The exponent also stops a thousandth above zero, where a
-   pow scale would otherwise collapse to the middle of its range.
+   variables are untouched.
+   **A contrast of zero draws every point alike.** The exponent is the slider's own
+   value, zero included, and a pow scale with an exponent of 0 draws everything at the
+   middle of its range: half the largest size, the scheme's middle colour, opacity
+   0.505. The points jump there from where 0.1 left them. For a while the exponent
+   stopped a thousandth above zero to avoid that jump; Jonathan chose the uniformity
+   over the smooth last step. The offset above is what keeps zero uniform for a
+   variable below zero, whose values a pow scale would otherwise split by sign.
 8. **Chart as wide as the table.** The page measures its well and the server writes plot
    widths into the spec; `assets/chart_fit.js` learns how much room the axes and legends
    take from the first chart drawn and asks for one redraw to fit. A window resize

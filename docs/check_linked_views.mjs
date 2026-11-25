@@ -351,43 +351,37 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   await expect({ OPACITY_VAR: 'depth' }, 'opacity', 'opacity');
   await expect({ COLOR_EXP: 3 }, 'fill', 'colour');
   await expect({ OPACITY_EXP: 3 }, 'opacity', 'opacity');
-  // Turning a contrast down to zero carries on where 0.1 left off. A pow
-  // scale with an exponent of exactly 0 collapses and draws every point at
-  // the middle of its range, which made the last step of each slider jump:
-  // every point lost opacity going from 0.1 to 0.
-  await set(view, { OPACITY_VAR: 'mag' });   // all positive, like most variables
-  for (const [name, key] of [['OPACITY_EXP', 'opacity'], ['SIZE_EXP', 'size']]) {
-    await set(view, { [name]: 0.2 });
-    const at02 = points().map(i => i[key]);
-    await set(view, { [name]: 0.1 });
-    const at01 = points().map(i => i[key]);
-    await set(view, { [name]: 0 });
-    const at0 = points().map(i => i[key]);
-    if (points().length !== ROWS || at0.some(v => !Number.isFinite(v))) fail(`${name} = 0 left a point without ${key}`);
-    // Each point moves the same way from 0.1 to 0 as it did from 0.2 to 0.1.
-    const turned = at0.filter((v, i) => Math.sign(v - at01[i]) * Math.sign(at01[i] - at02[i]) < 0 && Math.abs(v - at01[i]) > 1e-6).length;
-    if (turned) fail(`${name}: ${turned} points change direction between 0.1 and 0 (first ${at02[0].toFixed(3)} -> ${at01[0].toFixed(3)} -> ${at0[0].toFixed(3)})`);
-  }
-  await set(view, { COLOR_EXP: 0 });
-  if (points().some(i => !i.fill)) fail('a colour contrast of zero left a point without a colour');
   // Contrast means the same thing whatever drives the channel: as it falls,
-  // the middling quake gains size, brightness and opacity, down to zero. A pow
-  // scale works outward from zero, and depth is handed over as a negative, so
-  // for depth alone the slider ran backwards and ended with every point but
-  // one at the minimum.
+  // the middling quake gains size, brightness and opacity. A pow scale works
+  // outward from zero, and depth is handed over as a negative, so for depth
+  // alone the slider ran backwards.
+  //
+  // At a contrast of zero there is no contrast: every point is drawn alike,
+  // whatever its value. A pow scale with an exponent of exactly 0 does that by
+  // itself, drawing everything at the middle of its range. The points jump
+  // there from where 0.1 left them, and that is the price of the uniformity.
   const brightness = fill => { const m = /rgb\((\d+), (\d+), (\d+)\)/.exec(fill); return m ? 0.2126 * m[1] + 0.7152 * m[2] + 0.0722 * m[3] : NaN; };
-  for (const [exp, picker, read, what] of [['SIZE_EXP', 'SIZE_VAR', i => i.size, 'size'], ['COLOR_EXP', 'COLOR_VAR', i => brightness(i.fill), 'brightness'], ['OPACITY_EXP', 'OPACITY_VAR', i => i.opacity, 'opacity']]) {
+  const flat = {};
+  for (const [exp, picker, read, what, raw] of [['SIZE_EXP', 'SIZE_VAR', i => i.size, 'size', i => i.size], ['COLOR_EXP', 'COLOR_VAR', i => brightness(i.fill), 'brightness', i => i.fill], ['OPACITY_EXP', 'OPACITY_VAR', i => i.opacity, 'opacity', i => i.opacity]]) {
     for (const variable of ['mag', 'sig', 'depth']) {
       await set(view, { [picker]: variable });
       const ranked = points().map((p, i) => [p.datum[variable], i]).filter(r => r[0] != null).sort((a, b) => a[0] - b[0]);
       const middle = ranked[Math.floor(ranked.length / 2)][1];
       const seen = [];
-      for (const contrast of [1, 0.3, 0.1, 0]) { await set(view, { [exp]: contrast }); seen.push(read(points()[middle])); }
-      if (!(seen[0] < seen[1] && seen[1] < seen[2] && seen[2] <= seen[3]))
-        fail(`${exp} by ${variable}: the middling quake's ${what} goes ${seen.map(v => v.toFixed(2)).join(' -> ')} as contrast falls from 1 to 0`);
+      for (const contrast of [1, 0.3, 0.1]) { await set(view, { [exp]: contrast }); seen.push(read(points()[middle])); }
+      if (!(seen[0] < seen[1] && seen[1] < seen[2]))
+        fail(`${exp} by ${variable}: the middling quake's ${what} goes ${seen.map(v => v.toFixed(2)).join(' -> ')} as contrast falls from 1 to 0.1`);
+      await set(view, { [exp]: 0 });
+      // A quake with no value to colour by stays grey; the rest are one colour.
+      const drawn = points().filter(p => what !== 'brightness' || p.datum[variable] != null).map(raw);
+      const kinds = [...new Set(drawn.map(v => typeof v === 'number' ? v.toFixed(9) : v))];
+      if (points().length !== ROWS || drawn.some(v => v == null || Number.isNaN(v))) fail(`${exp} = 0 by ${variable} left a point without ${what}`);
+      if (kinds.length !== 1) fail(`${exp} = 0 by ${variable}: the points have ${kinds.length} different ${what === 'brightness' ? 'colours' : what + 's'} (${kinds.slice(0, 3).join(', ')}…), not one`);
+      flat[what] = kinds[0];
       await set(view, { [exp]: 1 });
     }
   }
+  say(`contrast 0: every point has size ${flat.size}, colour ${flat.brightness}, opacity ${flat.opacity}`);
   // A legend still reads in the variable's own units: depths, not offsets.
   await set(view, { SIZE_VAR: 'depth', COLOR_VAR: 'depth', OPACITY_VAR: 'depth' });
   const depths = [];

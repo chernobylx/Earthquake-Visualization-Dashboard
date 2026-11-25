@@ -95,7 +95,8 @@ directly under the heatmap, which is as tall as the map; each histogram's beside
 histogram; and the colours' in the chart's bottom right corner. Spin and tilt each
 have a minutes slider under their degrees, for aiming at high zoom; a bin slider always
 sits directly under the selector for its axis, and a contrast slider under each of the
-points' size, colour and opacity pickers. The points' size, colour and
+points' size, colour and opacity pickers; at a contrast of 0 every point is drawn
+alike. The points' size, colour and
 opacity legends are stacked beside the map. A histogram's brush keeps its place when you change its
 variable or its bin count. The map says how many earthquakes the filtered table holds,
 and a heatmap cell names its ranges, its count and its colour's statistic on hover.
