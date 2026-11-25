@@ -117,15 +117,15 @@ def add_significance_parts(df: pd.DataFrame) -> pd.DataFrame:
 
     - `alert`: a blank one is green when `sig` is below 500. Anything PAGER
       had flagged yellow or worse would score 500 at least.
-    - `mag_sig`: mag squared, times 100, over 6.5.
+    - `mag_sig`: mag squared, times 100, over 6.5, to the nearest whole number.
     - `pager_sig`: red 2000, orange 1000, yellow 500, green 0.
     - `dyfi_sig`: what is left of `sig` above the larger of those two.
     - `cdi`: blank is 0. `felt`: blank is 0, and a whole number.
     - `mmi`: as USGS sent it.
     - `is_sig`: `sig` above 600.
 
-    Nothing is rounded: `sig` is a whole number, so `dyfi_sig` can come out a
-    fraction below zero. A quake with no alert and a `sig` of 500 or more
+    `dyfi_sig` is taken from the rounded `mag_sig`, so it is a whole number
+    too. A quake with no alert and a `sig` of 500 or more
     keeps its blank, and then has no `pager_sig` or `dyfi_sig`; one with no
     magnitude has no `mag_sig` or `dyfi_sig`. There is no saying which of the
     two parts was the larger when one of them is missing.
@@ -138,7 +138,10 @@ def add_significance_parts(df: pd.DataFrame) -> pd.DataFrame:
 
     alert = df['alert'].astype(object)
     df['alert'] = alert.where(~(alert.isna() & (df['sig'] < 500)), 'green')
-    df['mag_sig'] = number('mag') ** 2 * 100 / 6.5
+    # To the nearest whole number, a half going up. Rounded to nine places
+    # first: 5.85 squared, times 100, over 6.5 is 526.5, and floating point
+    # puts some such halves a hair below.
+    df['mag_sig'] = np.floor((number('mag') ** 2 * 100 / 6.5).round(9) + 0.5)
     df['pager_sig'] = df['alert'].map(PAGER_SIG).astype('float64')
     # np.maximum, not a row-wise max: that one skips a blank.
     df['dyfi_sig'] = df['sig'] - np.maximum(df['mag_sig'], df['pager_sig'])

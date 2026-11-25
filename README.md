@@ -191,15 +191,15 @@ loader enforces their types before the visualizer will accept a frame:
 | `alert` | string | PAGER alert level: green, yellow, orange, or red. A blank one is filled in as green where `sig` is below 500 |
 | `felt` | int | "Did You Feel It?" reports received; 0 where USGS has none |
 | `mmi` | float | Modified Mercalli Intensity (instrumental shaking), blank where USGS has none |
-| `mag_sig` | float | The magnitude part of `sig`: `mag² × 100 / 6.5` |
+| `mag_sig` | float | The magnitude part of `sig`: `mag² × 100 / 6.5`, to the nearest whole number |
 | `pager_sig` | float | The alert part of `sig`: red 2000, orange 1000, yellow 500, green 0 |
 | `dyfi_sig` | float | The felt-report part of `sig`: `sig` less the larger of `mag_sig` and `pager_sig` |
 | `is_sig` | bool | Whether `sig` is above 600 |
 | `url` | string | The event's page on earthquake.usgs.gov, which the map links each point to |
 
 USGS scores a quake as the larger of a magnitude part and an alert part, plus a part for
-felt reports; the last four fields work those back out. Nothing is rounded, and `sig` is
-a whole number, so `dyfi_sig` can come out a fraction below zero. A quake with no alert
+felt reports; the last four fields work those back out. `dyfi_sig` is taken from the
+rounded `mag_sig`, so it is a whole number as well. A quake with no alert
 and a `sig` of 500 or more keeps its blank alert and has no `pager_sig` or `dyfi_sig`.
 
 A single request is capped at 20,000 records by the API.

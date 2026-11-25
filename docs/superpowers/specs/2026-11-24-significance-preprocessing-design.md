@@ -61,3 +61,13 @@ Adding the new columns to the Dash chart's pickers. Rounding for display.
 A test per rule on a hand-made frame, written before the code, covering a blank alert on
 each side of 500, each alert level, a blank `mag`, a blank `cdi`, `felt` and `mmi`, and
 `sig` at 600 and 601. `pixi run check` stays green.
+
+## Amendment, 2026-11-25
+
+Jonathan, on seeing the table: "Round mag_sig to the nearest integer." `mag_sig` is now
+`mag ** 2 * 100 / 6.5` to the nearest whole number, still float64 for the quake with no
+magnitude. *Claude's calls:* a half goes up, and the value is rounded to nine places
+first, because published magnitudes land on exact halves (5.85 gives 526.5) that
+floating point puts a hair to either side; and `dyfi_sig` is taken from the rounded
+`mag_sig`, as step 4 reads, so it is a whole number too. This replaces "Nothing is
+rounded" above for these two columns.

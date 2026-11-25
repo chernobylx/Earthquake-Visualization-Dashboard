@@ -267,9 +267,21 @@ def test_a_blank_alert_under_500_is_green():
     assert alert.dtype == object
 
 
-def test_mag_sig():
-    same(parts()['mag_sig'], [384.615, 465.385, 936.0, 650.0, 553.846, 591.385, NAN, 61.538])
-    assert parts()['mag_sig'].dtype == 'float64'
+def test_mag_sig_is_a_whole_number():
+    # mag squared, times 100, over 6.5, to the nearest whole number: 384.6 is
+    # 385 and 465.4 is 465. Still a float column, for the quake with no magnitude.
+    mag_sig = parts()['mag_sig']
+    assert [None if v != v else v for v in mag_sig] == [385, 465, 936, 650, 554, 591, None, 62]
+    assert mag_sig.dtype == 'float64'
+
+
+def test_a_half_rounds_up():
+    """Magnitudes USGS can publish land exactly on a half: 0.65 squared, times
+    100, over 6.5 is 6.5, and 5.85 gives 526.5. Those go up, whichever side of
+    the half the floating point happens to fall."""
+    halves = pd.DataFrame({'alert': ['green'] * 4, 'sig': [7, 59, 319, 527], 'mag': [0.65, 1.95, 4.55, 5.85],
+                           'cdi': [None] * 4, 'felt': [None] * 4, 'mmi': [None] * 4})
+    assert list(add_significance_parts(halves)['mag_sig']) == [7, 59, 319, 527]
 
 
 def test_pager_sig():
@@ -281,7 +293,9 @@ def test_pager_sig():
 def test_dyfi_sig():
     # What is left of sig above the larger of the other two. A blank on either
     # side leaves a blank: there is no saying which was the larger.
-    same(parts()['dyfi_sig'], [114.385, NAN, 100.0, 0.0, 47.154, 8.615, NAN, NAN])
+    # Above the whole-number mag_sig, so it is a whole number as well.
+    dyfi_sig = parts()['dyfi_sig']
+    assert [None if v != v else v for v in dyfi_sig] == [114, None, 100, 0, 47, 9, None, None]
     assert parts()['dyfi_sig'].dtype == 'float64'
 
 
