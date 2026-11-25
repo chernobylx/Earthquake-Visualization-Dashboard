@@ -98,8 +98,8 @@ have a minutes slider under their degrees, for aiming at high zoom; a bin slider
 sits directly under the selector for its axis, and a contrast slider under each of the
 points' size, colour and opacity pickers; at a contrast of 0 every point is drawn
 alike. Under the size and the opacity contrast is a floor slider, from 0 to 1: how
-opaque the faintest point is, and how large a value of zero is drawn as a share of the
-largest point's area. Both open at 0.01. Size, colour and opacity take any numeric field but latitude and longitude; a
+opaque the faintest point is, and how large the smallest is as a share of the largest
+point's area. Opacity opens at 0.01 and size at 0.3. Size, colour and opacity take any numeric field but latitude and longitude; a
 histogram or a heatmap axis takes time or any numeric field. A point's shape shows
 `tsunami`, `alert` or `is_sig`. The chart opens with size by magnitude, colour by `mmi`
 on the turbo scale, opacity by `cdi`, shape by `alert` and fill by `sig`. The fill picker takes

@@ -395,8 +395,10 @@ def test_pickers_choose_what_drives_each_point():
     # The slider's own value, zero included: a pow scale with an exponent of 0
     # draws every point at the middle of its range, and a contrast of zero is
     # meant to draw every point alike.
+    # From the lowest value drawn, not from zero: the floor is the smallest quake.
     assert enc['size']['scale'] == {
-        'type': 'pow', 'exponent': {'expr': 'SIZE_EXP'}, 'range': [{'expr': 'SIZE_MIN * 361'}, 361]}
+        'type': 'pow', 'zero': False, 'exponent': {'expr': 'SIZE_EXP'},
+        'range': [{'expr': 'SIZE_MIN * 361'}, 361]}
     assert enc['opacity']['field'] == 'opacity_value'
     assert enc['opacity']['scale'] == {
         'type': 'pow', 'exponent': {'expr': 'OPACITY_EXP'}, 'range': [{'expr': 'OPACITY_MIN'}, 1]}
@@ -406,14 +408,19 @@ def test_pickers_choose_what_drives_each_point():
 def test_sliders_set_the_floor_of_size_and_of_opacity():
     """Where each scale's range starts, as a share of where it ends: 361 square
     pixels for size, which is Vega-Lite's own largest point, and fully opaque
-    for opacity. Each opens at 0.01, which is how the chart was drawn before
-    there was a slider: the faintest point all but invisible, the smallest a dot.
+    for opacity. Both scales run from the lowest value drawn, so a floor is the
+    smallest quake on the map, or the faintest.
+
+    Opacity opens at 0.01, the faintest point all but invisible, as it was
+    before there was a slider. Size opens at 0.3: by magnitude that is about
+    the size the smallest quake had when the scale ran from zero.
     """
     spec = load_template()
     params = {p['name']: p for p in spec['params']}
     names = [p['name'] for p in spec['params']]
-    for name, label, above in (('SIZE_MIN', 'Size', 'SIZE_EXP'), ('OPACITY_MIN', 'Opacity', 'OPACITY_EXP')):
-        assert params[name]['value'] == 0.01
+    for name, label, above, opens in (('SIZE_MIN', 'Size', 'SIZE_EXP', 0.3),
+                                      ('OPACITY_MIN', 'Opacity', 'OPACITY_EXP', 0.01)):
+        assert params[name]['value'] == opens
         assert params[name]['bind'] == {
             'input': 'range', 'name': f'{label} floor', 'min': 0, 'max': 1, 'step': 0.01,
             'element': '#point_controls'}

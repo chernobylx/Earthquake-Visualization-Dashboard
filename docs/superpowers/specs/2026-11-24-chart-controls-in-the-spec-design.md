@@ -410,3 +410,16 @@ above where they differ.
     `sizeFloor` and `opacityFloor`, which already mean the lowest value in the data.
     Colour and fill have no floor; none was asked for. `docs/check_layout.mjs` now
     reads where the points' controls landed and moves both sliders to each end.
+18. **The size floor is the smallest quake.** Asked whether the size floor should be
+    the size of the smallest quake drawn instead of the size of a value of zero,
+    Jonathan chose "Smallest quake". The size scale no longer starts from zero
+    (`"zero": false`), so its range runs from the lowest value drawn to the highest,
+    as opacity's always did, and the floor is the smallest point on the map whatever
+    sets the size. This replaces the third call in item 17. *My calls:* the size floor
+    opens at 0.3, not 0.01. By magnitude the smallest quake in a typical month was
+    drawn at about 0.3 of the largest's area while the scale ran from zero, and a
+    straight line through the same two ends is the same line, so the map opens
+    looking as it did (measured in the page: 10.4 px across at the smallest against
+    10.6 before, 19 at the largest); at 0.01 the weakest quakes would have opened as
+    2 px dots. What does change: the size legend starts at the lowest value rather
+    than 0, and a quake twice the magnitude is no longer drawn at twice the area.
