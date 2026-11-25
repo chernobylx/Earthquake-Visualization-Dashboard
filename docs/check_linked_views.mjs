@@ -210,7 +210,12 @@ const layers = layersOf(compiled);
 const FILTERED = Object.keys(layers).filter(n => n.endsWith('_filtered'));
 const ALL = Object.keys(layers).filter(n => n.endsWith('_all'));
 // Every point on screen, so a count of rows is a count of the whole query.
-const FLAT = { PROJECTION: 'equirectangular', rotate0_deg: 0, rotate1_deg: 0, rotate2_deg: 0 };
+// A flat map with every quake in view...
+const CAMERA = { PROJECTION: 'equirectangular', rotate0_deg: 0, rotate1_deg: 0, rotate2_deg: 0 };
+// ...and picks the sections below can reason about: a colour variable no
+// quake lacks, on a scheme that brightens all the way up, and a yes-or-no fill.
+// What the chart opens on is the template's business, and has its own section.
+const FLAT = { ...CAMERA, COLOR_VAR: 'sig', COLOR_SCHEME: 'magma', OPACITY_VAR: 'mag', SHAPE_VAR: 'tsunami', FILL_VAR: 'is_sig' };
 
 console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
 
@@ -462,13 +467,39 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   say(`point pickers: ${moved.join(', ')} each redrew ${points().length} points; legends ${legends.map(l => l[0]).join(' | ')} stacked at x ${[...xs].join(', ')}`);
 }
 
+{ // As it opens: colour by measured shaking on turbo, opacity by reported
+  // shaking, shape by alert, fill by significance.
+  const view = await open(compiled, CAMERA);
+  const points = items(view, 'map_points');
+  if (points.length !== ROWS) fail(`the chart opens with ${points.length} of ${ROWS} quakes drawn`);
+  const titles = legendTitles(view);
+  const wanted = ['MMI (measured)', 'Magnitude', 'PAGER alert', 'CDI (reported)', 'Quakes per cell'];
+  if (JSON.stringify([...titles].sort()) !== JSON.stringify([...wanted].sort())) fail(`the chart opens with legends ${titles.join(' | ')}`);
+  // A quake with no MMI is grey; the rest are coloured, and not all alike.
+  const grey = points.filter(p => p.fill === 'grey');
+  if (grey.length !== ROWS - having('mmi') || grey.some(p => p.datum.mmi != null)) fail(`${grey.length} points open grey; ${ROWS - having('mmi')} quakes have no MMI`);
+  const hues = new Set(points.filter(p => p.fill !== 'grey').map(p => p.fill));
+  // Turbo runs blue to red: the lowest MMI is bluer than it is red, the highest redder.
+  const rgb = fill => /rgb\((\d+), (\d+), (\d+)\)/.exec(fill).slice(1).map(Number);
+  const ranked = points.filter(p => p.datum.mmi != null).sort((a, b) => a.datum.mmi - b.datum.mmi);
+  const [low, high] = [rgb(ranked[0].fill), rgb(ranked.at(-1).fill)];
+  if (hues.size < 50 || !(low[2] > low[0] && high[0] > high[2])) fail(`the opening colours do not run blue to red: lowest MMI ${ranked[0].fill}, highest ${ranked.at(-1).fill}`);
+  // Every quake has its outline, and its fill is as solid as its score is high.
+  if (points.some(p => p.strokeOpacity !== 1)) fail('the chart opens with a quake that has no outline');
+  const bySig = [...points].sort((a, b) => a.datum.sig - b.datum.sig);
+  if (bySig[0].fillOpacity !== 0 || bySig.at(-1).fillOpacity !== 1) fail(`the fill opens from ${bySig[0].fillOpacity} to ${bySig.at(-1).fillOpacity}, not 0 to 1 by significance`);
+  const shapes = new Set(points.map(p => `${p.datum.alert} ${p.shape}`));
+  if (shapes.size !== 4) fail(`the chart opens with shapes ${[...shapes].join(', ')}, not one to an alert level`);
+  say(`as it opens: ${points.length} quakes, ${grey.length} grey for want of an MMI, ${hues.size} colours from ${ranked[0].fill} to ${ranked.at(-1).fill}; ${[...shapes].join(', ')}`);
+}
+
 { // The shape picker: a point's shape says whether a tsunami followed, what
   // alert PAGER gave, or whether USGS counts the quake as significant.
   const view = await open(compiled, FLAT);
   const points = () => items(view, 'map_points');
   const level = v => (v === true ? 'yes' : v === false ? 'no' : v == null ? 'none' : String(v));
   const said = [];
-  for (const [variable, title, levels] of [['tsunami', 'Tsunami', ['no', 'yes']], ['alert', 'PAGER alert', ['green', 'yellow', 'orange', 'red']], ['is_sig', 'Significant (sig > 600)', ['no', 'yes']]]) {
+  for (const [variable, title, levels] of [['tsunami', 'Tsunami', ['no', 'yes']], ['alert', 'PAGER alert', ['green', 'yellow', 'orange', 'red']], ['is_sig', 'Significant', ['no', 'yes']]]) {
     await set(view, { SHAPE_VAR: variable });
     if (points().length !== ROWS) fail(`shape by ${variable} drew ${points().length} of ${ROWS} quakes`);
     // One shape to a level, and no two levels the same shape.
@@ -708,7 +739,7 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   const report = [];
   for (const [projection, rotate0, rotate1, horizon] of
     [['orthographic', 0, 0, 0], ['orthographic', 60, -20, 0], ['gnomonic', 0, 0, 30], ['mercator', 60, -20, -90]]) {
-    const view = await open(compiled, { PROJECTION: projection, rotate0_deg: rotate0, rotate1_deg: rotate1 });
+    const view = await open(compiled, { ...FLAT, PROJECTION: projection, rotate0_deg: rotate0, rotate1_deg: rotate1 });
     const seen = (...columns) => spec.datasets.eq.filter(r =>
       facing(r, rotate0, rotate1) >= horizon && columns.every(c => r[c] != null)).length;
     const got = {

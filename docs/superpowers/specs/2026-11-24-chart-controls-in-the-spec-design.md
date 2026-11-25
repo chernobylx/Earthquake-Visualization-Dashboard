@@ -383,3 +383,14 @@ above where they differ.
 15. **No stroke width picker.** Jonathan, on seeing item 14: "please remove the stroke
     width dropdown." The outline is 1.5 px again and the Points block is as wide as
     the map. Fill by a number stays.
+16. **What the chart opens on.** Jonathan: "Set the default color scheme to turbo. Set
+    the default color to MMI, point opacity to cdi, shape to alert, fill to
+    significance." Size stays on magnitude. *My calls:* "significance" for fill is the
+    score, `sig`, not the yes-or-no `is_sig`; and the axis and legend titles for the
+    six newer variables are shortened to sixteen characters at most ("MMI (measured)",
+    "CDI (reported)", "PAGER sig."), since the two that now open in the legends were
+    cut off at the column's 112 px. Told to Jonathan, not changed: on a typical month
+    most quakes have a `cdi` of 0, so opacity by `cdi` draws them at the 0.01 floor,
+    all but invisible; and a quake with a `cdi` but no `mmi` is grey and is left out of
+    the coloured bars and cells. `docs/check_linked_views.mjs` now pins the picks its
+    sections reason about and has a section for the chart as it opens.

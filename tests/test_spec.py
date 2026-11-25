@@ -378,7 +378,8 @@ SHAPE_VARS = ['tsunami', 'alert', 'is_sig']
 def test_pickers_choose_what_drives_each_point():
     spec = load_template()
     params = {p['name']: p for p in spec['params']}
-    for name, default in (('SIZE_VAR', 'mag'), ('COLOR_VAR', 'sig'), ('OPACITY_VAR', 'mag')):
+    # Size by magnitude; colour by measured shaking and opacity by reported shaking.
+    for name, default in (('SIZE_VAR', 'mag'), ('COLOR_VAR', 'mmi'), ('OPACITY_VAR', 'cdi')):
         assert params[name]['value'] == default
         assert params[name]['bind']['options'] == POINT_VARS
         assert params[name]['bind']['labels'] == POINT_LABELS
@@ -405,7 +406,7 @@ def test_pickers_choose_what_drives_each_point():
 def test_a_picker_chooses_what_sets_each_points_shape():
     spec = load_template()
     params = {p['name']: p for p in spec['params']}
-    assert params['SHAPE_VAR']['value'] == 'tsunami'
+    assert params['SHAPE_VAR']['value'] == 'alert'
     assert params['SHAPE_VAR']['bind'] == {
         'input': 'select', 'name': 'Point shape', 'element': '#point_controls',
         'options': SHAPE_VARS, 'labels': ['Tsunami', 'Alert', 'Significant']}
@@ -440,7 +441,8 @@ def test_a_picker_chooses_how_much_of_each_point_is_filled():
     """
     spec = load_template()
     params = {p['name']: p for p in spec['params']}
-    assert params['FILL_VAR']['value'] == 'is_sig'
+    # Opens on the score itself, not on the yes-or-no of it.
+    assert params['FILL_VAR']['value'] == 'sig'
     assert params['FILL_VAR']['bind'] == {
         'input': 'select', 'name': 'Point fill', 'element': '#point_controls',
         'options': ['tsunami', 'is_sig', *POINT_VARS],
@@ -494,6 +496,8 @@ def test_every_variable_a_picker_offers_has_a_label():
     for name in ('SIZE_VAR', 'COLOR_VAR', 'OPACITY_VAR', 'SHAPE_VAR', 'HIST1', 'HIST2', 'HIST3', 'HEAT_X', 'HEAT_Y'):
         for option in params[name]['bind']['options']:
             assert labels.get(option), f'{name} offers {option}, which has no axis or legend title'
+    # A legend's title is cut off at 112 px, about sixteen of these characters.
+    assert {k: v for k, v in labels.items() if len(v) > 16} == {}
 
 
 def test_no_picker_moves_a_plot():
@@ -979,7 +983,7 @@ def test_the_chart_reports_the_width_it_was_drawn_with():
 def test_a_dropdown_picks_the_colour_scale():
     """It fills the sixth cell of the colours' two rows of three."""
     scheme = next(p for p in load_template()['params'] if p['name'] == 'COLOR_SCHEME')
-    assert scheme['value'] == 'magma'
+    assert scheme['value'] == 'turbo'
     assert scheme['bind'] == {
         'input': 'select', 'name': 'Scale', 'element': '#colour_controls',
         'options': ['magma', 'inferno', 'plasma', 'viridis', 'cividis', 'turbo'],

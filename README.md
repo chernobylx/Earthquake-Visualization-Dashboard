@@ -99,7 +99,8 @@ sits directly under the selector for its axis, and a contrast slider under each 
 points' size, colour and opacity pickers; at a contrast of 0 every point is drawn
 alike. Size, colour and opacity take any numeric field but latitude and longitude; a
 histogram or a heatmap axis takes time or any numeric field. A point's shape shows
-`tsunami`, `alert` or `is_sig`. The fill picker takes
+`tsunami`, `alert` or `is_sig`. The chart opens with size by magnitude, colour by `mmi`
+on the turbo scale, opacity by `cdi`, shape by `alert` and fill by `sig`. The fill picker takes
 either kind: by `tsunami` or `is_sig` a point is filled where it is true and an outline
 in the same colour where it is false; by a numeric field every point keeps its outline
 and its fill runs from clear at the field's lowest value to solid at its highest. The points' size, colour,

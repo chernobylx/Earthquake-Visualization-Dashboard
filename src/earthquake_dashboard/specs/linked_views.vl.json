@@ -89,7 +89,7 @@
     {"name": "GRATICULE", "value": "#4c78a8", "bind": {"input": "color", "name": "Graticule", "element": "#colour_controls"}},
     {
       "name": "COLOR_SCHEME",
-      "value": "magma",
+      "value": "turbo",
       "bind": {
         "input": "select",
         "name": "Scale",
@@ -107,15 +107,15 @@
         "sig": "Significance",
         "lat": "Latitude",
         "lon": "Longitude",
-        "cdi": "Reported intensity (CDI)",
+        "cdi": "CDI (reported)",
         "felt": "Felt reports",
-        "mmi": "Instrumental intensity (MMI)",
-        "mag_sig": "Magnitude significance",
-        "pager_sig": "PAGER significance",
-        "dyfi_sig": "DYFI significance",
+        "mmi": "MMI (measured)",
+        "mag_sig": "Magnitude sig.",
+        "pager_sig": "PAGER sig.",
+        "dyfi_sig": "DYFI sig.",
         "tsunami": "Tsunami",
         "alert": "PAGER alert",
-        "is_sig": "Significant (sig > 600)"
+        "is_sig": "Significant"
       }
     },
     {
@@ -136,7 +136,7 @@
     },
     {
       "name": "COLOR_VAR",
-      "value": "sig",
+      "value": "mmi",
       "bind": {
         "input": "select",
         "name": "Colour",
@@ -152,7 +152,7 @@
     },
     {
       "name": "OPACITY_VAR",
-      "value": "mag",
+      "value": "cdi",
       "bind": {
         "input": "select",
         "name": "Point opacity",
@@ -168,7 +168,7 @@
     },
     {
       "name": "SHAPE_VAR",
-      "value": "tsunami",
+      "value": "alert",
       "bind": {
         "input": "select",
         "name": "Point shape",
@@ -179,7 +179,7 @@
     },
     {
       "name": "FILL_VAR",
-      "value": "is_sig",
+      "value": "sig",
       "bind": {
         "input": "select",
         "name": "Point fill",
