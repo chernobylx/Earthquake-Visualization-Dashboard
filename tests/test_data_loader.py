@@ -1,5 +1,6 @@
 from datetime import datetime
 
+import pandas as pd
 import pytest
 import requests
 from pytest import raises
@@ -9,6 +10,7 @@ from earthquake_dashboard.data_loader import (
     DT_FORMAT,
     DataLoader,
     InvalidParamError,
+    add_significance_parts,
 )
 from earthquake_dashboard.data_loader import RequestParams as RP
 
@@ -127,6 +129,7 @@ def test_preprocess_keeps_the_event_url():
             'time': [1_789_654_792_210],
             'mag': [4.5], 'sig': [311], 'tsunami': [0], 'cdi': [3.4],
             'alert': ['green'], 'url': [url],
+            'felt': [12], 'mmi': [3.9],
         },
         # preprocess reads lon, lat and depth off the geometry's x, y and z.
         geometry=[Point(-97.2576, 36.2709, 7.28)],
@@ -224,3 +227,97 @@ def test_reloading_a_query_costs_usgs_nothing(usgs):
     assert [url.rsplit('/', 1)[1] for url, _ in usgs.calls] == ['count', 'query']
     DataLoader(TEST_PARAMS).query()
     assert len(usgs.calls) == 2
+
+
+# --- taking significance apart -------------------------------------------------
+# USGS's score is the larger of a magnitude part and a PAGER alert part, plus a
+# "Did You Feel It?" part. The loader fills in what USGS leaves blank and works
+# the parts back out. One hand-made frame, a row per case.
+
+def parts_frame():
+    return pd.DataFrame({
+        #         imputed  kept blank  red     orange    yellow    green    blank mag  unknown
+        'alert': [None,    None,       'red',  'orange', 'yellow', 'green', 'green',   'purple'],
+        'sig':   [499,     500,        2100,   1000,     601,      600,     300,       50],
+        'mag':   [5.0,     5.5,        7.8,    6.5,      6.0,      6.2,     None,      2.0],
+        'cdi':   [None,    3.1,        9.0,    None,     4.2,      0.0,     2.0,       None],
+        'felt':  [None,    12.0,       5000.0, None,     39.0,     1.0,     None,      None],
+        'mmi':   [None,    4.4,        9.1,    6.0,      None,     3.2,     None,      None],
+    })
+
+
+def parts():
+    return add_significance_parts(parts_frame())
+
+
+NAN = float('nan')
+
+
+def same(column, expected):
+    """Equal, to a thousandth, with blanks in the same places."""
+    assert list(column.isna()) == [e != e for e in expected]
+    assert [v for v in column if v == v] == pytest.approx([e for e in expected if e == e], abs=1e-3)
+
+
+def test_a_blank_alert_under_500_is_green():
+    alert = parts()['alert']
+    # 499 is filled in; 500 is not, and nor is anything USGS did say.
+    assert [None if pd.isna(a) else a for a in alert] == [
+        'green', None, 'red', 'orange', 'yellow', 'green', 'green', 'purple']
+    assert alert.dtype == object
+
+
+def test_mag_sig():
+    same(parts()['mag_sig'], [384.615, 465.385, 936.0, 650.0, 553.846, 591.385, NAN, 61.538])
+    assert parts()['mag_sig'].dtype == 'float64'
+
+
+def test_pager_sig():
+    # From the alert as filled in. No alert, or one PAGER does not have, is no figure.
+    same(parts()['pager_sig'], [0, NAN, 2000, 1000, 500, 0, 0, NAN])
+    assert parts()['pager_sig'].dtype == 'float64'
+
+
+def test_dyfi_sig():
+    # What is left of sig above the larger of the other two. A blank on either
+    # side leaves a blank: there is no saying which was the larger.
+    same(parts()['dyfi_sig'], [114.385, NAN, 100.0, 0.0, 47.154, 8.615, NAN, NAN])
+    assert parts()['dyfi_sig'].dtype == 'float64'
+
+
+def test_blank_cdi_and_felt_are_zero():
+    df = parts()
+    same(df['cdi'], [0, 3.1, 9.0, 0, 4.2, 0, 2.0, 0])
+    assert df['cdi'].dtype == 'float64'
+    assert list(df['felt']) == [0, 12, 5000, 0, 39, 1, 0, 0]
+    assert df['felt'].dtype == 'int64'
+
+
+def test_mmi_is_carried_as_it_came():
+    same(parts()['mmi'], [NAN, 4.4, 9.1, 6.0, NAN, 3.2, NAN, NAN])
+    assert parts()['mmi'].dtype == 'float64'
+
+
+def test_is_sig_is_above_600():
+    is_sig = parts()['is_sig']
+    assert list(is_sig) == [False, False, True, True, True, False, False, False]
+    assert is_sig.dtype == bool
+
+
+def test_columns_with_nothing_in_them_keep_their_types():
+    """A quiet window: USGS sends no alert, cdi, felt or mmi for any quake, and
+    the columns arrive holding nothing but None."""
+    df = add_significance_parts(pd.DataFrame({
+        'alert': [None, None], 'sig': [10, 700], 'mag': [1.0, 6.0],
+        'cdi': [None, None], 'felt': [None, None], 'mmi': [None, None],
+    }))
+    assert [None if pd.isna(a) else a for a in df['alert']] == ['green', None]
+    for column in ('alert', 'cdi', 'felt', 'mmi', 'mag_sig', 'pager_sig', 'dyfi_sig', 'is_sig'):
+        assert df[column].dtype == COL_TYPES[column], column
+    assert list(df['felt']) == [0, 0] and list(df['cdi']) == [0.0, 0.0]
+
+
+def test_the_parts_leave_the_frame_they_were_given_alone():
+    frame = parts_frame()
+    add_significance_parts(frame)
+    assert 'mag_sig' not in frame.columns and frame['alert'].isna().sum() == 2

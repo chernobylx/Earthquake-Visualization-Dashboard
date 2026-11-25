@@ -8,6 +8,7 @@ from time import monotonic
 from typing import Optional
 
 import geopandas as gpd
+import numpy as np
 import pandas as pd
 import requests
 
@@ -58,6 +59,15 @@ COL_TYPES = {'place': 'object',
             'tsunami': 'bool',
             'cdi': 'float64',
             'alert': 'object',
+            # USGS's own count of "Did You Feel It?" reports and its instrumental
+            # intensity, then the parts its significance score is made of. See
+            # add_significance_parts.
+            'felt': 'int64',
+            'mmi': 'float64',
+            'mag_sig': 'float64',
+            'pager_sig': 'float64',
+            'dyfi_sig': 'float64',
+            'is_sig': 'bool',
             # The event's page on earthquake.usgs.gov. USGS ships it with every
             # feature, so it costs nothing to carry, and it is what lets the map
             # link a point to its source record.
@@ -92,6 +102,51 @@ def vega_parse() -> dict[str, str]:
     return {col: VEGA_PARSE_KINDS[dtype]
             for col, dtype in COL_TYPES.items()
             if dtype in VEGA_PARSE_KINDS}
+
+
+# What a PAGER alert level adds to USGS's significance score.
+PAGER_SIG = {'red': 2000, 'orange': 1000, 'yellow': 500, 'green': 0}
+
+
+def add_significance_parts(df: pd.DataFrame) -> pd.DataFrame:
+    """A copy of `df` with USGS's significance score taken apart.
+
+    USGS scores a quake as the larger of a magnitude part and a PAGER alert
+    part, plus a "Did You Feel It?" part. This fills in two columns USGS often
+    leaves blank and works the parts back out:
+
+    - `alert`: a blank one is green when `sig` is below 500. Anything PAGER
+      had flagged yellow or worse would score 500 at least.
+    - `mag_sig`: mag squared, times 100, over 6.5.
+    - `pager_sig`: red 2000, orange 1000, yellow 500, green 0.
+    - `dyfi_sig`: what is left of `sig` above the larger of those two.
+    - `cdi`: blank is 0. `felt`: blank is 0, and a whole number.
+    - `mmi`: as USGS sent it.
+    - `is_sig`: `sig` above 600.
+
+    Nothing is rounded: `sig` is a whole number, so `dyfi_sig` can come out a
+    fraction below zero. A quake with no alert and a `sig` of 500 or more
+    keeps its blank, and then has no `pager_sig` or `dyfi_sig`; one with no
+    magnitude has no `mag_sig` or `dyfi_sig`. There is no saying which of the
+    two parts was the larger when one of them is missing.
+    """
+    df = df.copy()
+    # A column USGS sent nothing in arrives as objects, all None.
+    number = lambda column: pd.to_numeric(df[column], errors='coerce').astype('float64')
+
+    alert = df['alert'].astype(object)
+    df['alert'] = alert.where(~(alert.isna() & (df['sig'] < 500)), 'green')
+    df['mag_sig'] = number('mag') ** 2 * 100 / 6.5
+    df['pager_sig'] = df['alert'].map(PAGER_SIG).astype('float64')
+    # np.maximum, not a row-wise max: that one skips a blank.
+    df['dyfi_sig'] = df['sig'] - np.maximum(df['mag_sig'], df['pager_sig'])
+    df['cdi'] = number('cdi').fillna(0.0)
+    df['felt'] = number('felt').fillna(0).astype('int64')
+    df['mmi'] = number('mmi')
+    df['is_sig'] = (df['sig'] > 600).astype(bool)
+    return df
+
+
 #A custom error class for validating GeoJSONRequestParams
 class InvalidParamError(Exception):
     def __init__(self, message: str):
@@ -246,5 +301,5 @@ class DataLoader:
         self.gdf['sig'] = self.gdf['sig'].astype(int)
         self.gdf['time'] = pd.to_datetime(self.gdf['time'], unit = 'ms', utc = True)
         self.gdf['tsunami'] = self.gdf['tsunami'].astype(bool)
-        return self.gdf[COL_TYPES.keys()]
+        return add_significance_parts(self.gdf)[list(COL_TYPES)]
 
