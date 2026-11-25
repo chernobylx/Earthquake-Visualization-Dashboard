@@ -298,6 +298,10 @@ above where they differ.
    to one by construction: the strip's gaps are grid columns of their own. A bin
    slider's track is 100 px. The three colour columns are one width, 84 px, and the
    dropdown is labelled "Scale" so that it fits.
+   The colours' corner is the drawn chart's, which the page measures, not the
+   heatmap's: the heatmap's legend stands to its right. Pinned to the heatmap they sat
+   110 px over the histograms' controls, which are sized as if the colours ended at
+   the chart's edge. `docs/check_layout.mjs` checks the overlaid groups in a browser.
    **Depth is drawn downwards.** The rows handed to the chart carry the negative of
    USGS's depth, so a deeper quake is lower on an axis, smaller as a point and darker
    on the colour scale. The table keeps USGS's figure.

@@ -24,9 +24,10 @@
     const SLACK = 2;        // a hair inside the well, so no scrollbar appears
     const TOLERANCE = 8;    // a difference this small is not worth a redraw
     const MOST_REFITS = 3;  // in a row, without settling
-    // Beside each histogram the stylesheet lays its controls and, at the far
-    // right, the colours: 18 px, 336 of controls, 18 px, 272 of colours. A
-    // histogram takes what is left of the row. Keep in step with styles.css.
+    // Beside each histogram the stylesheet lays its controls and, against the
+    // chart's right edge, the colours: 18 px, 336 of controls, 18 px, 272 of
+    // colours. A histogram takes what is left of the row. Keep in step with
+    // styles.css.
     const BESIDE_HIST = 18 + 336 + 18 + 272;
     const GUTTER = 54;      // the histograms' count axis, until it is measured
     const NARROWEST = 240;  // a histogram is never squeezed below this
@@ -46,8 +47,8 @@
     }
 
     /* Where each view is, as custom properties on the well: --map-left,
-       --map-top, --map-width, --map-height, and the same for heat, hist1,
-       hist2 and hist3. Vega draws each named view as a group with a
+       --map-top, --map-width, --map-height, the same for heat, hist1, hist2
+       and hist3, and --chart-right and --chart-bottom. Vega draws each named view as a group with a
        background the size of its plot. Measured from the wrapper the overlaid
        controls are positioned against, which starts where the chart does. */
     const VIEWS = ['map', 'heat', 'hist1', 'hist2', 'hist3'];
@@ -65,6 +66,16 @@
             for (const side in at) {
                 space.well.style.setProperty('--' + view + '-' + side, Math.round(at[side]) + 'px');
             }
+        }
+        // And where the chart itself ends, for the colours in its bottom right
+        // corner. That is not the heatmap's corner: the heatmap's legend
+        // stands to its right. Nor quite the wrapper's, which is as wide as
+        // the well and a few pixels taller than the SVG.
+        const svg = stage.querySelector('.linked-views svg');
+        const whole = svg ? svg.getBoundingClientRect() : null;
+        if (whole && whole.width > 0) {
+            space.well.style.setProperty('--chart-right', Math.round(whole.right - origin.left) + 'px');
+            space.well.style.setProperty('--chart-bottom', Math.round(whole.bottom - origin.top) + 'px');
         }
     }
 

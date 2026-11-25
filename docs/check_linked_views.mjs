@@ -786,6 +786,8 @@ const loneCompiled = compile(lone);
     getBoundingClientRect: () => ({ left: 114, top: 300 }),
     querySelector: selector => {
       if (!page.svgWidth) return null;
+      // The chart itself: drawn from the wrapper's corner, 900 px tall.
+      if (selector === '.linked-views svg') return { getBoundingClientRect: () => ({ left: 114, top: 300, right: 114 + page.svgWidth, bottom: 1200, width: page.svgWidth }) };
       const view = Object.keys(drawn).find(v => selector.includes(`.${v}_view_group path.background`));
       return view ? { getBoundingClientRect: () => drawn[view] } : null;
     },
@@ -822,7 +824,10 @@ const loneCompiled = compile(lone);
   page.svgWidth = 1196;
   expect(fit(1, { PLOT_WIDTH: 826 }, { plots: 826, hist: 500 }, 'b'), NO_UPDATE, 'a chart that fits');
   // The stylesheet is told where every view is, measured from that wrapper.
-  expect(Object.keys(styled).length, 20, 'positions reported: four sides of five views');
+  expect(Object.keys(styled).length, 22, 'positions reported: four sides of five views, and the chart\'s corner');
+  // The colours go in the chart's bottom right corner, which is not the
+  // heatmap's: the heatmap's legend stands to its right.
+  expect([styled['--chart-right'], styled['--chart-bottom']].join(' '), '1196px 900px', 'where the chart ends');
   expect([styled['--map-left'], styled['--map-top'], styled['--map-width'], styled['--map-height']].join(' '), '54px 11px 500px 400px', 'where the map is');
   expect([styled['--heat-left'], styled['--heat-top'], styled['--heat-width']].join(' '), '786px 11px 300px', 'where the heatmap is');
   expect([styled['--hist1-top'], styled['--hist2-top'], styled['--hist3-top'], styled['--hist3-height']].join(' '), '577px 673px 769px 50px', 'where the histograms are');
@@ -833,6 +838,7 @@ const loneCompiled = compile(lone);
   drawn.heat.left = 940;
   expect(fit(1, { PLOT_WIDTH: 826, OPACITY_VAR: 'depth' }, { plots: 826, hist: 500 }, 'b'), NO_UPDATE, 'a control that widens the chart');
   expect(styled['--heat-left'], '826px', 'the heatmap after a legend grew');
+  expect(styled['--chart-right'], '1236px', 'the chart\'s right edge after a legend grew');
   // The window narrows to 1000 px of room. The overhead is the one measured
   // when spec 'b' was drawn, not whatever a control has made of it since, and
   // the histograms give up the same 200 px.

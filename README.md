@@ -257,6 +257,7 @@ exercised directly by the test suite, without standing up a server.
 | `docs/make_figures.mjs` / `docs/make_marimo_figure.mjs` | Regenerate those images by driving the running apps with headless Chrome |
 | `docs/cdp.mjs` | The DevTools Protocol client both figure scripts share |
 | `docs/check_linked_views.mjs` | Runs the Dash chart's spec headlessly under the Vega versions it ships to, and fails if a control or a brush stops working |
+| `docs/check_layout.mjs` | Loads the running app in headless Chrome and fails if a group of controls laid over the chart covers another, covers a plot, or leaves the chart |
 | `scripts/bundle_plotly.py` | Flattens the package into a Plotly Cloud upload bundle (`pixi run bundle`) |
 | `scripts/embed_layout.py` | Re-embeds the marimo grid layout into the notebook (`pixi run layout`) |
 | `pixi.toml` / `pyproject.toml` | Environment, packaging, and tool configuration |

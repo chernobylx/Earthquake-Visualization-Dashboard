@@ -673,11 +673,13 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
 
 /* The colours', in the bottom right corner: two rows of three, all one width,
    the colour scale's dropdown in the sixth cell. 272 px in all, which
-   chart_fit.js allows for. Its right edge is the heatmap's. */
+   chart_fit.js allows for when it sizes the histograms. The corner is the
+   drawn chart's, which chart_fit.js measures: the heatmap's legend stands to
+   the right of the heatmap, so the heatmap's edge is not the chart's. */
 .bottom-right {
-    bottom: 0;
-    left: calc(var(--heat-left) + var(--heat-width));
-    transform: translateX(-100%);
+    left: var(--chart-right, 100%);
+    top: var(--chart-bottom, 100%);
+    transform: translate(-100%, -100%);
 }
 .swatch-controls { grid-template-columns: repeat(3, 84px); grid-auto-columns: 84px; gap: 8px 10px; }
 .swatch-controls .vega-bind-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
