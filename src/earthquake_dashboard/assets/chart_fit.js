@@ -26,9 +26,9 @@
     const MOST_REFITS = 3;  // in a row, without settling
     // Beside each histogram the stylesheet lays its controls and, against the
     // chart's right edge, the colours: 18 px, 336 of controls, 18 px, 272 of
-    // colours. A histogram takes what is left of the row. Keep in step with
-    // styles.css.
-    const BESIDE_HIST = 18 + 336 + 18 + 272;
+    // colours and 12 px between them and the edge. A histogram takes what is
+    // left of the row. Keep in step with styles.css.
+    const BESIDE_HIST = 18 + 336 + 18 + 272 + 12;
     const GUTTER = 54;      // the histograms' count axis, until it is measured
     const NARROWEST = 240;  // a histogram is never squeezed below this
 

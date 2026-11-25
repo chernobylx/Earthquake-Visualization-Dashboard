@@ -18,6 +18,7 @@ const WIDTHS = (process.env.WIDTHS || '1920,1366,1200').split(',').map(Number);
 // Laid over the chart, so each must stay inside it...
 const OVER = ['.map-controls', '.under-heat', '.beside-hist1', '.beside-hist2', '.beside-hist3', '.bottom-right'];
 // ...and what none of them may cover: each other and the plots.
+const INSET = 12;   // px between the colours and the chart's right and bottom edges
 const PLOTS = ['map', 'heat', 'hist1', 'hist2', 'hist3'].map(v => `.linked-views svg .${v}_view_group path.background`);
 
 const MEASURE = `(() => {
@@ -61,6 +62,11 @@ try {
       }
     }
     const colours = boxes['.bottom-right'], beside = boxes['.beside-hist3'];
+    // The colours stand a little in from the corner, and the histograms give
+    // up that much, so the gap to their controls is the same 18 px.
+    const inset = [chart[2] - colours[2], chart[3] - colours[3]];
+    if (inset.some(px => Math.abs(px - INSET) > 1)) fail(`the colours are ${inset.join(' and ')} px in from the chart's right and bottom, not ${INSET}`);
+    if (Math.abs(colours[0] - beside[2] - 18) > 2) fail(`the colours are ${colours[0] - beside[2]} px from the histogram controls, not 18`);
     console.log(`  ${width} px: chart ${chart[2] - chart[0]} wide; colours ${colours[0] - beside[2]} px clear of the histogram controls, `
       + `${chart[2] - colours[2]} px from the chart's right edge and ${chart[3] - colours[3]} px from its bottom`);
   }

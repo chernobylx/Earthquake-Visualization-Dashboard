@@ -302,6 +302,8 @@ above where they differ.
    heatmap's: the heatmap's legend stands to its right. Pinned to the heatmap they sat
    110 px over the histograms' controls, which are sized as if the colours ended at
    the chart's edge. `docs/check_layout.mjs` checks the overlaid groups in a browser.
+   They stand 12 px in from the chart's right and bottom edges, and the histograms
+   give up those 12 px so the gap to their controls stays 18.
    **Depth is drawn downwards.** The rows handed to the chart carry the negative of
    USGS's depth, so a deeper quake is lower on an axis, smaller as a point and darker
    on the colour scale. The table keeps USGS's figure.
