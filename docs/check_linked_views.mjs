@@ -168,6 +168,18 @@ function legendsOf(view) {
   })(view.scenegraph().root, 0, 0);
   return out;
 }
+/** The scale called `name`, as the running view holds it: what a mark or a
+ *  legend is drawn through. Vega-Lite names a scale after its channel, and
+ *  after its view too unless views share it. */
+function scaleIn(view, name) {
+  let found = null;
+  (function find(context) {
+    if (context.scales && context.scales[name]) found = context.scales[name].value;
+    for (const sub of context.subcontext || []) find(sub);
+  })(view._runtime);
+  if (!found) throw new Error(`no scale named ${name}`);
+  return found;
+}
 const pointLegends = view => { const all = legendsOf(view), x = Math.min(...all.map(l => l[1])); return all.filter(l => l[1] === x); };
 const heatLegends = view => { const all = legendsOf(view), x = Math.min(...all.map(l => l[1])); return all.filter(l => l[1] !== x); };
 
@@ -599,6 +611,128 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
       await set(wide, { [slider]: 0 });
     }
     say(`no colour legend label is drawn over another at any contrast: ${tried} settings tried`);
+  }
+  { // A colour legend's bar shows the colours the chart is drawn in, at any
+    // contrast. Vega draws a bar from the scale's colours at about fifteen
+    // round values of the variable and blends between them. A power scale
+    // bunches those at one end: by felt reports at a slider of -1, three
+    // quarters of the heatmap's bar was one blend from blue to orange while
+    // cells were drawn green and yellow. So each bar is filled from stops
+    // written out in the template, evenly spaced along the bar.
+    //
+    // What a bar should show is taken from Vega, not worked out here: at each
+    // label, the scale's own colour for that label's value; between labels,
+    // the scale held at a contrast of 1, where its colours run evenly along
+    // the bar; and the marks themselves, which must be filled from that scale.
+    const bars = await open(compiled, FLAT);
+    const scaleOf = name => scaleIn(bars, name);
+    const rgb = colour => { const m = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(String(colour)); return m ? [+m[1], +m[2], +m[3]] : null; };
+    const apart = (a, b) => Math.max(...a.map((x, i) => Math.abs(x - b[i])));
+    const barOf = legend => { let bar = null; walk(legend[4], n => { if (n.role === 'legend-gradient') bar = n.items[0]; }); return bar; };
+    const labelsOf = legend => { const out = []; walk(legend[4], n => { if (n.marktype === 'text' && n.role === 'legend-label') out.push(...n.items.map(i => i.datum)); }); return out; };
+    // The colour a share `f` of the way up a bar, as SVG blends its stops.
+    const shown = (fill, f) => {
+      const stops = fill.stops;
+      let [a, b] = [stops[0], stops[stops.length - 1]];
+      for (let k = 1; k < stops.length; k++) if (stops[k].offset >= f) { [a, b] = [stops[k - 1], stops[k]]; break; }
+      const [ca, cb] = [rgb(a.color), rgb(b.color)], t = b.offset === a.offset ? 0 : (f - a.offset) / (b.offset - a.offset);
+      return ca && cb ? ca.map((x, i) => x + t * (cb[i] - x)) : null;
+    };
+    const LEGENDS = [
+      { name: "the points' legend", scale: 'color', picker: 'COLOR_VAR', slider: 'COLOR_EXP_LOG', box: 'COLOR_EXP_OFF', find: () => pointLegends(bars).find(barOf),
+        marks: () => items(bars, 'map_points').filter(i => i.datum.has_colour).map(i => [i.fill, i.datum.color_value]) },
+      { name: "the heatmap's legend", scale: 'heat_view_fill', picker: 'HEAT_COLOR', slider: 'HEAT_EXP_LOG', box: 'HEAT_EXP_OFF', find: () => heatLegends(bars).find(barOf),
+        marks: () => items(bars, 'heat_filtered').map(i => [i.fill, i.datum.cell_value]) },
+    ];
+    const SHARES = Array.from({ length: 201 }, (_, j) => j / 200);
+    const NEAR = 6;   // of 255, in the channel that is furthest out
+    for (const legend of LEGENDS) {
+      const options = spec.params.find(p => p.name === legend.picker).bind.options;
+      const worst = { between: [0, ''], label: [0, ''] };
+      let measured = 0, broken = '';
+      for (const floor of [0.2, 0]) for (const scheme of ['turbo', 'viridis']) for (const variable of options) {
+        await set(bars, { COLOR_MIN: floor, COLOR_SCHEME: scheme, [legend.picker]: variable, [legend.slider]: 0 });
+        const even = scaleOf(legend.scale), [lo, hi] = even.domain();
+        if (!(lo >= 0)) broken ||= `${variable}: the scale's range starts at ${lo}, below 0, where a power has no root`;
+        const ramp = SHARES.map(f => rgb(even(lo + f * (hi - lo))));
+        for (let step = -10; step <= 10; step++) {
+          await set(bars, { [legend.slider]: step / 10 });
+          const scale = scaleOf(legend.scale), bar = barOf(legend.find()), where = `${variable} at a slider of ${step / 10}, floor ${floor}, ${scheme}`;
+          if (!bar || !bar.fill || !bar.fill.stops) { broken ||= `${where}: the bar is filled ${JSON.stringify(bar && bar.fill)}`; continue; }
+          if (!(bar.height > bar.width && bar.fill.x1 === bar.fill.x2 && bar.fill.y1 === 1 && bar.fill.y2 === 0)) broken ||= `${where}: the bar does not run from its bottom to its top`;
+          if (bar.fill.stops.some(stop => !rgb(stop.color))) { broken ||= `${where}: a stop is coloured ${bar.fill.stops.map(st => st.color).find(c => !rgb(c))}`; continue; }
+          SHARES.forEach((f, j) => { const off = apart(shown(bar.fill, f), ramp[j]); if (off > worst.between[0]) worst.between = [off, `${where}, ${Math.round(f * 100)}% of the way up`]; });
+          for (const datum of labelsOf(legend.find())) {
+            const off = apart(shown(bar.fill, datum.perc), rgb(scale(datum.value)));
+            if (off > worst.label[0]) worst.label = [off, `${where}, at the label for ${datum.value}`];
+          }
+          const strays = legend.marks().filter(([fill, value]) => fill !== scale(value));
+          if (strays.length) broken ||= `${where}: ${strays.length} marks are not filled from the legend's scale, the first ${strays[0][0]} for ${strays[0][1]}`;
+          measured++;
+        }
+      }
+      if (broken) fail(`${legend.name}: ${broken}`);
+      for (const [kind, [off, where]] of Object.entries(worst))
+        if (off > NEAR) fail(`${legend.name}'s bar is ${Math.round(off)} of 255 from the scale's colour ${kind === 'label' ? 'at a label' : 'between labels'}: ${where}`);
+      // With the box ticked every mark is one colour, and the bar is that colour.
+      await set(bars, { COLOR_MIN: 0.2, COLOR_SCHEME: 'magma', [legend.slider]: 0, [legend.box]: true });
+      const flat = barOf(legend.find()).fill, drawn = new Set(legend.marks().map(([fill]) => fill));
+      const inBar = new Set(typeof flat === 'string' ? [flat] : flat.stops.map(stop => stop.color));
+      if (inBar.size !== 1 || drawn.size !== 1 || !drawn.has([...inBar][0])) fail(`${legend.name}, box ticked: the bar is filled ${[...inBar].slice(0, 3).join(', ')} and the marks ${[...drawn].slice(0, 3).join(', ')}`);
+      await set(bars, { [legend.box]: false });
+      say(`${legend.name}: ${measured} bars, at most ${Math.round(worst.between[0])} of 255 from the scale between labels and ${Math.round(worst.label[0])} at a label; one colour with the box ticked`);
+    }
+    // The points' bar is as see-through as it was.
+    const dim = barOf(LEGENDS[0].find()).opacity;
+    if (dim !== 0.7) fail(`the points' colour bar has an opacity of ${dim}`);
+    // A scale with nothing to spread -- one quake, or a variable no quake has a
+    // value for -- still gives its bar a colour, and the marks theirs.
+    const none = spec.datasets.eq.map(r => ({ ...r, mmi: null }));
+    for (const [what, rows, signals] of [['one quake', spec.datasets.eq.slice(0, 1), {}], ['no quake with an MMI', none, { COLOR_VAR: 'mmi', HEAT_COLOR: 'mmi' }]]) {
+      const odd = await open(compile({ ...spec, datasets: { eq: rows } }), { ...FLAT, ...signals });
+      for (const step of [-1, 0, 1]) {
+        await set(odd, { COLOR_EXP_LOG: step, HEAT_EXP_LOG: step });
+        for (const [name, legends] of [["the points' legend", pointLegends], ["the heatmap's legend", heatLegends]]) {
+          const bar = barOf(legends(odd).find(barOf));
+          const colours = typeof bar.fill === 'string' ? [bar.fill] : bar.fill.stops.map(stop => stop.color);
+          if (!colours.length || colours.some(c => !rgb(c))) fail(`${what}, slider ${step}: ${name}'s bar is filled ${[...new Set(colours)].slice(0, 3).join(', ')}`);
+        }
+      }
+    }
+  }
+  { // The other legends are symbols, one for each labelled value, and exact for
+    // a plainer reason: each symbol is drawn through the scale the marks are
+    // drawn through. That is so only while no mark is sized or faded by
+    // anything after its scale, so it is read here, not assumed.
+    const view = await open(compiled, { ...FLAT, SIZE_VAR: 'depth', OPACITY_VAR: 'felt', COLOR_VAR: 'mag' });
+    const symbolsOf = legend => { const out = []; walk(legend[4], n => { if (n.role === 'legend-symbol') out.push(...n.items); }); return out; };
+    const same = (a, b) => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(b));
+    let read = 0;
+    for (const [size, opacity] of [['depth', 'felt'], ['mag', 'dyfi_sig'], ['felt', 'lat']]) for (const step of [-1, -0.4, 0, 0.7, 1]) for (const floor of [0.3, 0]) {
+      await set(view, { SIZE_VAR: size, OPACITY_VAR: opacity, SIZE_EXP_LOG: step, OPACITY_EXP_LOG: step, SIZE_MIN: floor, OPACITY_MIN: floor || 0.01 });
+      const where = `size by ${size}, opacity by ${opacity}, sliders at ${step}, floors ${floor}`;
+      const label = view.signal('VAR_LABEL');
+      for (const [channel, scaleName, field, title, legends, layers] of [
+        ['size', 'size', 'size_value', label[size], pointLegends, ['map_points']],
+        ['opacity', 'map_view_opacity', 'opacity_value', label[opacity], pointLegends, ['map_points']],
+        ['opacity', 'heat_view_opacity', 'n', 'Quakes per cell', heatLegends, ['heat_all', 'heat_filtered']],
+      ]) {
+        const scale = scaleIn(view, scaleName);
+        for (const name of layers) {
+          const strays = items(view, name).filter(i => !same(i[channel], scale(i.datum[field])));
+          if (strays.length) fail(`${where}: ${strays.length} of ${name} have a ${channel} their scale does not give, the first ${strays[0][channel]} for ${strays[0].datum[field]}`);
+        }
+        const legend = legends(view).find(l => l[0] === title && symbolsOf(l).length);
+        if (!legend) { fail(`${where}: no symbol legend titled ${title}`); continue; }
+        const off = symbolsOf(legend).filter(i => !same(i[channel], scale(i.datum.value)));
+        if (off.length) fail(`${where}: the legend ${title} draws ${off[0].datum.value} at a ${channel} of ${off[0][channel]}, where the scale gives ${scale(off[0].datum.value)}`);
+        read += symbolsOf(legend).length;
+      }
+      const shape = scaleIn(view, 'shape'), known = new Set(shape.domain());
+      const misshapen = items(view, 'map_points').filter(i => known.has(i.datum.shape_value) && i.shape !== shape(i.datum.shape_value));
+      if (misshapen.length) fail(`${where}: ${misshapen.length} points are not the shape their scale gives`);
+    }
+    say(`symbol legends: ${read} symbols each drawn as the scale draws that value's marks, by size, opacity and count`);
   }
   say(`contrast sliders run from 0.1 to 10 in powers of ten; with the box ticked every point has size ${flat.size}, colour ${flat.brightness}, opacity ${flat.opacity}`);
   // A legend still reads in the variable's own units: depths, not offsets.

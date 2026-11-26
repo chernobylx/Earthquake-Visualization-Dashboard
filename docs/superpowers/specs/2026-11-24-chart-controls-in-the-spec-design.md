@@ -720,23 +720,66 @@ above where they differ.
       slider that legend reads "0" alone. The headless check gives one quake
       14,818 felt reports and tries each of the twelve variables at each of the
       slider's 21 steps on both legends.
-    - *Not fixed: a colour legend's bar off a contrast of 1.* Vega draws the
-      bar from the colours at the scale's round ticks, about fifteen of them
-      evenly spaced in the variable, and blends straight between. A power scale
-      bunches those at one end: by felt reports at a slider of -1, three
-      quarters of the bar is one blend from blue to orange with no green or
-      yellow in it, while cells are drawn green and yellow. The cells and the
-      points are coloured correctly; the bar is wrong. The points' legend has
-      had this since it had a contrast, and the heatmap's since item 30. The
-      number of stops can be set from the spec, but they stay evenly spaced in
-      the variable, so a thousand of them still leave half the bar one blend at
-      -1. A true bar needs stops evenly spaced along the bar, which means
-      either writing each stop out by hand in the legend's encoding or keeping
-      the scale linear and putting the contrast in the data, with legend labels
-      worked back from positions. Either is a design of its own; neither is
-      built.
+    - *A colour legend's bar off a contrast of 1.* Vega draws the bar from the
+      colours at the scale's round ticks, about fifteen of them evenly spaced in
+      the variable, and blends straight between. A power scale bunches those at
+      one end: by felt reports at a slider of -1, three quarters of the bar is
+      one blend from blue to orange with no green or yellow in it, while cells
+      are drawn green and yellow. The cells and the points are coloured
+      correctly; the bar is wrong. The points' legend has had this since it had
+      a contrast, and the heatmap's since item 30. Left for Jonathan to decide,
+      and fixed in item 33.
     - *Three camera angles no test pinned,* and three docstrings left behind by
       items 29 and 31: fixed.
     - *Set aside:* a hue slider's 60 px track moves about 8 degrees per pixel
       under the mouse, so a drag cannot land on every hue; the arrow keys move
       one degree.
+33. **Exact bars on the colour legends.** Jonathan: "Ideally all legends will be
+    exact. What is necessary to fix this?", and then "Build it". Each of the two
+    colour legends gets `encoding.gradient.fill`, a value whose expression is a
+    linear gradient of 33 stops evenly spaced up the bar. A power scale puts the
+    value v a share (v^e - lo^e) / (hi^e - lo^e) of the way up, so the stop a
+    share f of the way up is coloured `scale(name, (lo^e + f (hi^e - lo^e))^(1/e))`,
+    with lo and hi from `domain(name)` and e the legend's contrast. With the box
+    ticked e is 0, which has no root; the bar is then the one colour the scale
+    gives everything, as the marks are.
+    *Measured,* headless, on 1,764 bars (both legends, each variable, the
+    slider's 21 steps, a colour floor of 0.2 and 0, turbo and viridis), the
+    worst channel of 255: Vega's own bar 221 from the scale between labels and
+    39 at a label; 17 stops 13; 33 stops 3 and 4. Vega's bar at a contrast of 1
+    is 4, so 33 stops are as good everywhere as it was at its best. In the
+    browser on the live catalogue, by felt reports at a slider of -1, every
+    cell and every point is within about 1 of a colour on its bar, where 41 of
+    90 cells had been more than 40 from every colour on Vega's.
+    *Approaches:* more of Vega's stops (`count` on the gradient), which stay
+    evenly spaced in the variable, so a thousand still leave half the bar one
+    blend at -1; a hidden second scale to draw the bar from, which needs a dummy
+    encoding on a mark in each view; a linear scale with the contrast worked into
+    the data, which is exact but leaves labels that are not round numbers even
+    at the default. Written-out stops change nothing but the bar.
+    *What it costs:* an expression of about 6,000 characters in each legend,
+    which `tests/test_spec.py` regenerates and compares; and a dependence on
+    the names Vega-Lite gives the scales, `color` and `heat_view_fill`, which
+    the headless check reads the scales by, so a rename fails it. The form is
+    `{"value": {"expr": ...}}`: Vega-Lite drops a `{"signal": ...}` there
+    without a word.
+    *Odd data:* with one quake, or a variable no quake has a value for, the
+    scale has nothing to spread and gives every mark its middle colour. The bar
+    is that colour. Vega's own bar showed the whole scheme there.
+    *The other legends:* size, opacity, shape and "Quakes per cell" are symbol
+    legends, one symbol for each labelled value, drawn through the scale the
+    marks are drawn through. The headless check now reads that too: 420 symbols
+    and every point and cell, across three pairs of variables, five slider
+    steps and two floors. A quake with no alert is not a fifth shape: the
+    loader fills a blank alert in as green.
+    *A limit no bar removes:* points and cells are translucent, so on screen
+    each is its scale's colour over what is behind it, and the points' bar is
+    drawn at 0.7.
+    *How it was checked:* the headless check takes what a bar should show from
+    Vega, not from the formula above: the running scale's colour at each
+    label's value, the scale held at a contrast of 1 between labels, and every
+    mark's own fill against that scale. It failed at 221 and 222 before the
+    change. The layout check reads the gradient the browser drew.
+    *The browser helper:* after a restart of the machine headless Chrome loaded
+    no page at all. It was waiting on D-Bus for a system keyring that never
+    answered; `docs/cdp.mjs` now starts it with `--password-store=basic`.

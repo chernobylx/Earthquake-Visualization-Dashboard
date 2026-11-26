@@ -120,6 +120,34 @@ const HEAT_GRID = `(() => {
   }
   return JSON.stringify(out);
 })()`;
+// A dropdown set to the option with this value.
+const choose = (name, value) => `(() => {
+  const s = document.querySelector('select[name="${name}"]');
+  s.value = '${value}';
+  s.dispatchEvent(new Event('change', { bubbles: true }));
+  return true;
+})()`;
+// A colour legend's bar as the browser drew it, and how far each mark of its
+// view is from the nearest colour anywhere on it, of 255 in the channel that
+// is furthest out. A mark with no value is grey and is not on the bar.
+const BAR = (group, marks) => `(() => {
+  const svg = document.querySelector('.linked-views svg'), bar = svg.querySelector('.${group} .role-legend-gradient path');
+  const id = /url\\(.*#([^)"']+)/.exec(bar.getAttribute('fill') || ''), gradient = id && svg.querySelector('#' + CSS.escape(id[1]));
+  const rgb = c => { const m = /rgb\\((\\d+), ?(\\d+), ?(\\d+)\\)/.exec(c || ''); return m ? [+m[1], +m[2], +m[3]] : null; };
+  if (!gradient) return JSON.stringify({ stops: 0 });
+  const stops = [...gradient.querySelectorAll('stop')].map(s => [parseFloat(s.getAttribute('offset')), rgb(s.getAttribute('stop-color'))]);
+  const shown = [];
+  for (let j = 0; j <= 2000; j++) {
+    const f = j / 2000; let a = stops[0], b = stops[stops.length - 1];
+    for (let k = 1; k < stops.length; k++) if (stops[k][0] >= f) { a = stops[k - 1]; b = stops[k]; break; }
+    const t = b[0] === a[0] ? 0 : (f - a[0]) / (b[0] - a[0]);
+    shown.push(a[1].map((x, i) => x + t * (b[1][i] - x)));
+  }
+  const fills = [...svg.querySelectorAll('.${marks} path')].map(p => rgb(p.getAttribute('fill'))).filter(Boolean);
+  const off = fills.map(c => Math.min(...shown.map(r => Math.max(...r.map((x, i) => Math.abs(x - c[i]))))));
+  return JSON.stringify({ stops: stops.length, marks: fills.length, astray: off.filter(d => d > 6).length, worst: Math.round(Math.max(0, ...off) * 10) / 10,
+    upright: gradient.getAttribute('x1') === gradient.getAttribute('x2') && gradient.getAttribute('y1') === '1' && gradient.getAttribute('y2') === '0' });
+})()`;
 // A slider, moved as a hand would move it.
 const slide = (name, value) => `(() => {
   const s = document.querySelector('input[type="range"][name="${name}"]');
@@ -327,6 +355,25 @@ try {
       await sleep(2000);
       if ((await cells()) !== opened) fail('the heatmap contrast back at 0 did not put the cells back');
       console.log(`  ${width} px: heatmap contrast: ${new Set(opened.split('|')).size} colours at 10^0, ${new Set(spread.split('|')).size} at 10^1, ${flat} with the box ticked`);
+      // Each colour legend's bar holds the colours its marks are drawn in, at a
+      // strong contrast too. Vega's own bar did not: by felt reports at -1,
+      // 41 of 90 cells were more than 40 of 255 from every colour on it. The
+      // stops are written out in the template; this is the browser drawing them.
+      for (const [whose, group, marks, picker, slider] of [["the heatmap's", 'heat_view_group', 'heat_filtered_marks', 'HEAT_COLOR', 'HEAT_EXP_LOG'],
+                                                             ["the points'", 'map_view_group', 'map_points_marks', 'COLOR_VAR', 'COLOR_EXP_LOG']]) {
+        const was = await page.evalJs(`document.querySelector('select[name="${picker}"]').value`);
+        await page.evalJs(choose(picker, 'felt'));
+        await page.evalJs(slide(slider, -1));
+        await sleep(2500);
+        const bar = JSON.parse(await page.evalJs(BAR(group, marks)));
+        if (!(bar.stops >= 33 && bar.upright)) fail(`${whose} colour bar is drawn from ${bar.stops} stops${bar.upright ? '' : ', and not from its bottom to its top'}`);
+        else if (!(bar.marks > 1 && bar.astray === 0)) fail(`by felt reports at a slider of -1, ${bar.astray} of ${bar.marks} marks are more than 6 of 255 from every colour on ${whose} bar, the worst ${bar.worst}`);
+        else console.log(`  ${width} px: ${whose} bar by felt reports at 10^-1: ${bar.stops} stops, ${bar.marks} marks within ${bar.worst} of 255 of it`);
+        await page.evalJs(choose(picker, was));
+        await page.evalJs(slide(slider, 0));
+        await sleep(2500);
+      }
+      if ((await cells()) !== opened) fail('the heatmap is not as it opened after its legend was read');
     }
     for (const [name, label] of PICKS) {
       await page.evalJs(pick(name, label));

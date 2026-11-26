@@ -662,6 +662,30 @@ REAL_UNITS = "{0} ? format(datum.value + {0}, NUMBER_FORMAT) : datum.label"
 CROWDED = "(datum.index > 0 && datum.perc < LEGEND_CROWD || datum.index < 1 && datum.perc > 1 - LEGEND_CROWD)"
 
 
+def exact_bar(scale, exponent):
+    """What a colour legend's bar is filled with: 33 stops, evenly spaced up
+    the bar, each the scale's colour for the value that stands there.
+
+    Vega fills a bar from the scale's colours at about fifteen round values of
+    the variable and blends between them. A contrast far from 1 bunches those
+    at one end, and most of the bar becomes one blend that can lack colours
+    the chart is drawn in: measured, up to 221 of 255 out. Nothing in a legend
+    asks for stops spaced along the bar, so they are written out. A power
+    scale puts the value v a share (v^e - lo^e) / (hi^e - lo^e) of the way up,
+    so the value a share f of the way up is (lo^e + f (hi^e - lo^e))^(1/e).
+
+    With the box ticked the power is 0, which has no root; every mark is then
+    the one colour the scale gives anything, and so is the bar.
+    """
+    lo, hi = f"pow(domain('{scale}')[0], {exponent})", f"pow(domain('{scale}')[1], {exponent})"
+    stops = ', '.join(
+        f"{{offset: {k / 32}, color: scale('{scale}', pow({lo} + {k / 32} * ({hi} - {lo}), 1 / {exponent}))}}"
+        for k in range(33))
+    return {'gradient': {'fill': {'value': {'expr': (
+        f"{exponent}_OFF ? scale('{scale}', domain('{scale}')[0]) : "
+        f"{{gradient: 'linear', x1: 0, y1: 1, x2: 0, y2: 0, stops: [{stops}]}}")}}}}
+
+
 def test_every_data_colour_uses_trimmed_magma_on_the_picked_variable():
     """One shared colour scale, one scheme, one legend title.
 
@@ -698,7 +722,9 @@ def test_every_data_colour_uses_trimmed_magma_on_the_picked_variable():
         # every tick at the middle of the bar, where Vega drew the first label
         # and the last on top of each other. The bar is left bare instead.
         wanted = {'title': {'signal': 'VAR_LABEL[COLOR_VAR]'},
-                  'labelExpr': f"COLOR_EXP_OFF || {CROWDED} ? '' : " + REAL_UNITS.format('colourShift')
+                  'labelExpr': f"COLOR_EXP_OFF || {CROWDED} ? '' : " + REAL_UNITS.format('colourShift'),
+                  # Vega-Lite names the one colour scale the views share `color`.
+                  'encoding': exact_bar('color', 'COLOR_EXP'),
                   } if name == 'map_points' else None
         assert definition.get('legend', 'unset') == wanted, name
         calculated = {t.get('as'): t.get('calculate') for t in layer(load_template(), name)['transform']}
@@ -784,9 +810,11 @@ def test_the_heatmap_has_a_contrast_of_its_own():
     at = names.index('HEAT_EXP_LOG')
     assert names[at:at + 3] == ['HEAT_EXP_LOG', 'HEAT_EXP_OFF', 'HEAT_EXP']
     # Nothing but the cells reads it, and the cells read no other contrast.
-    views = json.dumps(spec['vconcat'])
-    assert views.count('HEAT_EXP') == 2   # the scale's exponent, and the legend's HEAT_EXP_OFF
-    assert 'COLOR_EXP' not in json.dumps(layer(spec, 'heat_filtered'))
+    # They read it for the scale's exponent and in the legend: its labels' box,
+    # and the bar's stops, which undo the power.
+    views, cells = json.dumps(spec['vconcat']), json.dumps(layer(spec, 'heat_filtered'))
+    assert views.count('HEAT_EXP') == cells.count('HEAT_EXP') > 0
+    assert 'COLOR_EXP' not in cells
 
 
 def test_sliders_set_the_floor_of_size_and_of_opacity():
@@ -1271,7 +1299,9 @@ def test_a_picker_chooses_what_colours_the_heatmap():
         'legend': {
             'title': {'signal': 'VAR_LABEL[HEAT_COLOR]'},
             'labelExpr': f"HEAT_EXP_OFF || {CROWDED} ? '' : HEAT_COLOR === 'time' ? utcFormat(datum.value + heatColourShift, '%b %d') : "
-                         + REAL_UNITS.format('heatColourShift')},
+                         + REAL_UNITS.format('heatColourShift'),
+            # And the heatmap's own, after the view and the channel.
+            'encoding': exact_bar('heat_view_fill', 'HEAT_EXP')},
     }
     assert 'COLOR_VAR' not in json.dumps(layer(spec, 'heat_view'))
     assert 'fill' not in layer(spec, 'heat_all')['encoding']

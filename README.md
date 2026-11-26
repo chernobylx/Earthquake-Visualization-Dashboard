@@ -274,12 +274,20 @@ the histograms count it in their grey totals but not in their coloured bars, so 
 bar can stand shorter than its total with nothing brushed. A quake with no value for the
 size or opacity variable is drawn at the bottom of that scale.
 
-**A colour legend's bar is only exact at a contrast of 1.** Vega draws the bar from the
-colours at about fifteen round values of the variable and blends between them. A contrast
-slider moved far from 0 bunches those values at one end, so most of the bar becomes one
-blend and can lack colours the points or the cells are drawn in. The points and the cells
-are coloured correctly; read a value from a tooltip. At a strong contrast the legend also
-leaves out a label that would land on the one at the end of the bar.
+**A colour legend's bar is filled from stops written out in the template.** Vega fills a
+bar from the scale's colours at about fifteen round values of the variable and blends
+between them. A contrast slider moved far from 0 bunches those values at one end, and most
+of the bar became one blend that lacked colours the points or the cells were drawn in: up
+to 221 of 255 out in one channel. So each of the two colour legends carries 33 stops of its
+own, evenly spaced up the bar, each the scale's colour for the value that stands there. The
+bar is then within 4 of 255 of the scale at any contrast, which is what Vega's own bar
+managed only at a contrast of 1. The stops ask for the scales by the names Vega-Lite gives
+them, `color` and `heat_view_fill`; `docs/check_linked_views.mjs` fails if either changes.
+At a strong contrast a legend leaves out a label that would land on the one at the end of
+its bar. The size, opacity, shape and count legends are symbols, one for each labelled
+value, drawn through the scale the marks are drawn through, and the same check reads that.
+A point or a cell is translucent, so on screen it is its scale's colour over whatever is
+behind it; a legend shows the scale's colour.
 
 ## Architecture
 

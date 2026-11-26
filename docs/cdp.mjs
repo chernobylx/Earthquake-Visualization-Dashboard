@@ -16,6 +16,10 @@ export async function openPage({ chrome: chromePath = process.env.CHROME, port =
   const profile = mkdtempSync(join(tmpdir(), 'cdp-'));
   const chrome = spawn(chromePath, [
     '--headless', '--disable-gpu', '--no-sandbox', '--hide-scrollbars',
+    // No system keyring. Chrome asks D-Bus for one before its first request,
+    // and where a session bus is up but no keyring answers it (WSL with
+    // systemd) it waits for good: no page loads, and nothing is logged.
+    '--password-store=basic',
     `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`,
     'about:blank',
   ], { stdio: 'ignore' });
