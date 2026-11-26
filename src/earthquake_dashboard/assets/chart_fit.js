@@ -57,16 +57,21 @@
     function place(space) {
         const stage = space.well.querySelector('.chart-stage');
         if (!stage) return;
+        // Everything is measured before anything is stored. Storing the map's
+        // width resizes the points' controls above the chart, and when their
+        // names wrap differently the stage moves down or up; a view measured
+        // after that against where the stage had been is out by as much.
         const origin = stage.getBoundingClientRect();
+        const places = {};
         for (const view of VIEWS) {
             const plot = stage.querySelector('.linked-views svg .' + view + '_view_group path.background');
             if (!plot) continue;
             const box = plot.getBoundingClientRect();
             if (!(box.width > 0)) continue;
-            const at = { left: box.left - origin.left, top: box.top - origin.top, width: box.width, height: box.height };
-            for (const side in at) {
-                space.well.style.setProperty('--' + view + '-' + side, Math.round(at[side]) + 'px');
-            }
+            places[view + '-left'] = box.left - origin.left;
+            places[view + '-top'] = box.top - origin.top;
+            places[view + '-width'] = box.width;
+            places[view + '-height'] = box.height;
         }
         // And where the chart itself ends, for the colours in its bottom right
         // corner. That is not the heatmap's corner: the heatmap's legend
@@ -75,8 +80,11 @@
         const svg = stage.querySelector('.linked-views svg');
         const whole = svg ? svg.getBoundingClientRect() : null;
         if (whole && whole.width > 0) {
-            space.well.style.setProperty('--chart-right', Math.round(whole.right - origin.left) + 'px');
-            space.well.style.setProperty('--chart-bottom', Math.round(whole.bottom - origin.top) + 'px');
+            places['chart-right'] = whole.right - origin.left;
+            places['chart-bottom'] = whole.bottom - origin.top;
+        }
+        for (const name in places) {
+            space.well.style.setProperty('--' + name, Math.round(places[name]) + 'px');
         }
     }
 

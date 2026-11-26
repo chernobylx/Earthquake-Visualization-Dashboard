@@ -22,6 +22,14 @@
 // only if the stylesheet starts it where it should. It moves each contrast
 // slider and ticks each box, and counts what the quakes are drawn in.
 //
+// And it reads the places chart_fit.js stored for the stylesheet against where
+// each view stands, on a page nobody has touched and again after the window is
+// resized. The script once took the stage's place, then set the map's width,
+// which rewraps the points' controls above the chart and moves the stage; the
+// other views were measured against where the stage had been. At 1280 px every
+// group but the map's stood 28 px too high until a control was moved, and
+// after a resize from 1366 to 1000 px they stood 42 px too low.
+//
 // And the page around the chart: the nav is a rail down the left side, and the
 // catalog's status stands in the Query card's banner.
 //
@@ -31,7 +39,11 @@ import { openPage, sleep } from './cdp.mjs';
 const BASE = process.env.BASE || 'http://127.0.0.1:8050';
 // 1200 is the narrowest window with the rail; 1100 is one without it, where
 // the nav goes back across the top.
-const WIDTHS = (process.env.WIDTHS || '1920,1366,1200,1100').split(',').map(Number);
+// 1280 is where the points' controls rewrap as the map's width is first set.
+const WIDTHS = (process.env.WIDTHS || '1920,1366,1280,1200,1100').split(',').map(Number);
+// One resize with no reload, between two widths that wrap those controls
+// differently.
+const RESIZE = (process.env.RESIZE || '1366,1000').split(',').map(Number);
 // The chart is never narrower than its plots' floor and what stands around
 // them, about 955 px. Beside a 172 px rail that needs a window of 1145, and
 // by 1160 the colours are still 5 px short of their gap. So: from 1200.
@@ -49,6 +61,24 @@ const MEASURE = `(() => {
   const all = {}; for (const s of ${JSON.stringify([...OVER, ...PLOTS, '.linked-views svg'])}) all[s] = box(s);
   return JSON.stringify({ boxes: all, scrolls: well.scrollWidth - well.clientWidth });
 })()`;
+
+// How far each place chart_fit.js stored is from where that view stands now,
+// in px: left and top for a view, right and bottom for the chart.
+const STORED = `(() => {
+  const well = document.getElementById('visualizer_output'), stage = well.querySelector('.chart-stage');
+  const origin = stage.getBoundingClientRect(), stored = name => parseFloat(well.style.getPropertyValue('--' + name));
+  const off = {};
+  for (const view of ['map', 'heat', 'hist1', 'hist2', 'hist3']) {
+    const plot = stage.querySelector('.linked-views svg .' + view + '_view_group path.background').getBoundingClientRect();
+    off[view] = [stored(view + '-left') - (plot.left - origin.left), stored(view + '-top') - (plot.top - origin.top)];
+  }
+  const svg = stage.querySelector('.linked-views svg').getBoundingClientRect();
+  off.chart = [stored('chart-right') - (svg.right - origin.left), stored('chart-bottom') - (svg.bottom - origin.top)];
+  return JSON.stringify(off);
+})()`;
+// A place is stored rounded, so half a pixel either way is as near as it gets.
+const misplaced = off => Object.entries(off).filter(([, by]) => !by.every(px => Math.abs(px) <= 1))
+  .map(([name, by]) => `${name} by ${by.map(px => Math.round(px * 10) / 10).join(' and ')} px`);
 
 // Where the plots are and how far any text reaches past the chart's edges.
 const DRAWN = `(() => {
@@ -166,6 +196,10 @@ try {
     const fail = text => failures.push(`${width} px: ${text}`);
     for (const [name, b] of Object.entries(boxes)) if (!b) fail(`${name} is not on the page`);
     if (failures.length) break;
+    // First, before anything is moved: moving a control stores every place
+    // afresh, which would hide a place stored wrongly as the page opened.
+    const astray = misplaced(JSON.parse(await page.evalJs(STORED)));
+    if (astray.length) fail(`untouched, the stored places are off: ${astray.join('; ')}`);
     const chart = boxes['.linked-views svg'];
     if (scrolls > 0) fail(`the chart is ${scrolls} px wider than its well`);
     for (const name of OVER) {
@@ -417,6 +451,20 @@ try {
       console.log(`  ${width} px: colour floor: ${colours[0]} colours at 0, ${colours[1]} at 1, ${colours[0.2]} at 0.2`);
     }
   }
+  // A resize, with no reload and nothing moved after it.
+  const [from, to] = RESIZE;
+  await page.S('Emulation.setDeviceMetricsOverride', { width: from, height: 1000, deviceScaleFactor: 1, mobile: false });
+  page.goto('about:blank').catch(() => {});
+  await page.waitFor(`location.href === 'about:blank'`, 'a blank page', 30000);
+  page.goto(`${BASE}/dashboard`).catch(() => {});
+  await sleep(1000);
+  await page.waitFor(`location.pathname === '/dashboard' && document.querySelector('.linked-views svg .hist3_view_group')`, `the chart at ${from} px`, 90000);
+  await sleep(6000);
+  await page.S('Emulation.setDeviceMetricsOverride', { width: to, height: 1000, deviceScaleFactor: 1, mobile: false });
+  await sleep(8000);   // the resize settles, then the chart is redrawn to fit
+  const astray = misplaced(JSON.parse(await page.evalJs(STORED)));
+  if (astray.length) failures.push(`resized from ${from} to ${to} px, the stored places are off: ${astray.join('; ')}`);
+  else console.log(`  resized from ${from} to ${to} px: every stored place is where its view stands`);
 } finally {
   page.close();
 }
