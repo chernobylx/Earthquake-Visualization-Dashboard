@@ -352,10 +352,14 @@ def control_group(name, container_id, layout):
     """A group's name over the container vega-embed fills with its controls.
 
     The name is its own element because Vega empties a container before it
-    fills it. A 'paired-controls' container fills column by column, two rows
-    deep, so the second control of each pair in the template lands under the
-    first: a bin slider under its selector, a contrast slider under its picker.
-    'swatch-controls' narrows the columns to a colour swatch.
+    fills it. A 'paired-controls' container fills column by column, so the
+    second control of each pair in the template lands under the first: a bin
+    slider under its selector, a minutes slider under its degrees. It is two
+    rows deep, but for the points' controls, which the stylesheet makes four:
+    a picker, its contrast, the box that turns the contrast off and its floor.
+    'swatch-controls', the colours, fills row by row instead, three narrow
+    columns across: three swatches, the water's three sliders, the land's, and
+    the scale across the last row.
     """
     return html.Div([
         html.Div(name, className='group-name'),

@@ -556,6 +556,50 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
     }
     say(`no legend label is drawn over another with a contrast off: ${tried} variables tried`);
   }
+  { // Nor with a contrast on, however strong. A high power squeezes a colour
+    // legend's ticks to one end of its bar, and Vega, thinning the labels,
+    // always keeps the first and the last, whether or not they still fit. It
+    // shows when the top round number is well under the largest value: felt
+    // reports ran 0 to 14,818 in the catalogue, ticked at 0, 5,000 and 10,000,
+    // and at the top of the slider "0" was printed on "10,000". So here one
+    // quake is felt by nobody and one by 14,818, where the rest stop under 400.
+    const rows = spec.datasets.eq.map(r => ({ ...r }));
+    const felt = rows.filter(r => r.felt != null);
+    [felt[0].felt, felt[1].felt] = [0, 14818];
+    const wide = await open(compile({ ...spec, datasets: { eq: rows } }), FLAT);
+    // Two labels a reader can see, one within a line's height of the other.
+    const crowded = legend => {
+      const seen = [], hits = [];
+      (function down(mark, ox, oy) {
+        for (const i of mark.items || []) {
+          const [x, y] = [ox + (i.x || 0), oy + (i.y || 0)];
+          if (mark.marktype === 'text' && mark.role === 'legend-label' && String(i.text ?? '').trim() && i.opacity !== 0) {
+            for (const [sx, sy, text] of seen) if (Math.abs(sx - x) < 2 && Math.abs(sy - y) < 9) hits.push(`"${text}" and "${i.text}" ${Math.abs(sy - y).toFixed(1)} px apart`);
+            seen.push([x, y, i.text]);
+          }
+          if (mark.marktype === 'group') for (const child of i.items || []) down(child, x, y);
+        }
+      })({ marktype: 'group', items: [{ items: legend.items }] }, 0, 0);
+      return hits;
+    };
+    const steps = Array.from({ length: 21 }, (_, i) => (i - 10) / 10);
+    let tried = 0;
+    for (const [picker, slider, legends] of [['HEAT_COLOR', 'HEAT_EXP_LOG', heatLegends], ['COLOR_VAR', 'COLOR_EXP_LOG', pointLegends]]) {
+      for (const variable of spec.params.find(p => p.name === picker).bind.options) {
+        for (const step of steps) {
+          await set(wide, { [picker]: variable, [slider]: step });
+          const hits = legends(wide).flatMap(l => crowded(l[4]).map(hit => `${l[0]}: ${hit}`));
+          if (hits.length) fail(`${picker} = ${variable}, ${slider} = ${step}: legend labels are drawn over each other: ${hits.join('; ')}`);
+          // Leaving labels out is the cure, so not all of them.
+          const bare = legends(wide).filter(l => !texts(l[4], 'legend-label').some(t => t.trim())).map(l => l[0]);
+          if (bare.length) fail(`${picker} = ${variable}, ${slider} = ${step}: no label is left on the legend of ${bare.join(', ')}`);
+          tried++;
+        }
+      }
+      await set(wide, { [slider]: 0 });
+    }
+    say(`no colour legend label is drawn over another at any contrast: ${tried} settings tried`);
+  }
   say(`contrast sliders run from 0.1 to 10 in powers of ten; with the box ticked every point has size ${flat.size}, colour ${flat.brightness}, opacity ${flat.opacity}`);
   // A legend still reads in the variable's own units: depths, not offsets.
   await set(view, { SIZE_VAR: 'depth', COLOR_VAR: 'depth', OPACITY_VAR: 'depth' });

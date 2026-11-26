@@ -693,3 +693,50 @@ above where they differ.
     what the table says as the page opens, and eight moved by hand keep their
     place through a rebuild forced by a resize; the headless, layout, brush and
     bin checks pass.
+32. **What a review of items 28 to 31 found.** Four reviewers, each finding
+    re-tried by a second; eight findings stood and two were set aside as taste.
+    - *Controls drawn at blanks on every rebuild.* New with item 31, and fixed
+      there: see "A copy for the page".
+    - *Places stored against a stage that had moved.* Older than these items,
+      but the heatmap's contrast strip and the taller Colours block inherit it.
+      `chart_fit.js` took the stage's place, then stored the map's width, which
+      rewraps the points' controls above the chart and moves the stage; every
+      other view was then measured against where the stage had been. In a
+      1280 px window every group but the map's stood 28 px too high until a
+      control was moved, and after a resize from 1366 to 1000 px, 42 px too
+      low. `place()` now measures everything before it stores anything.
+      `docs/check_layout.mjs` compares each stored place with where its view
+      stands on an untouched page, at 1280 px as well, and again after that
+      resize. It had passed because moving any control stores the places
+      afresh, and its four widths were not among the bad ones.
+    - *"0" printed on "10,000".* The fault of item 28, reachable with a slider:
+      at a contrast of 10^0.9 or 10 a colour legend's ticks are squeezed to the
+      bottom of its bar, and Vega, thinning the labels, keeps the first and the
+      last whether or not they fit. It needs a top round number well under the
+      largest value, which felt reports have (0 to 14,818, ticked at 0, 5,000
+      and 10,000). Both colour legends now leave out a label that is not the
+      first and sits within `LEGEND_CROWD` (0.06 of the bar, 12 px) of its
+      bottom, or is not the last and sits that near its top. At the top of the
+      slider that legend reads "0" alone. The headless check gives one quake
+      14,818 felt reports and tries each of the twelve variables at each of the
+      slider's 21 steps on both legends.
+    - *Not fixed: a colour legend's bar off a contrast of 1.* Vega draws the
+      bar from the colours at the scale's round ticks, about fifteen of them
+      evenly spaced in the variable, and blends straight between. A power scale
+      bunches those at one end: by felt reports at a slider of -1, three
+      quarters of the bar is one blend from blue to orange with no green or
+      yellow in it, while cells are drawn green and yellow. The cells and the
+      points are coloured correctly; the bar is wrong. The points' legend has
+      had this since it had a contrast, and the heatmap's since item 30. The
+      number of stops can be set from the spec, but they stay evenly spaced in
+      the variable, so a thousand of them still leave half the bar one blend at
+      -1. A true bar needs stops evenly spaced along the bar, which means
+      either writing each stop out by hand in the legend's encoding or keeping
+      the scale linear and putting the contrast in the data, with legend labels
+      worked back from positions. Either is a design of its own; neither is
+      built.
+    - *Three camera angles no test pinned,* and three docstrings left behind by
+      items 29 and 31: fixed.
+    - *Set aside:* a hue slider's 60 px track moves about 8 degrees per pixel
+      under the mouse, so a drag cannot land on every hue; the arrow keys move
+      one degree.

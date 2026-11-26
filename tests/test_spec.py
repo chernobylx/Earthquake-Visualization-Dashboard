@@ -229,6 +229,7 @@ CONSTANTS = {
     'LINEAR_COUNTS': 1e9,                  # the symlog constant that leaves counts linear
     'HORIZON': {'orthographic': 0, 'gnomonic': 30, 'stereographic': -52},
     'POINT_AREA': 361,                     # px squared: the largest point, 19 across
+    'LEGEND_CROWD': 0.06,                  # of a colour bar's length: a label this near an end's would land on it
 }
 
 
@@ -471,6 +472,9 @@ def test_the_chart_opens_on_the_orthographic_globe():
     params = params_of(load_template())
     assert params['PROJECTION']['value'] == 'orthographic'
     assert params['zoom_log']['value'] == 0.6  # 100 * 2 ** 0.6 is a zoom of 152
+    # Facing the Gulf of Guinea, north up: no spin, tilt or roll, to the minute.
+    for angle in ('rotate0_deg', 'rotate0_min', 'rotate1_deg', 'rotate1_min', 'rotate2_deg'):
+        assert params[angle]['value'] == 0, angle
 
 
 def test_every_quake_layer_has_its_own_name():
@@ -651,6 +655,11 @@ def test_no_rows_is_empty(data):
 RAMP = {'scheme': {'signal': 'COLOR_SCHEME'}, 'extent': [{'signal': 'COLOR_MIN'}, 1]}
 # A legend's ticks are labelled in the variable's own units; see the shifts.
 REAL_UNITS = "{0} ? format(datum.value + {0}, NUMBER_FORMAT) : datum.label"
+# A strong contrast squeezes a colour bar's ticks to one end, and Vega, thinning
+# the labels, keeps the first and the last whether or not they still fit: felt
+# reports read "0" printed on "10,000". A label that is not the first and sits
+# at the bar's bottom, or is not the last and sits at its top, is left out.
+CROWDED = "(datum.index > 0 && datum.perc < LEGEND_CROWD || datum.index < 1 && datum.perc > 1 - LEGEND_CROWD)"
 
 
 def test_every_data_colour_uses_trimmed_magma_on_the_picked_variable():
@@ -689,7 +698,7 @@ def test_every_data_colour_uses_trimmed_magma_on_the_picked_variable():
         # every tick at the middle of the bar, where Vega drew the first label
         # and the last on top of each other. The bar is left bare instead.
         wanted = {'title': {'signal': 'VAR_LABEL[COLOR_VAR]'},
-                  'labelExpr': "COLOR_EXP_OFF ? '' : " + REAL_UNITS.format('colourShift')
+                  'labelExpr': f"COLOR_EXP_OFF || {CROWDED} ? '' : " + REAL_UNITS.format('colourShift')
                   } if name == 'map_points' else None
         assert definition.get('legend', 'unset') == wanted, name
         calculated = {t.get('as'): t.get('calculate') for t in layer(load_template(), name)['transform']}
@@ -1261,7 +1270,7 @@ def test_a_picker_chooses_what_colours_the_heatmap():
         # With the contrast off the bar is one colour and bare, as the points' is.
         'legend': {
             'title': {'signal': 'VAR_LABEL[HEAT_COLOR]'},
-            'labelExpr': "HEAT_EXP_OFF ? '' : HEAT_COLOR === 'time' ? utcFormat(datum.value + heatColourShift, '%b %d') : "
+            'labelExpr': f"HEAT_EXP_OFF || {CROWDED} ? '' : HEAT_COLOR === 'time' ? utcFormat(datum.value + heatColourShift, '%b %d') : "
                          + REAL_UNITS.format('heatColourShift')},
     }
     assert 'COLOR_VAR' not in json.dumps(layer(spec, 'heat_view'))
@@ -1367,10 +1376,10 @@ def test_a_box_puts_each_heatmap_axis_on_a_log_scale():
 
 
 def test_colour_inputs_set_the_canvas_and_every_part_of_the_basemap():
-    """Land, borders and graticule open on the colours the Altair chart on
-    main used; its graticule was Vega-Lite's default mark colour. That chart
-    drew no water, so its sea was the #16121d canvas showing through. Here
-    the two are that colour pulled apart; see the luminance test below.
+    """Borders and graticule open on the colours the Altair chart on main
+    used; its graticule was Vega-Lite's default mark colour. That chart drew
+    no water, so its sea was the #16121d canvas showing through. Here the two
+    are that colour pulled apart; see the luminance test below.
 
     The canvas, the borders and the graticule each have a colour input. The
     water and the land have three sliders each; see the test after this one.
@@ -1407,7 +1416,9 @@ def test_water_and_land_are_each_set_by_a_hue_a_saturation_and_a_lightness():
     """Three sliders where a colour input was, for each of the two: a hue
     from 0 to 360 degrees, and a saturation and a lightness from 0 to 100
     percent. What the basemap is filled with is worked out from the three and
-    has no control of its own. They open on the colours the inputs had.
+    has no control of its own. The water opens on the colour its input had,
+    and the land one step of 255 from its own in red and in blue: whole
+    degrees and percents do not reach #3a2f4d.
     """
     spec = load_template()
     params = params_of(spec)

@@ -52,6 +52,7 @@
       {"name": "LINEAR_COUNTS", "value": 1e9},
       {"name": "HORIZON", "value": {"orthographic": 0, "gnomonic": 30, "stereographic": -52}},
       {"name": "POINT_AREA", "value": 361},
+      {"name": "LEGEND_CROWD", "value": 0.06},
       {
         "name": "VAR_LABEL",
         "value": {
@@ -604,7 +605,7 @@
                     "field": "color_value",
                     "type": "quantitative",
                     "scale": {"type": "pow", "exponent": {"expr": "COLOR_EXP"}},
-                    "legend": {"title": {"signal": "VAR_LABEL[COLOR_VAR]"}, "labelExpr": "COLOR_EXP_OFF ? '' : colourShift ? format(datum.value + colourShift, NUMBER_FORMAT) : datum.label"}
+                    "legend": {"title": {"signal": "VAR_LABEL[COLOR_VAR]"}, "labelExpr": "COLOR_EXP_OFF || (datum.index > 0 && datum.perc < LEGEND_CROWD || datum.index < 1 && datum.perc > 1 - LEGEND_CROWD) ? '' : colourShift ? format(datum.value + colourShift, NUMBER_FORMAT) : datum.label"}
                   },
                   "value": "grey"
                 },
@@ -842,7 +843,7 @@
                   },
                   "legend": {
                     "title": {"signal": "VAR_LABEL[HEAT_COLOR]"},
-                    "labelExpr": "HEAT_EXP_OFF ? '' : HEAT_COLOR === 'time' ? utcFormat(datum.value + heatColourShift, '%b %d') : heatColourShift ? format(datum.value + heatColourShift, NUMBER_FORMAT) : datum.label"
+                    "labelExpr": "HEAT_EXP_OFF || (datum.index > 0 && datum.perc < LEGEND_CROWD || datum.index < 1 && datum.perc > 1 - LEGEND_CROWD) ? '' : HEAT_COLOR === 'time' ? utcFormat(datum.value + heatColourShift, '%b %d') : heatColourShift ? format(datum.value + heatColourShift, NUMBER_FORMAT) : datum.label"
                   }
                 },
                 "opacity": {
