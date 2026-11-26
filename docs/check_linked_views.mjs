@@ -621,10 +621,12 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
       let worked;
       try { worked = view.signal(first); } catch { worked = 'not a param'; }
       if (zero.datum.perc !== worked) problems.push(`${first} is ${worked} where Vega put the first label at ${zero.datum.perc}`);
-      const [bottomTop] = box(zero, zero.fontSize);
+      const [bottomTop] = box(zero, zero.fontSize), ticked = view.signal(off);
       for (const i of labels) {
         if (i.fontSize !== LABEL) problems.push(`"${i.datum.label}" is ${i.fontSize} px, not LEGEND_LABEL`);
-        if (i === zero || !Number.isFinite(i.datum.value) || view.signal(off)) continue;
+        // With the box ticked every value is drawn in one colour: no label.
+        if (ticked && String(i.text ?? '').trim()) problems.push(`"${i.text}" is shown with ${off} ticked`);
+        if (i === zero || !Number.isFinite(i.datum.value) || ticked) continue;
         const shown = String(i.text ?? '').trim() !== '', [, lowest] = box(i, i.fontSize), room = bottomTop - lowest;
         if (shown && (Math.abs(i.bounds.y1 - box(i, i.fontSize)[0]) > 0.01 || Math.abs(i.bounds.y2 - lowest) > 0.01)) problems.push(`"${i.text}" is drawn at ${i.bounds.y1}..${i.bounds.y2}, not where its tick puts it`);
         if (shown && room < GAP - 1e-9) problems.push(`"${i.text}" stands ${room.toFixed(2)} px from the first label "${zero.text}"`);
@@ -687,6 +689,44 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
         holds(globe, 'HEAT_COLOR', heatLegends, `${what}, contrast ${step}`);
       }
     }
+    // A "No contrast" box ticked makes the power 0, and anything raised to 0
+    // is 1: d3 puts every value at the middle of the bar, and so Vega every
+    // label, while the template shows none. The place worked out was 0 over 0
+    // there, NaN; and 0 on rows with too few round numbers, where Vega labels
+    // the range's two ends. Felt reports of 1 and 14 alone are such rows: d3
+    // steps that range by 5, which gives only 5 and 10.
+    const SLIDER = { COLOR_VAR: 'COLOR_EXP_LOG', HEAT_COLOR: 'HEAT_EXP_LOG' };
+    const ends = (view, legends) => {
+      const values = [];
+      for (const legend of legends(view)) {
+        let bar = false;
+        walk(legend[4], n => { if (n.role === 'legend-gradient') bar = true; });
+        if (bar) walk(legend[4], n => { if (n.marktype === 'text' && n.role === 'legend-label') values.push(...n.items.map(i => i.datum.value)); });
+      }
+      return values.join(', ');
+    };
+    const sparse = await open(compile({ ...spec, datasets: { eq: spec.datasets.eq.map((r, n) => ({ ...r, felt: n % 2 ? 14 : 1 })) } }), { ...FLAT, COLOR_VAR: 'felt', HEAT_COLOR: 'felt' });
+    let boxed = 0;
+    for (const [picker, legends] of [['COLOR_VAR', pointLegends], ['HEAT_COLOR', heatLegends]]) {
+      const [, off] = FIRST[picker], slider = SLIDER[picker];
+      if (ends(sparse, legends) !== '1, 14') fail(`felt reports of 1 and 14 alone are labelled ${ends(sparse, legends)} by ${picker}, not at the range's two ends`);
+      for (const step of [-1, 0, 1]) {
+        await set(sparse, { [slider]: step, [off]: false });
+        holds(sparse, picker, legends, `felt reports of 1 and 14 alone, ${slider} = ${step}`);
+        await set(sparse, { [off]: true });
+        holds(sparse, picker, legends, `felt reports of 1 and 14 alone, ${slider} = ${step}, ${off} ticked`);
+        boxed++;
+      }
+      await set(sparse, { [slider]: 0, [off]: false });
+      for (const variable of spec.params.find(p => p.name === picker).bind.options) {
+        for (const step of [-1, 0.5]) {
+          await set(plain, { [picker]: variable, [slider]: step, [off]: true });
+          holds(plain, picker, legends, `${picker} = ${variable}, ${slider} = ${step}, ${off} ticked`);
+          boxed++;
+        }
+      }
+      await set(plain, { [slider]: 0, [off]: false });
+    }
     // With no quake on the side of the globe that faces the reader nothing is
     // coloured, the points' scale has no range, and Vega labelled its two ends:
     // "Infinity" printed on "-Infinity" at the middle of a black bar. Nothing
@@ -702,7 +742,7 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
         walk(legend[4], n => { if (n.role === 'legend-gradient' && n.items[0].fill !== 'transparent') fail(`with no quake in view, slider ${step}: the colour bar is filled ${JSON.stringify(n.items[0].fill).slice(0, 60)}`); });
       }
     }
-    say(`no colour legend label is drawn over another at any contrast, and none is left out that had room: ${tried} settings, ${turned} turns of the globe and three new sets of rows tried; nothing in view leaves the points' colour legend bare`);
+    say(`no colour legend label is drawn over another at any contrast, and none is left out that had room: ${tried} settings, ${turned} turns of the globe and three new sets of rows tried; ${boxed} with a "No contrast" box ticked put the first label where Vega does and show none; nothing in view leaves the points' colour legend bare`);
   }
   { // A colour legend's bar shows the colours the chart is drawn in, at any
     // contrast. Vega draws a bar from the scale's colours at about fifteen

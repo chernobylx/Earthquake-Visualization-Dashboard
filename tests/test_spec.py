@@ -669,6 +669,12 @@ def first_label(prefix, scale, exponent):
     tickSpec), operation for operation, so that they come out the same to the
     last bit: the label stands on the bar's bottom only when its share is 0.
     `datum.index` counts the labels from 0, so the first is the one at 0.
+
+    And when the two ends of the range come out the same once raised to the
+    contrast, d3 puts every value at the middle of the bar, so Vega puts every
+    label there. That is so whenever a "No contrast" box is ticked: the power
+    is 0, and anything to the power 0 is 1. Worked out without it, the place
+    was 0 over 0, NaN, or 0 where Vega labels the range's two ends.
     """
     a, b = f"domain('{scale}')[0]", f"domain('{scale}')[1]"
     step, power, factor, inc, i1, i2 = (f'{prefix}Tick{name}' for name in ('Step', 'Power', 'Factor', 'Inc', 'First', 'Last'))
@@ -683,7 +689,8 @@ def first_label(prefix, scale, exponent):
         i1: f'{inc} < 0 ? ({up[0]} / -{inc} < {a} ? {up[0]} + 1 : {up[0]}) : ({up[1]} * {inc} < {a} ? {up[1]} + 1 : {up[1]})',
         i2: f'{inc} < 0 ? ({down[0]} / -{inc} > {b} ? {down[0]} - 1 : {down[0]}) : ({down[1]} * {inc} > {b} ? {down[1]} - 1 : {down[1]})',
         f'{prefix}FirstLabel': (
-            f'!({b} - {a}) || !isFinite({b} - {a}) ? 0.5 : !({i2} - {i1} >= 2) ? 0 : '
+            f'!({b} - {a}) || !isFinite({b} - {a}) || pow({b}, {exponent}) === pow({a}, {exponent}) ? 0.5 : '
+            f'!({i2} - {i1} >= 2) ? 0 : '
             f'(pow({inc} < 0 ? {i1} / -{inc} : {i1} * {inc}, {exponent}) - pow({a}, {exponent})) '
             f'/ (pow({b}, {exponent}) - pow({a}, {exponent}))'),
     }

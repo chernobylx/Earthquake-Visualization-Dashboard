@@ -915,3 +915,65 @@ above where they differ.
         foot. What the shift should be is a design question: rounding it to the
         labels' step would make them round but move where a contrast is
         measured from.
+36. **What a re-check of item 35 found.** One reviewer attacked item 35's
+    rule and a second re-tried each finding; all four stood, two older than
+    item 35 and two new with it. None shows on the page with the catalogue's
+    rows.
+    - *Fixed: where the first label stands with a "No contrast" box ticked.*
+      New with item 35, and nothing drawn depended on it. The box makes the
+      power 0, and anything raised to 0 is 1, so d3 puts every value at the
+      middle of the bar and Vega every label there, while the template shows
+      none. `colourFirstLabel` and `heatColourFirstLabel` came out 0 over 0
+      there, NaN, and 0 on rows with too few round numbers, where Vega labels
+      the range's two ends. Each is now 0.5 whenever the range's two ends are
+      equal once raised to the contrast, as in d3, and that is asked before the
+      two-ends case. The headless check now ticks each box, on its usual rows
+      and on felt reports of 1 and 14 alone, a range d3 steps by 5, giving only
+      5 and 10, so that Vega labels its two ends; it failed all 48 of those
+      settings before the fix. The reviewers' fuzz of the params (911,442
+      pairs of range and contrast) and their run of the page bundle's own tick
+      code (858,752) had differed from d3 in 10 and 189 pairs, every one with
+      the two ends' powers equal; both now differ in none, as does the first
+      with a power of 0 added (954,844), and item 35's 66,869 ranges still
+      match.
+    - *Left, out of the catalogue's reach.* Measured for every variable
+      either picker offers, on the page's default query (3,237 quakes) and on
+      the week of the Tohoku quake (2,271):
+      - *Two values a few float steps apart.* Older than item 35. When a
+        range's spread is about 2e-16 of its size, as with felt reports of
+        1e7 and 1e7 + 2e-9, d3's round numbers repeat, Vega keeps one label
+        for each value, and none is label 0. The bottom label is then left out
+        though it has room. At sliders of -0.9 to -0.5, where the two ends'
+        powers are equal, two labels printed on one spot; since the fix above,
+        neither shows there. It needs a range whose low end is at least 1.4e15
+        times its spread; in the catalogue the most is 8e7, for depth.
+      - *A tie at exactly `LEGEND_GAP`.* Older. The rule puts a label's height
+        on the bar at its share times 200, measured up from the bottom; Vega
+        puts it at one less its share, times 200, measured down from the top.
+        The two can round one float step apart, and at exactly 1 px of room
+        the label is left out. At a slider of 0 labels after the first stand
+        more than 31 px apart, so it cannot happen there; at other contrasts
+        it needs a one-step coincidence. The 40 ties the reviewers found all
+        went one way: a label left out with exactly 1 px, none shown with less.
+      - *Spans of about 4e23 and up.* New with item 35. The params take the
+        power of ten as `floor(log(step) / LN10)`, d3 as
+        `Math.floor(Math.log10(step))`, and Vega's expressions have no `log10`.
+        The two differ by one at some steps beside a power of ten, and d3's
+        factor makes up the difference only up to 10^22; at the small end it
+        needs steps under about 1e-21. The catalogue's largest span is 2.6e9,
+        the default month's times in milliseconds (the catalogue's 126 years
+        would be 4e12), and its smallest gap is 1.8e-9.
+    - *The check's blind spots, left.* `ruled()` says nothing when no label
+      has index 0, as with repeated round numbers. It reads `LEGEND_GAP` from
+      the spec it checks, so the unit tests, which pin it, are what catch a
+      changed gap. And its branch for a label at the bar's very top decided
+      nothing in any setting tried: no first label stood above 0.896 of the
+      bar where that branch needs 0.92. It stays, as Vega's own rule for that
+      place.
+    - *Sound:* the whole template on two long-lived views over about 90 sets
+      of rows (some 13,200 legend states, and the same as a fresh view in 407
+      of 407 comparisons); the live page moved through its own controls
+      (1,322 legend states, each the same to the bit as Vega run headless on
+      the page's spec and signals); and 21 deliberate changes to the rule,
+      each failing the unit tests, and 16 of the 20 put through the check
+      failing that too.
