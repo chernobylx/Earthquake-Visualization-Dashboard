@@ -850,7 +850,7 @@ above where they differ.
       move made in flight and reapply it, which is a change of its own.
 35. **What a re-check of item 34 found.** Two reviewers attacked item 34's
     label rule and its change to `chart_fit.js`, each finding re-tried by a
-    second; seven stood, one was judged taste.
+    second; six stood, one was judged taste.
     - *Labels left out with room.* New with item 34. A share of the bar can be
       right only for one of the two places Vega puts the first label: standing
       on the bar's bottom when its round number is the bottom of the range,
@@ -866,9 +866,9 @@ above where they differ.
       when that gives fewer than three; the params `colourTick*` and
       `heatColourTick*` take d3-array's `tickSpec` operation for operation, and
       `colourFirstLabel` and `heatColourFirstLabel` say where the first label
-      stands. A fuzz of 66,869 ranges, at and beside every power of ten,
-      matched d3 to the last bit but for two with no range at all, where every
-      label is left out anyway; those now fall back as Vega does.
+      stands. A fuzz of 66,869 ranges, at and beside every power of ten and
+      run on the params as committed, matched d3 to the last bit in every one,
+      the two ranges with no span included.
       `LEGEND_BAR` (200 px), `LEGEND_LABEL` (10 px) and `LEGEND_GAP` replace
       `LEGEND_CROWD`. The headless check holds the worked-out place to the
       label Vega draws in every setting it tries, with the globe turned and
@@ -879,9 +879,11 @@ above where they differ.
       left 5; 39 labels left out, each with 0.04 to 0.96 px of room, which a
       browser's text box, 1 px taller than Vega's, closes. Over 12,071 ranges
       and 439,509 legend settings: no overlap, none left out with room, the
-      first label's place right in every one. On the live page: the two cases
-      above read as they did before item 34, and the three filtered cases that
-      overlapped under 0.06 are clear.
+      first label's place right in every one. On the live page, swept beside
+      item 33's page on the same 3,231 quakes: no label it showed clear is
+      missing (item 34 lost one in 11 settings), slider 0 is the same, and its
+      one overlap at the bottom of a bar is gone; the three filtered cases
+      that overlapped under 0.06 are clear.
     - *The reason given for the top of a bar.* Item 34 said Vega's thinning
       always has three labels to work on there. It does not: with fewer than
       three round numbers Vega labels the range's two ends instead, at the
