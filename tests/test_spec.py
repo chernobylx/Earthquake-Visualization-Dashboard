@@ -229,7 +229,9 @@ CONSTANTS = {
     'LINEAR_COUNTS': 1e9,                  # the symlog constant that leaves counts linear
     'HORIZON': {'orthographic': 0, 'gnomonic': 30, 'stereographic': -52},
     'POINT_AREA': 361,                     # px squared: the largest point, 19 across
-    'LEGEND_CROWD': 0.085,                 # of a colour bar's length: a label this near the bottom one's would land on it
+    'LEGEND_BAR': 200,                     # px: how long a colour legend's bar is
+    'LEGEND_LABEL': 10,                    # px: how tall a legend's label is
+    'LEGEND_GAP': 1,                       # px: the least room between a label and the first one
 }
 
 
@@ -655,18 +657,58 @@ def test_no_rows_is_empty(data):
 RAMP = {'scheme': {'signal': 'COLOR_SCHEME'}, 'extent': [{'signal': 'COLOR_MIN'}, 1]}
 # A legend's ticks are labelled in the variable's own units; see the shifts.
 REAL_UNITS = "{0} ? format(datum.value + {0}, NUMBER_FORMAT) : datum.label"
-# A strong contrast squeezes a colour bar's ticks to its bottom, and Vega,
-# thinning the labels, keeps the first and the last whether or not they still
-# fit: felt reports read "0" printed on "10,000". A label that is not the first
-# and sits at the bar's bottom is left out. The bottom is 0.085 of the bar, 17
-# of its 200 px: the label at the very bottom stands on its tick, not centred on
-# it, and reaches 11 px up, and one centred on a tick reaches 5.5 px down. The
-# top needs no rule; Vega's thinning leaves at least three labels to work on
-# there, which is all it needs. `datum.index` counts labels from 0.
-#
-# And a label that is not a number: with no quake in view the points' scale has
-# no range, and Vega labelled its ends "Infinity" and "-Infinity", on one spot.
-CROWDED = "(!isFinite(datum.value) || datum.index > 0 && datum.perc < LEGEND_CROWD)"
+
+
+def first_label(prefix, scale, exponent):
+    """The params that work out where Vega puts a colour legend's first label,
+    as a share of the bar, in a param called `{prefix}FirstLabel`.
+
+    Vega labels a bar at the round numbers d3 picks for its scale's range,
+    about four of them on a 200 px bar, and at the range's two ends instead
+    when that gives fewer than three. These are d3's own steps (d3-array's
+    tickSpec), operation for operation, so that they come out the same to the
+    last bit: the label stands on the bar's bottom only when its share is 0.
+    `datum.index` counts the labels from 0, so the first is the one at 0.
+    """
+    a, b = f"domain('{scale}')[0]", f"domain('{scale}')[1]"
+    step, power, factor, inc, i1, i2 = (f'{prefix}Tick{name}' for name in ('Step', 'Power', 'Factor', 'Inc', 'First', 'Last'))
+    error = f'{step} / pow(10, {power})'
+    up = f'round({a} * -{inc})', f'round({a} / {inc})'
+    down = f'round({b} * -{inc})', f'round({b} / {inc})'
+    return {
+        step: f'({b} - {a}) / max(2, 2 * floor(LEGEND_BAR / 100))',
+        power: f'floor(log({step}) / LN10)',
+        factor: f'{error} >= sqrt(50) ? 10 : {error} >= sqrt(10) ? 5 : {error} >= sqrt(2) ? 2 : 1',
+        inc: f'{power} < 0 ? -(pow(10, -{power}) / {factor}) : pow(10, {power}) * {factor}',
+        i1: f'{inc} < 0 ? ({up[0]} / -{inc} < {a} ? {up[0]} + 1 : {up[0]}) : ({up[1]} * {inc} < {a} ? {up[1]} + 1 : {up[1]})',
+        i2: f'{inc} < 0 ? ({down[0]} / -{inc} > {b} ? {down[0]} - 1 : {down[0]}) : ({down[1]} * {inc} > {b} ? {down[1]} - 1 : {down[1]})',
+        f'{prefix}FirstLabel': (
+            f'!({b} - {a}) || !isFinite({b} - {a}) ? 0.5 : !({i2} - {i1} >= 2) ? 0 : '
+            f'(pow({inc} < 0 ? {i1} / -{inc} : {i1} * {inc}, {exponent}) - pow({a}, {exponent})) '
+            f'/ (pow({b}, {exponent}) - pow({a}, {exponent}))'),
+    }
+
+
+def crowded(first):
+    """When a colour legend leaves a label out.
+
+    A strong contrast squeezes a bar's round numbers to its bottom, and Vega,
+    thinning the labels, keeps the first and the last whether or not they
+    still fit: felt reports read "0" printed on "10,000". Between any other
+    two its thinning keeps them apart. So a label is left out when it would
+    come within LEGEND_GAP of the first one. Vega stands the first label on
+    the bar's bottom when its share is 0 and centres it on its tick otherwise,
+    which is 5 px lower; a share of the bar no single number could be right
+    for both. Each label is LEGEND_LABEL tall; one at the very top hangs from
+    the bar's top.
+
+    And a label that is not a number: with no quake in view the points' scale
+    has no range, and Vega labelled its ends "Infinity" and "-Infinity", on one
+    spot.
+    """
+    return ('(!isFinite(datum.value) || datum.index > 0 && '
+            '(datum.perc >= 1 ? LEGEND_BAR - LEGEND_LABEL : datum.perc * LEGEND_BAR - LEGEND_LABEL / 2) < '
+            f'({first} > 0 ? {first} * LEGEND_BAR + LEGEND_LABEL / 2 : LEGEND_LABEL) + LEGEND_GAP)')
 
 
 def exact_bar(scale, exponent):
@@ -731,7 +773,7 @@ def test_every_data_colour_uses_trimmed_magma_on_the_picked_variable():
         # every tick at the middle of the bar, where Vega drew the first label
         # and the last on top of each other. The bar is left bare instead.
         wanted = {'title': {'signal': 'VAR_LABEL[COLOR_VAR]'},
-                  'labelExpr': f"COLOR_EXP_OFF || {CROWDED} ? '' : " + REAL_UNITS.format('colourShift'),
+                  'labelExpr': f"COLOR_EXP_OFF || {crowded('colourFirstLabel')} ? '' : " + REAL_UNITS.format('colourShift'),
                   # Vega-Lite names the one colour scale the views share `color`.
                   'encoding': exact_bar('color', 'COLOR_EXP'),
                   } if name == 'map_points' else None
@@ -1285,6 +1327,19 @@ def test_the_cell_colour_is_the_picked_statistic_of_the_colour_variable():
     assert unit['encoding']['fill']['field'] == 'cell_value'
 
 
+def test_each_colour_legend_works_out_where_its_first_label_stands():
+    """Each colour legend's label rule needs the first label's place, which
+    Vega does not hand an expression. So each works it out from its scale's
+    range and contrast, by d3's steps; the headless check holds the result to
+    the label Vega draws, to the last bit. The params read the scales by the
+    names Vega-Lite gives them, as the bars' stops do.
+    """
+    params = {p['name']: p for p in load_template()['params']}
+    for prefix, scale, exponent in (('colour', 'color', 'COLOR_EXP'), ('heatColour', 'heat_view_fill', 'HEAT_EXP')):
+        for name, expr in first_label(prefix, scale, exponent).items():
+            assert params[name] == {'name': name, 'expr': expr}, name
+
+
 def test_a_picker_chooses_what_colours_the_heatmap():
     """Its own variable, not the points': any of the twelve an axis can show.
     So the cells need a scale and a legend of their own. They get them through
@@ -1310,7 +1365,7 @@ def test_a_picker_chooses_what_colours_the_heatmap():
         # With the contrast off the bar is one colour and bare, as the points' is.
         'legend': {
             'title': {'signal': 'VAR_LABEL[HEAT_COLOR]'},
-            'labelExpr': f"HEAT_EXP_OFF || {CROWDED} ? '' : HEAT_COLOR === 'time' ? utcFormat(datum.value + heatColourShift, '%b %d') : "
+            'labelExpr': f"HEAT_EXP_OFF || {crowded('heatColourFirstLabel')} ? '' : HEAT_COLOR === 'time' ? utcFormat(datum.value + heatColourShift, '%b %d') : "
                          + REAL_UNITS.format('heatColourShift'),
             # And the heatmap's own, after the view and the channel.
             'encoding': exact_bar('heat_view_fill', 'HEAT_EXP')},

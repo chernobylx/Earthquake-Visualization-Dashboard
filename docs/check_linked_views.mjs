@@ -594,6 +594,49 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
       });
       return hits;
     };
+    // And a label is left out only when it would come within LEGEND_GAP of the
+    // first one: not further. A share of the bar did both jobs badly. At 0.06
+    // it let "3" rest on "0"; at 0.085 it dropped "600" from beside "200" with
+    // 5 px between them, because Vega centres the first label on its tick
+    // unless the tick is the bar's very bottom, where it stands the label on it.
+    // The place the template works out for the first label must be Vega's own.
+    const constant = (name, measured) => {
+      const param = spec.config.params.find(p => p.name === name);
+      if (!param) fail(`the config names no ${name}; going on with ${measured}`);
+      return param ? param.value : measured;
+    };
+    const [BAR, LABEL, GAP] = [['LEGEND_BAR', 200], ['LEGEND_LABEL', 10], ['LEGEND_GAP', 1]].map(([name, measured]) => constant(name, measured));
+    const box = (i, size) => i.baseline === 'top' ? [i.y, i.y + size] : i.baseline === 'bottom' ? [i.y - size, i.y] : [i.y - size / 2, i.y + size / 2];
+    const ruled = (view, legend, first, off) => {
+      const problems = [];
+      let bar = null, labels = [];
+      walk(legend, n => {
+        if (n.role === 'legend-gradient') bar = n.items[0];
+        if (n.marktype === 'text' && n.role === 'legend-label') labels = n.items;
+      });
+      if (!bar || !labels.length) return problems;
+      if (Math.abs(bar.height - BAR) > 1e-9) problems.push(`the bar is ${bar.height} px long, not LEGEND_BAR`);
+      const zero = labels.find(i => i.datum.index === 0);
+      if (!zero || !Number.isFinite(zero.datum.value)) return problems;
+      let worked;
+      try { worked = view.signal(first); } catch { worked = 'not a param'; }
+      if (zero.datum.perc !== worked) problems.push(`${first} is ${worked} where Vega put the first label at ${zero.datum.perc}`);
+      const [bottomTop] = box(zero, zero.fontSize);
+      for (const i of labels) {
+        if (i.fontSize !== LABEL) problems.push(`"${i.datum.label}" is ${i.fontSize} px, not LEGEND_LABEL`);
+        if (i === zero || !Number.isFinite(i.datum.value) || view.signal(off)) continue;
+        const shown = String(i.text ?? '').trim() !== '', [, lowest] = box(i, i.fontSize), room = bottomTop - lowest;
+        if (shown && (Math.abs(i.bounds.y1 - box(i, i.fontSize)[0]) > 0.01 || Math.abs(i.bounds.y2 - lowest) > 0.01)) problems.push(`"${i.text}" is drawn at ${i.bounds.y1}..${i.bounds.y2}, not where its tick puts it`);
+        if (shown && room < GAP - 1e-9) problems.push(`"${i.text}" stands ${room.toFixed(2)} px from the first label "${zero.text}"`);
+        if (!shown && room >= GAP - 1e-9) problems.push(`"${i.datum.label}" is left out with ${room.toFixed(2)} px between it and the first label "${zero.text}"`);
+      }
+      return problems;
+    };
+    const FIRST = { HEAT_COLOR: ['heatColourFirstLabel', 'HEAT_EXP_OFF'], COLOR_VAR: ['colourFirstLabel', 'COLOR_EXP_OFF'] };
+    const holds = (view, picker, legends, where) => {
+      const [first, off] = FIRST[picker];
+      for (const legend of legends(view)) for (const problem of ruled(view, legend[4], first, off)) fail(`${where}, ${legend[0]}: ${problem}`);
+    };
     const steps = Array.from({ length: 21 }, (_, i) => (i - 10) / 10);
     let tried = 0;
     for (const top of [14818, 13240]) {
@@ -607,6 +650,7 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
           await set(wide, { [picker]: variable, [slider]: step });
           const hits = legends(wide).flatMap(l => crowded(l[4]).map(hit => `${l[0]}: ${hit}`));
           if (hits.length) fail(`felt reports to ${top}, ${picker} = ${variable}, ${slider} = ${step}: legend labels are drawn over each other: ${hits.join('; ')}`);
+          holds(wide, picker, legends, `felt reports to ${top}, ${picker} = ${variable}, ${slider} = ${step}`);
           // Leaving labels out is the cure, so not all of them.
           const bare = legends(wide).filter(l => !texts(l[4], 'legend-label').some(t => t.trim())).map(l => l[0]);
           if (bare.length) fail(`${picker} = ${variable}, ${slider} = ${step}: no label is left on the legend of ${bare.join(', ')}`);
@@ -615,6 +659,33 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
       }
       await set(wide, { [slider]: 0 });
     }
+    }
+    // The same on the rows as they are, by Significance, where the 0.085 share
+    // lost "600" at 0.8; and on a view that is changed in every other way the
+    // range can change: the globe turned, the colour floor moved, new rows.
+    const plain = await open(compiled, FLAT);
+    for (const [picker, slider, legends] of [['HEAT_COLOR', 'HEAT_EXP_LOG', heatLegends], ['COLOR_VAR', 'COLOR_EXP_LOG', pointLegends]])
+      for (const variable of spec.params.find(p => p.name === picker).bind.options)
+        for (const step of steps) {
+          await set(plain, { [picker]: variable, [slider]: step });
+          holds(plain, picker, legends, `${picker} = ${variable}, ${slider} = ${step}`);
+          tried++;
+        }
+    const globe = await open(compiled, { PROJECTION: 'orthographic', rotate1_deg: 0, rotate2_deg: 0, COLOR_VAR: 'sig', HEAT_COLOR: 'depth' });
+    let turned = 0;
+    for (const spin of [0, 40, 80, 120, 160, 200, 240, 280, 320]) for (const step of [-1, -0.3, 0.4, 0.8, 1]) {
+      await set(globe, { rotate0_deg: spin, COLOR_EXP_LOG: step, HEAT_EXP_LOG: step, COLOR_MIN: (spin % 3) / 4 });
+      holds(globe, 'COLOR_VAR', pointLegends, `the globe turned to ${spin}, contrast ${step}`);
+      holds(globe, 'HEAT_COLOR', heatLegends, `the globe turned to ${spin}, contrast ${step}`);
+      turned++;
+    }
+    for (const [what, keep] of [['quakes above magnitude 5', r => r.mag > 5], ['the first 40 quakes', (r, n) => n < 40], ['every quake', () => true]]) {
+      globe.data('eq', spec.datasets.eq.filter(keep));
+      for (const step of [-1, 0.5, 1]) {
+        await set(globe, { COLOR_EXP_LOG: step, HEAT_EXP_LOG: step });
+        holds(globe, 'COLOR_VAR', pointLegends, `${what}, contrast ${step}`);
+        holds(globe, 'HEAT_COLOR', heatLegends, `${what}, contrast ${step}`);
+      }
     }
     // With no quake on the side of the globe that faces the reader nothing is
     // coloured, the points' scale has no range, and Vega labelled its two ends:
@@ -631,7 +702,7 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
         walk(legend[4], n => { if (n.role === 'legend-gradient' && n.items[0].fill !== 'transparent') fail(`with no quake in view, slider ${step}: the colour bar is filled ${JSON.stringify(n.items[0].fill).slice(0, 60)}`); });
       }
     }
-    say(`no colour legend label is drawn over another at any contrast: ${tried} settings tried; nothing in view leaves the points' colour legend bare`);
+    say(`no colour legend label is drawn over another at any contrast, and none is left out that had room: ${tried} settings, ${turned} turns of the globe and three new sets of rows tried; nothing in view leaves the points' colour legend bare`);
   }
   { // A colour legend's bar shows the colours the chart is drawn in, at any
     // contrast. Vega draws a bar from the scale's colours at about fifteen

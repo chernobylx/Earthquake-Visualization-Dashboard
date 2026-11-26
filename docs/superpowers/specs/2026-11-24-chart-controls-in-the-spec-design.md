@@ -813,15 +813,17 @@ above where they differ.
       reach it. The label at the very bottom of a bar stands on its tick, 5 px
       higher than one centred on it, so a second label 6 to 8% of the way up
       met it: "3" resting on "0" by MMI with the table filtered. `LEGEND_CROWD`
-      is now 0.085, 17 px. The headless check compared the labels' anchors and
+      became 0.085, 17 px, which left out labels that had room (item 35
+      replaces it). The headless check compared the labels' anchors and
       missed it; it now compares their boxes, and has a second top value,
       13,240, that put "10,000" at 6% of the bar.
     - *The rule's second half.* Item 32 says a label is also left out when it
       "is not the last and sits that near its top". The expression was
       `datum.index < 1`, and `datum.index` counts labels from 0, so it meant
       the first label, and matched nothing in 882 settings. It is removed, and
-      nothing replaces it: at the top of a bar Vega's own thinning always has
-      three labels to work on.
+      nothing replaces it. (The reason first given here, that Vega's thinning
+      always has three labels to work on at the top, was wrong; item 35 gives
+      the right one.)
     - *"Infinity" printed on "-Infinity".* Older than these items. With no
       quake on the side of the globe that faces the reader nothing is coloured,
       the points' colour scale has no range, and Vega labels its two ends, on
@@ -846,3 +848,68 @@ above where they differ.
       the page still reports the lost move, so the next rebuild, minutes later,
       applies it with nobody touching anything. It needs the page to hold a
       move made in flight and reapply it, which is a change of its own.
+35. **What a re-check of item 34 found.** Two reviewers attacked item 34's
+    label rule and its change to `chart_fit.js`, each finding re-tried by a
+    second; seven stood, one was judged taste.
+    - *Labels left out with room.* New with item 34. A share of the bar can be
+      right only for one of the two places Vega puts the first label: standing
+      on the bar's bottom when its round number is the bottom of the range,
+      centred on its tick otherwise, 5 px lower. 0.085 was sized for the first;
+      in the second it left out labels with up to 6.8 px between them and the
+      first label. On the live catalogue, points by Significance at a slider of
+      1 read "200" alone where "600" had stood 4.5 px clear. Over the
+      reviewers' 22 sets of rows, 276 of 9,240 settings lost a label; on the
+      live page, 11 of 420. The rule now works out where Vega puts the first
+      label and leaves a label out only when it would come within `LEGEND_GAP`
+      (1 px) of it. Vega labels a bar at the round numbers d3 picks for the
+      scale's range, about four on a 200 px bar, and at the range's two ends
+      when that gives fewer than three; the params `colourTick*` and
+      `heatColourTick*` take d3-array's `tickSpec` operation for operation, and
+      `colourFirstLabel` and `heatColourFirstLabel` say where the first label
+      stands. A fuzz of 66,869 ranges, at and beside every power of ten,
+      matched d3 to the last bit but for two with no range at all, where every
+      label is left out anyway; those now fall back as Vega does.
+      `LEGEND_BAR` (200 px), `LEGEND_LABEL` (10 px) and `LEGEND_GAP` replace
+      `LEGEND_CROWD`. The headless check holds the worked-out place to the
+      label Vega draws in every setting it tries, with the globe turned and
+      new rows given, and fails a label left out with room as it fails two
+      that overlap; it failed 77 times on item 34's rule.
+      *Measured* with the reviewers' own harness, against item 33's 0.06 rule:
+      slider 0 the same in all 462 settings; no overlap in 9,240, where 0.06
+      left 5; 39 labels left out, each with 0.04 to 0.96 px of room, which a
+      browser's text box, 1 px taller than Vega's, closes. Over 12,071 ranges
+      and 439,509 legend settings: no overlap, none left out with room, the
+      first label's place right in every one. On the live page: the two cases
+      above read as they did before item 34, and the three filtered cases that
+      overlapped under 0.06 are clear.
+    - *The reason given for the top of a bar.* Item 34 said Vega's thinning
+      always has three labels to work on there. It does not: with fewer than
+      three round numbers Vega labels the range's two ends instead, at the
+      bar's bottom and top, and that is what keeps a two-label bar apart. With
+      three or more, its thinning keeps any two apart but the first and the
+      last.
+    - *Taste, left:* at a slider of -0.6 two pairs of labels near the top of a
+      bar are 0.6 and 0.8 px apart in Vega's boxes, so 0.2 and 0.4 px into each
+      other in a browser's, with no ink touching. Vega's thinning leaves them;
+      its `labelSeparation` would change which labels show at ordinary
+      settings.
+    - *Not fixed, older than items 33 and 34, and raised as tasks of their
+      own:*
+      - A rebuilt chart whose signals are the same as the last chart's gets no
+        `fit()` call, because Dash runs no callback for an unchanged prop: with
+        all three histograms by felt reports, a small change to a magnitude
+        filter left the chart 14 px short of its well, or 10 px over it, with
+        the controls over it 12 px off their views. The next control move then
+        asked for a new spec, which cleared a brush.
+      - With two basemaps arriving out of order, `fit()` measured a drawn chart
+        against another chart's `PLOT_WIDTH` and once left the chart 84 px
+        wider than its room. Seen only with each basemap fetch held back by a
+        random 150 to 1,050 ms; the browser caches the basemap after its first
+        fetch.
+      - A variable below zero is shifted by its least value rounded down at its
+        own size, so after a filter leaves a small least value its legend's
+        labels are not round (latitude 16, 36, 56, 76 from -3.6), and a shift
+        one float step below a round least value drops the label at the bar's
+        foot. What the shift should be is a design question: rounding it to the
+        labels' step would make them round but move where a contrast is
+        measured from.

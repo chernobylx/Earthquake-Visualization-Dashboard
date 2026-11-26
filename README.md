@@ -283,10 +283,13 @@ own, evenly spaced up the bar, each the scale's colour for the value that stands
 bar is then within about 4 of 255 of the scale at any contrast (4.3 at worst, on turbo with
 the colour floor at 0), which is what Vega's own bar managed only at a contrast of 1. The
 stops ask for the scales by the names Vega-Lite gives them, `color` and `heat_view_fill`;
-`docs/check_linked_views.mjs` fails if either changes. At a strong contrast a legend leaves
-out a label that would land on the one at the bottom of its bar, and with no quake on the
-side of the globe in view the points' colour legend is a title alone. The size, opacity, shape and count legends are symbols, one for each labelled
-value, drawn through the scale the marks are drawn through, and the same check reads that.
+`docs/check_linked_views.mjs` fails if either changes. A strong contrast squeezes a bar's
+round numbers to its bottom, so a legend leaves out a label that would come within 1 px of
+its first one, and no other: it works out where Vega puts the first label by d3's own rule
+for round numbers. With no quake on the side of the globe in view the points' colour
+legend is a title alone. The size, opacity, shape and count legends are symbols, one for
+each labelled value, drawn through the scale the marks are drawn through, and the same
+check reads that.
 A point or a cell is translucent, so on screen it is its scale's colour over whatever is
 behind it; a legend shows the scale's colour.
 

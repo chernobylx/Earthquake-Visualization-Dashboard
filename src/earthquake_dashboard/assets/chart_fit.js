@@ -147,8 +147,11 @@
                     const built = signals && signals.PLOT_WIDTH;
                     // A chart is wider than its plots. If it is not, the
                     // signals are another chart's: leave the last measurement,
-                    // and this spec unmeasured, for the call that follows its
-                    // own signals.
+                    // and this spec unmeasured. Its own signals usually follow
+                    // and measure it. Not always: when they are the same as the
+                    // last chart's, Dash runs no callback for them, and the
+                    // spec waits for a resize or a control. That is a known
+                    // fault, older than this guard; see the design note.
                     if (built > 0 && drawn > built) {
                         overhead = drawn - built;
                         measuredFor = digest;
