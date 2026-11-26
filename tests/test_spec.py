@@ -666,8 +666,12 @@ def first_label(prefix, scale, exponent):
     Vega labels a bar at the round numbers d3 picks for its scale's range,
     about four of them on a 200 px bar, and at the range's two ends instead
     when that gives fewer than three. These are d3's own steps (d3-array's
-    tickSpec), operation for operation, so that they come out the same to the
-    last bit: the label stands on the bar's bottom only when its share is 0.
+    tickSpec), operation for operation but one, so that they come out the same
+    to the last bit: the label stands on the bar's bottom only when its share
+    is 0. The one is the power of ten. Vega's expressions have no `log10`, so
+    it is `log(step) / LN10`, which can fall one short beside a power of ten;
+    d3's factor makes that up for spans from about 4e-21 to 4e23, far wider
+    than any in the catalogue.
     `datum.index` counts the labels from 0, so the first is the one at 0.
 
     And when the two ends of the range come out the same once raised to the

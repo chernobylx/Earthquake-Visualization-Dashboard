@@ -864,7 +864,9 @@ above where they differ.
       (1 px) of it. Vega labels a bar at the round numbers d3 picks for the
       scale's range, about four on a 200 px bar, and at the range's two ends
       when that gives fewer than three; the params `colourTick*` and
-      `heatColourTick*` take d3-array's `tickSpec` operation for operation, and
+      `heatColourTick*` take d3-array's `tickSpec` operation for operation
+      (all but the power of ten, item 36 found: Vega's expressions cannot take
+      it as d3 does), and
       `colourFirstLabel` and `heatColourFirstLabel` say where the first label
       stands. A fuzz of 66,869 ranges, at and beside every power of ten and
       run on the params as committed, matched d3 to the last bit in every one,
