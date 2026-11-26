@@ -671,10 +671,20 @@ above where they differ.
     and 47 more beside `EPS`), which would bury the constants; against having
     `spec.py` copy defaults into the params, which would leave a template that
     is not a chart until Python has filled it.
-    *What it costs:* a control has no value until the chart's first run, so one
+    *What it costs:* a signal has no value until the chart's first run, so one
     set before that run is overwritten by it. The page never sets one that early;
-    `docs/check_linked_views.mjs` did, and now runs a view once first. Until that
-    first run a dropdown shows its first option and a slider its middle.
+    `docs/check_linked_views.mjs` did, and now runs a view once first.
+    *A copy for the page:* Vega draws each input from its signal's value before
+    that first run, and the run waits for the basemap. A review measured what
+    that did in the page: on every open, resize and table filter, 30 of the 48
+    controls showed a blank (a dropdown's first option, a slider's middle, a
+    black swatch) for 85 to 478 ms, and for as long as the basemap took when it
+    was slow. So `build_spec()` also writes each entry beside its control as the
+    param's `value`. Vega-Lite accepts a value beside an expression and the
+    expression wins, so the chart is unchanged and the table still decides; the
+    copy is only what the input is drawn with. The template itself carries none.
+    After the change no frame showed a control off its value through an open, a
+    resize, a filter and a rebuild with the basemap held back 3 s.
     *Left as they were:* the four params that are not controls and that
     `build_spec()` sets (`hist1_rule` to `hist3_rule`, `PLOT_WIDTH`), and each
     view's width.

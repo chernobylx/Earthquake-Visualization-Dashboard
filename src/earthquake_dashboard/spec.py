@@ -48,8 +48,9 @@ def load_template() -> dict:
     return json.loads(_template_text())
 
 
-# The table in the template's config that says where each control opens. A
-# control's param reads its entry and has no value of its own.
+# The table in the template's config that says where each control opens. In
+# the template a control's param reads its entry and has no value of its own;
+# spec_from_rows() writes the entry beside it for the page's sake.
 DEFAULTS = 'DEFAULTS'
 
 # Every param the template binds to an input: the chart's controls. Their
@@ -184,6 +185,8 @@ def spec_from_rows(rows: list[dict], controls: dict | None = None,
     `controls` is dash-vega-components' signalData: any BOUND_PARAMS value in
     it becomes that control's entry in the DEFAULTS table, where the control
     opens, so a rebuilt view opens with every control where the user left it.
+    Every entry is also written beside its control as the param's value, so
+    the page draws the control there from the start.
 
     A histogram's bin slider is the exception until it is moved. It starts
     where freedman_diaconis_bins() puts it for these rows and the variable that
@@ -224,6 +227,13 @@ def spec_from_rows(rows: list[dict], controls: dict | None = None,
         if controls.get(slider) is None or controls.get(slider) == controls.get(rule):
             opens[slider] = bins
         params[rule]['value'] = bins
+    # Each entry again, beside its control. The chart reads the table and
+    # ignores this; the page needs it, because Vega draws an input from its
+    # signal's value before the chart's first run and reads the expression
+    # only during it. Without the copy a rebuilt chart shows every dropdown on
+    # its first option until the basemap has loaded.
+    for name in BOUND_PARAMS:
+        params[name]['value'] = copy.deepcopy(opens[name])
     return spec
 
 

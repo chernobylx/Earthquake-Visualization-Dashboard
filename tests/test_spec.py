@@ -112,9 +112,9 @@ def transforms_of(spec, name):
 def params_of(spec):
     """The spec's params by name, each control with the value it opens on.
 
-    A control carries no value of its own. It opens on its entry in DEFAULTS,
-    a table in the config, and that entry is read back here as its 'value',
-    which is what the tests below ask about. See
+    A control opens on its entry in DEFAULTS, a table in the config, and that
+    entry is read back here as its 'value', which is what the tests below ask
+    about. The template's params carry none; a built spec's carry a copy. See
     test_every_control_opens_on_a_value_named_in_the_config.
     """
     opens = constants_of(spec)['DEFAULTS']
@@ -235,8 +235,9 @@ CONSTANTS = {
 def test_every_control_opens_on_a_value_named_in_the_config():
     """Where each control opens -- the projection on orthographic, the zoom at
     0.6, size by magnitude -- is in one table in the config, DEFAULTS, with the
-    other named constants. A control's param reads its own entry and carries no
-    value itself, so the table is the one place that says how the chart opens.
+    other named constants. In the template a control's param reads its own
+    entry and carries no value itself, so the table is the one place that says
+    how the chart opens.
 
     Vega-Lite compiles a param that has both an expression and a binding to a
     signal initialised from the expression once; after that it follows its
@@ -259,17 +260,33 @@ def test_every_control_opens_on_a_value_named_in_the_config():
 
 def test_a_built_spec_opens_its_controls_through_the_same_table():
     """build_spec() changes where a control opens -- a carried value, a
-    histogram's bins -- by changing its entry. It gives no control a value of
-    its own, which Vega-Lite would refuse beside the expression.
+    histogram's bins -- by changing its entry in the table.
+
+    It also writes each entry beside its control as the param's value. The
+    chart does not need it: Vega-Lite accepts a value beside an expression and
+    the expression wins. The page does. Vega draws an input from its signal's
+    value before the chart's first run, and the expression is only read during
+    that run, so without the copy every rebuilt chart showed each dropdown on
+    its first option and each slider at its middle until the basemap had
+    loaded.
     """
     spec = build_spec(make_frame(), controls={'PROJECTION': 'mercator', 'SIZE_EXP_OFF': True, 'COLOR_MIN': 0})
     opens = constants_of(spec)['DEFAULTS']
     assert (opens['PROJECTION'], opens['SIZE_EXP_OFF'], opens['COLOR_MIN']) == ('mercator', True, 0)
-    for param in spec['params']:
-        if 'bind' in param:
-            assert 'value' not in param and param['expr'] == f"DEFAULTS.{param['name']}", param['name']
+    bound = [param for param in spec['params'] if 'bind' in param]
+    assert len(bound) == len(opens) == 48
+    for param in bound:
+        assert param['expr'] == f"DEFAULTS.{param['name']}", param['name']
+        assert param['value'] == opens[param['name']], param['name']
+        assert type(param['value']) is type(opens[param['name']]), param['name']
+    # The bins a rule chose are an entry like any other, so they are copied too.
+    by_name = {param['name']: param for param in spec['params']}
+    for slider, rule in (('hist1_bins', 'hist1_rule'), ('hist2_bins', 'hist2_rule'), ('hist3_bins', 'hist3_rule')):
+        assert by_name[slider]['value'] == by_name[rule]['value'] == opens[slider]
     # And the template it was built from is not the one that changed.
-    assert constants_of(load_template())['DEFAULTS']['PROJECTION'] == 'orthographic'
+    template = load_template()
+    assert constants_of(template)['DEFAULTS']['PROJECTION'] == 'orthographic'
+    assert not any('value' in param for param in template['params'] if 'bind' in param)
 
 
 def test_the_numbers_the_chart_was_tuned_with_are_named_in_its_config():
