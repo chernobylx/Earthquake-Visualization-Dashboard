@@ -716,7 +716,9 @@ above where they differ.
       largest value, which felt reports have (0 to 14,818, ticked at 0, 5,000
       and 10,000). Both colour legends now leave out a label that is not the
       first and sits within `LEGEND_CROWD` (0.06 of the bar, 12 px) of its
-      bottom, or is not the last and sits that near its top. At the top of the
+      bottom, or is not the last and sits that near its top (the second half
+      was not what the expression said, and 0.06 was too little: see item 34).
+      At the top of the
       slider that legend reads "0" alone. The headless check gives one quake
       14,818 felt reports and tries each of the twelve variables at each of the
       slider's 21 steps on both legends.
@@ -746,7 +748,8 @@ above where they differ.
     *Measured,* headless, on 1,764 bars (both legends, each variable, the
     slider's 21 steps, a colour floor of 0.2 and 0, turbo and viridis), the
     worst channel of 255: Vega's own bar 221 from the scale between labels and
-    39 at a label; 17 stops 13; 33 stops 3 and 4. Vega's bar at a contrast of 1
+    39 at a label; 17 stops 13; 33 stops about 4 (4.3 on a finer measure, item
+    34). Vega's bar at a contrast of 1
     is 4, so 33 stops are as good everywhere as it was at its best. In the
     browser on the live catalogue, by felt reports at a slider of -1, every
     cell and every point is within about 1 of a colour on its bar, where 41 of
@@ -783,3 +786,63 @@ above where they differ.
     *The browser helper:* after a restart of the machine headless Chrome loaded
     no page at all. It was waiting on D-Bus for a system keyring that never
     answered; `docs/cdp.mjs` now starts it with `--password-store=basic`.
+34. **What a review of item 33 and of item 32's three fixes found.** Four
+    reviewers, each finding re-tried by a second; nine stood.
+    - *A scale that starts a hair below zero.* New with item 33. A variable
+      that runs below zero is shifted to start at zero, by its least value
+      rounded down to its leading digit. Rounding -0.060000000000000005 down
+      gives -0.06, a hair above it, so the scale started at -7e-18, which has
+      no root, and every stop of the bar was no colour; a browser painted the
+      bar black. No value in the catalogue does it, and 18 million tried values
+      found none but ones planted a float step from a round number. The four
+      shifts are now `min(floor, rounded)`, never above the least value.
+    - *4.3, not 4.* Measured every 2,000,000th of the bar, 33 stops are 4.28 of
+      255 out at worst, on turbo with the colour floor at 0, over 0.04% of the
+      bar's length and at no pixel's centre; every other scheme and floor is
+      under 3.6. The headless check measured 201 places and allowed 6, which a
+      bar of 29 or 31 stops passed. It now measures 1,001 and allows 4.5.
+    - *Slower slider steps after long play.* Not fixed. Vega's SVG renderer
+      adds a gradient to the chart's `<defs>` each time a bar is redrawn and
+      rewrites all of them at every render, until the chart is rebuilt by a
+      resize or a table filter. That was so before; a bar now has 33 stops
+      where it had about 17, so the cost grows faster. On the live page a
+      slider step took 1.02 times what it did after 80 moves and 1.19 times
+      after 640. Fewer stops would buy that back at the price of the bar:
+      17 stops are 13 of 255 out.
+    - *Two labels still touching.* Older than item 32, and its rule did not
+      reach it. The label at the very bottom of a bar stands on its tick, 5 px
+      higher than one centred on it, so a second label 6 to 8% of the way up
+      met it: "3" resting on "0" by MMI with the table filtered. `LEGEND_CROWD`
+      is now 0.085, 17 px. The headless check compared the labels' anchors and
+      missed it; it now compares their boxes, and has a second top value,
+      13,240, that put "10,000" at 6% of the bar.
+    - *The rule's second half.* Item 32 says a label is also left out when it
+      "is not the last and sits that near its top". The expression was
+      `datum.index < 1`, and `datum.index` counts labels from 0, so it meant
+      the first label, and matched nothing in 882 settings. It is removed, and
+      nothing replaces it: at the top of a bar Vega's own thinning always has
+      three labels to work on.
+    - *"Infinity" printed on "-Infinity".* Older than these items. With no
+      quake on the side of the globe that faces the reader nothing is coloured,
+      the points' colour scale has no range, and Vega labels its two ends, on
+      one spot at the middle of a black bar. A label that is not a number is
+      now left out, and a bar whose scale has no range is transparent: the
+      legend is its title alone.
+    - *A chart 2,793 px wide in a 1,026 px well.* Older than these items. A new
+      chart is on the page for a moment as an empty svg 20 px square. A window
+      dragged narrower in steps 300 ms apart sends a resize into that moment;
+      `chart_fit.js` measured the empty svg against the last chart's plots and
+      asked for plots wider than the window, and after a few such steps the
+      chart stayed that wide, with its right edge stored at 20 px, until the
+      next resize. Reviewers saw it in 2 of 12 and 7 of 8 tries. The script now
+      measures nothing until the map's plot is drawn, and takes no measurement
+      in which the chart is not wider than its plots. The layout check asks for
+      a fit over an empty svg outright, which failed before the change, and
+      drags a window; ten further drags left the chart inside its well.
+    - *Not fixed: a control moved while a new chart is on its way.* Older than
+      these items. The request for a chart carries the controls as they stood
+      when it was sent, and dash-vega-components reports a move up to 250 ms
+      late. A control moved in that window is put back by the new chart, and
+      the page still reports the lost move, so the next rebuild, minutes later,
+      applies it with nobody touching anything. It needs the page to hold a
+      move made in flight and reapply it, which is a change of its own.

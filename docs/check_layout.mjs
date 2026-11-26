@@ -30,6 +30,15 @@
 // group but the map's stood 28 px too high until a control was moved, and
 // after a resize from 1366 to 1000 px they stood 42 px too low.
 //
+// And it asks chart_fit.js for a fit while the chart is not drawn. A new chart
+// is on the page for a moment as an empty 20 px svg, and a window dragged
+// narrower in steps sends a resize into that moment. The script measured the
+// empty svg against the last chart's plots, took the chart to need 749 px
+// less than nothing around them, and asked for plots wider than the window;
+// a few such steps and the chart stood 2793 px wide in a 1026 px well, with
+// its right edge stored at 20 px, until the next resize. It is a race, so it
+// is asked for here outright, and then a window is dragged as well.
+//
 // And the page around the chart: the nav is a rail down the left side, and the
 // catalog's status stands in the Query card's banner.
 //
@@ -512,6 +521,42 @@ try {
   const astray = misplaced(JSON.parse(await page.evalJs(STORED)));
   if (astray.length) failures.push(`resized from ${from} to ${to} px, the stored places are off: ${astray.join('; ')}`);
   else console.log(`  resized from ${from} to ${to} px: every stored place is where its view stands`);
+
+  // A window dragged narrower in steps, each landing while the last one's
+  // chart may still be drawing. Then nothing is touched.
+  const FITS = `(() => { const well = document.getElementById('visualizer_output'), svg = well.querySelector('.linked-views svg');
+    return JSON.stringify({ chart: Math.round(svg.getBoundingClientRect().width), scrolls: well.scrollWidth - well.clientWidth }); })()`;
+  await page.S('Emulation.setDeviceMetricsOverride', { width: 1366, height: 1000, deviceScaleFactor: 1, mobile: false });
+  await sleep(8000);
+  for (const width of [1340, 1310, 1290, 1270, 1250, 1230, 1200]) {
+    await page.S('Emulation.setDeviceMetricsOverride', { width, height: 1000, deviceScaleFactor: 1, mobile: false });
+    await sleep(300);
+  }
+  await sleep(10000);
+  const dragged = JSON.parse(await page.evalJs(FITS)), adrift = misplaced(JSON.parse(await page.evalJs(STORED)));
+  if (dragged.scrolls > 0) failures.push(`dragged from 1366 to 1200 px in seven steps, the chart is ${dragged.chart} px wide and ${dragged.scrolls} px wider than its well`);
+  else if (adrift.length) failures.push(`dragged from 1366 to 1200 px in seven steps, the stored places are off: ${adrift.join('; ')}`);
+  else console.log(`  dragged from 1366 to 1200 px in seven steps: the chart is ${dragged.chart} px wide, inside its well, and every stored place holds`);
+
+  // And the moment itself: an empty svg where the chart was, a spec the script
+  // has not measured, the last chart's signals, and a resize.
+  const undrawn = JSON.parse(await page.evalJs(`(() => {
+    const well = document.getElementById('visualizer_output'), svg = well.querySelector('.linked-views svg'), style = getComputedStyle(well);
+    const inner = well.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    const built = Math.round(parseFloat(well.style.getPropertyValue('--map-width')) + parseFloat(well.style.getPropertyValue('--heat-width')));
+    const right = well.style.getPropertyValue('--chart-right');
+    const empty = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    empty.setAttribute('width', 20); empty.setAttribute('height', 20);
+    svg.parentNode.replaceChild(empty, svg);
+    let asked;
+    try { asked = window.dash_clientside.chart.fit(Date.now(), { PLOT_WIDTH: built }, null, 'a spec not yet drawn'); }
+    finally { empty.parentNode.replaceChild(svg, empty); }
+    const none = asked === window.dash_clientside.no_update;
+    return JSON.stringify({ inner, built, none, plots: none ? null : asked.plots, right, after: well.style.getPropertyValue('--chart-right') });
+  })()`));
+  if (!undrawn.none && !(undrawn.plots > 0 && undrawn.plots < undrawn.inner)) failures.push(`asked to fit while the chart was an empty svg, the page asked for plots ${undrawn.plots} px wide in a well ${undrawn.inner} px wide`);
+  else if (undrawn.after !== undrawn.right) failures.push(`asked to fit while the chart was an empty svg, the page stored the chart's right edge at ${undrawn.after}, where it had ${undrawn.right}`);
+  else console.log(`  asked to fit while the chart was an empty svg: plots ${undrawn.none ? 'left alone' : undrawn.plots + ' px'} in a well of ${undrawn.inner} px, and the stored places kept`);
 } finally {
   page.close();
 }

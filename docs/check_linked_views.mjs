@@ -575,33 +575,38 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
     // reports ran 0 to 14,818 in the catalogue, ticked at 0, 5,000 and 10,000,
     // and at the top of the slider "0" was printed on "10,000". So here one
     // quake is felt by nobody and one by 14,818, where the rest stop under 400.
-    const rows = spec.datasets.eq.map(r => ({ ...r }));
-    const felt = rows.filter(r => r.felt != null);
-    [felt[0].felt, felt[1].felt] = [0, 14818];
-    const wide = await open(compile({ ...spec, datasets: { eq: rows } }), FLAT);
-    // Two labels a reader can see, one within a line's height of the other.
+    //
+    // And again with 13,240 at the top. The label at the very bottom of a bar
+    // is not centred on its tick but stood on it, 5 px higher, so a second
+    // label 6 to 8% of the way up still met it: "10,000" resting on "0".
+    // Two labels a reader can see whose boxes share any ground. Their boxes,
+    // not their anchors: a label at the end of a bar is not drawn where one in
+    // the middle is.
     const crowded = legend => {
-      const seen = [], hits = [];
-      (function down(mark, ox, oy) {
-        for (const i of mark.items || []) {
-          const [x, y] = [ox + (i.x || 0), oy + (i.y || 0)];
-          if (mark.marktype === 'text' && mark.role === 'legend-label' && String(i.text ?? '').trim() && i.opacity !== 0) {
-            for (const [sx, sy, text] of seen) if (Math.abs(sx - x) < 2 && Math.abs(sy - y) < 9) hits.push(`"${text}" and "${i.text}" ${Math.abs(sy - y).toFixed(1)} px apart`);
-            seen.push([x, y, i.text]);
-          }
-          if (mark.marktype === 'group') for (const child of i.items || []) down(child, x, y);
-        }
-      })({ marktype: 'group', items: [{ items: legend.items }] }, 0, 0);
+      const hits = [];
+      walk(legend, mark => {
+        if (!(mark.marktype === 'text' && mark.role === 'legend-label')) return;
+        const seen = mark.items.filter(i => String(i.text ?? '').trim() && i.opacity !== 0);
+        seen.forEach((a, n) => seen.slice(n + 1).forEach(b => {
+          const [across, down] = [Math.min(a.bounds.x2, b.bounds.x2) - Math.max(a.bounds.x1, b.bounds.x1), Math.min(a.bounds.y2, b.bounds.y2) - Math.max(a.bounds.y1, b.bounds.y1)];
+          if (across > 0.5 && down > 0.5) hits.push(`"${a.text}" and "${b.text}" share ${down.toFixed(1)} px of height`);
+        }));
+      });
       return hits;
     };
     const steps = Array.from({ length: 21 }, (_, i) => (i - 10) / 10);
     let tried = 0;
+    for (const top of [14818, 13240]) {
+    const rows = spec.datasets.eq.map(r => ({ ...r }));
+    const felt = rows.filter(r => r.felt != null);
+    [felt[0].felt, felt[1].felt] = [0, top];
+    const wide = await open(compile({ ...spec, datasets: { eq: rows } }), FLAT);
     for (const [picker, slider, legends] of [['HEAT_COLOR', 'HEAT_EXP_LOG', heatLegends], ['COLOR_VAR', 'COLOR_EXP_LOG', pointLegends]]) {
       for (const variable of spec.params.find(p => p.name === picker).bind.options) {
         for (const step of steps) {
           await set(wide, { [picker]: variable, [slider]: step });
           const hits = legends(wide).flatMap(l => crowded(l[4]).map(hit => `${l[0]}: ${hit}`));
-          if (hits.length) fail(`${picker} = ${variable}, ${slider} = ${step}: legend labels are drawn over each other: ${hits.join('; ')}`);
+          if (hits.length) fail(`felt reports to ${top}, ${picker} = ${variable}, ${slider} = ${step}: legend labels are drawn over each other: ${hits.join('; ')}`);
           // Leaving labels out is the cure, so not all of them.
           const bare = legends(wide).filter(l => !texts(l[4], 'legend-label').some(t => t.trim())).map(l => l[0]);
           if (bare.length) fail(`${picker} = ${variable}, ${slider} = ${step}: no label is left on the legend of ${bare.join(', ')}`);
@@ -610,7 +615,23 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
       }
       await set(wide, { [slider]: 0 });
     }
-    say(`no colour legend label is drawn over another at any contrast: ${tried} settings tried`);
+    }
+    // With no quake on the side of the globe that faces the reader nothing is
+    // coloured, the points' scale has no range, and Vega labelled its two ends:
+    // "Infinity" printed on "-Infinity" at the middle of a black bar. Nothing
+    // to show is shown as nothing: no label, and no bar.
+    const far = spec.datasets.eq.map((r, n) => ({ ...r, lon: 150 + (n % 40), lat: (n % 30) - 15 }));
+    const away = await open(compile({ ...spec, datasets: { eq: far } }), { PROJECTION: 'orthographic', rotate0_deg: 0, rotate1_deg: 0, rotate2_deg: 0 });
+    if (items(away, 'map_points').length) fail(`${items(away, 'map_points').length} quakes between 150 and 190 east are drawn on a globe facing 0`);
+    for (const step of [0, 1]) {
+      await set(away, { COLOR_EXP_LOG: step });
+      for (const legend of pointLegends(away)) {
+        const read = texts(legend[4], 'legend-label').filter(t => t.trim());
+        if (read.some(t => /Infinity|NaN/.test(t)) || crowded(legend[4]).length) fail(`with no quake in view, slider ${step}: the legend ${legend[0]} reads ${read.join(' ')}`);
+        walk(legend[4], n => { if (n.role === 'legend-gradient' && n.items[0].fill !== 'transparent') fail(`with no quake in view, slider ${step}: the colour bar is filled ${JSON.stringify(n.items[0].fill).slice(0, 60)}`); });
+      }
+    }
+    say(`no colour legend label is drawn over another at any contrast: ${tried} settings tried; nothing in view leaves the points' colour legend bare`);
   }
   { // A colour legend's bar shows the colours the chart is drawn in, at any
     // contrast. Vega draws a bar from the scale's colours at about fifteen
@@ -644,8 +665,11 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
       { name: "the heatmap's legend", scale: 'heat_view_fill', picker: 'HEAT_COLOR', slider: 'HEAT_EXP_LOG', box: 'HEAT_EXP_OFF', find: () => heatLegends(bars).find(barOf),
         marks: () => items(bars, 'heat_filtered').map(i => [i.fill, i.datum.cell_value]) },
     ];
-    const SHARES = Array.from({ length: 201 }, (_, j) => j / 200);
-    const NEAR = 6;   // of 255, in the channel that is furthest out
+    // Every fifth of a pixel of a 200 px bar. 33 stops measure 4.3 at worst,
+    // on turbo with the colour floor at 0, where the scheme's dark end bends
+    // fastest; 31 measure more than this allows.
+    const SHARES = Array.from({ length: 1001 }, (_, j) => j / 1000);
+    const NEAR = 4.5;   // of 255, in the channel that is furthest out
     for (const legend of LEGENDS) {
       const options = spec.params.find(p => p.name === legend.picker).bind.options;
       const worst = { between: [0, ''], label: [0, ''] };
@@ -661,7 +685,7 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
           if (!bar || !bar.fill || !bar.fill.stops) { broken ||= `${where}: the bar is filled ${JSON.stringify(bar && bar.fill)}`; continue; }
           if (!(bar.height > bar.width && bar.fill.x1 === bar.fill.x2 && bar.fill.y1 === 1 && bar.fill.y2 === 0)) broken ||= `${where}: the bar does not run from its bottom to its top`;
           if (bar.fill.stops.some(stop => !rgb(stop.color))) { broken ||= `${where}: a stop is coloured ${bar.fill.stops.map(st => st.color).find(c => !rgb(c))}`; continue; }
-          SHARES.forEach((f, j) => { const off = apart(shown(bar.fill, f), ramp[j]); if (off > worst.between[0]) worst.between = [off, `${where}, ${Math.round(f * 100)}% of the way up`]; });
+          SHARES.forEach((f, j) => { const off = apart(shown(bar.fill, f), ramp[j]); if (off > worst.between[0]) worst.between = [off, `${where}, ${(f * 100).toFixed(1)}% of the way up`]; });
           for (const datum of labelsOf(legend.find())) {
             const off = apart(shown(bar.fill, datum.perc), rgb(scale(datum.value)));
             if (off > worst.label[0]) worst.label = [off, `${where}, at the label for ${datum.value}`];
@@ -673,14 +697,14 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
       }
       if (broken) fail(`${legend.name}: ${broken}`);
       for (const [kind, [off, where]] of Object.entries(worst))
-        if (off > NEAR) fail(`${legend.name}'s bar is ${Math.round(off)} of 255 from the scale's colour ${kind === 'label' ? 'at a label' : 'between labels'}: ${where}`);
+        if (off > NEAR) fail(`${legend.name}'s bar is ${off.toFixed(1)} of 255 from the scale's colour ${kind === 'label' ? 'at a label' : 'between labels'}: ${where}`);
       // With the box ticked every mark is one colour, and the bar is that colour.
       await set(bars, { COLOR_MIN: 0.2, COLOR_SCHEME: 'magma', [legend.slider]: 0, [legend.box]: true });
       const flat = barOf(legend.find()).fill, drawn = new Set(legend.marks().map(([fill]) => fill));
       const inBar = new Set(typeof flat === 'string' ? [flat] : flat.stops.map(stop => stop.color));
       if (inBar.size !== 1 || drawn.size !== 1 || !drawn.has([...inBar][0])) fail(`${legend.name}, box ticked: the bar is filled ${[...inBar].slice(0, 3).join(', ')} and the marks ${[...drawn].slice(0, 3).join(', ')}`);
       await set(bars, { [legend.box]: false });
-      say(`${legend.name}: ${measured} bars, at most ${Math.round(worst.between[0])} of 255 from the scale between labels and ${Math.round(worst.label[0])} at a label; one colour with the box ticked`);
+      say(`${legend.name}: ${measured} bars, at most ${worst.between[0].toFixed(1)} of 255 from the scale between labels and ${worst.label[0].toFixed(1)} at a label; one colour with the box ticked`);
     }
     // The points' bar is as see-through as it was.
     const dim = barOf(LEGENDS[0].find()).opacity;
@@ -688,9 +712,15 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
     // A scale with nothing to spread -- one quake, or a variable no quake has a
     // value for -- still gives its bar a colour, and the marks theirs.
     const none = spec.datasets.eq.map(r => ({ ...r, mmi: null }));
-    for (const [what, rows, signals] of [['one quake', spec.datasets.eq.slice(0, 1), {}], ['no quake with an MMI', none, { COLOR_VAR: 'mmi', HEAT_COLOR: 'mmi' }]]) {
+    // And a least value one float step past a round one. A variable that runs
+    // below zero is shifted to start at zero, and the shift was the round
+    // number: the scale then started at -1e-17, which has no root, and every
+    // stop of the bar was no colour. The browser painted it black.
+    const hair = spec.datasets.eq.map((r, n) => ({ ...r, lat: n ? Math.abs(r.lat) : -0.060000000000000005 }));
+    for (const [what, rows, signals] of [['one quake', spec.datasets.eq.slice(0, 1), {}], ['no quake with an MMI', none, { COLOR_VAR: 'mmi', HEAT_COLOR: 'mmi' }],
+                                         ['a least latitude a hair under -0.06', hair, { COLOR_VAR: 'lat', HEAT_COLOR: 'lat' }]]) {
       const odd = await open(compile({ ...spec, datasets: { eq: rows } }), { ...FLAT, ...signals });
-      for (const step of [-1, 0, 1]) {
+      for (const step of [-1, -0.5, 0, 0.5, 1]) {
         await set(odd, { COLOR_EXP_LOG: step, HEAT_EXP_LOG: step });
         for (const [name, legends] of [["the points' legend", pointLegends], ["the heatmap's legend", heatLegends]]) {
           const bar = barOf(legends(odd).find(barOf));
@@ -1527,7 +1557,7 @@ const loneCompiled = compile(lone);
 }
 
 { // assets/chart_fit.js, run against a stand-in for the page.
-  const page = { wellWidth: 1228, svgWidth: 0, sent: [] };
+  const page = { wellWidth: 1228, svgWidth: 0, empty: false, sent: [] };
   const styled = {};
   // The page as a browser would report it: the wrapper the overlaid controls
   // are positioned against starts at 114, 300, and each view's plot is where
@@ -1537,22 +1567,28 @@ const loneCompiled = compile(lone);
     hist1: { left: 168, top: 877, width: 500, height: 50 }, hist2: { left: 168, top: 973, width: 500, height: 50 },
     hist3: { left: 168, top: 1069, width: 500, height: 50 },
   };
+  const plotOf = selector => {
+    const view = page.empty ? null : Object.keys(drawn).find(v => selector.includes(`.${v}_view_group path.background`));
+    return view ? { getBoundingClientRect: () => drawn[view] } : null;
+  };
+  // The chart itself: drawn from the wrapper's corner, 900 px tall. Or, with
+  // `empty`, what a new spec is before Vega has run it: an svg 20 px square
+  // with no view in it.
+  const chart = () => ({
+    getBoundingClientRect: () => (page.empty ? { left: 114, top: 300, right: 134, bottom: 320, width: 20 }
+      : { left: 114, top: 300, right: 114 + page.svgWidth, bottom: 1200, width: page.svgWidth }),
+    querySelector: plotOf,
+  });
   const stage = {
     getBoundingClientRect: () => ({ left: 114, top: 300 }),
-    querySelector: selector => {
-      if (!page.svgWidth) return null;
-      // The chart itself: drawn from the wrapper's corner, 900 px tall.
-      if (selector === '.linked-views svg') return { getBoundingClientRect: () => ({ left: 114, top: 300, right: 114 + page.svgWidth, bottom: 1200, width: page.svgWidth }) };
-      const view = Object.keys(drawn).find(v => selector.includes(`.${v}_view_group path.background`));
-      return view ? { getBoundingClientRect: () => drawn[view] } : null;
-    },
+    querySelector: selector => (!page.svgWidth ? null : selector === '.linked-views svg' ? chart() : plotOf(selector)),
   };
   const well = {
     clientWidth: 0,
     style: { setProperty: (name, value) => { styled[name] = value; }, getPropertyValue: name => styled[name] || '' },
     querySelector: selector => {
       if (selector === '.chart-stage') return stage;
-      if (selector === '.linked-views svg' && page.svgWidth) return { getBoundingClientRect: () => ({ width: page.svgWidth }) };
+      if (selector === '.linked-views svg' && page.svgWidth) return chart();
       return null;
     },
   };
@@ -1621,7 +1657,26 @@ const loneCompiled = compile(lone);
   // A window too narrow for the controls beside a histogram still leaves it 240 px.
   page.wellWidth = 728;
   expect(fit(4, { PLOT_WIDTH: 628 }, { plots: 628, hist: 288 }, 'z').hist, 240, 'the narrowest histogram');
-  say('chart_fit.js: guesses, measures, settles, ignores controls, follows a resize, and gives up on a chart that never settles');
+  // A window dragged narrower in steps. Spec 'm' is drawn and fits 1200 px of
+  // room with 370 px around its plots.
+  page.wellWidth = 1228;
+  page.svgWidth = 1196;
+  expect(fit(5, { PLOT_WIDTH: 826 }, { plots: 826, hist: 488 }, 'm'), NO_UPDATE, 'a chart that fits, before the drag');
+  // The next step lands while spec 'n' is on the page but not yet run: an
+  // empty svg, and signals that are still the last chart's. Measured, that is
+  // 20 - 826 px around the plots, and plots of 1804 px in 1000 px of room. It
+  // is not measured: the answer comes from the 370 px that are known, and the
+  // places of the last chart stand.
+  page.wellWidth = 1028;
+  page.empty = true;
+  expect(fit(6, { PLOT_WIDTH: 826 }, { plots: 826, hist: 488 }, 'n'), { plots: 1000 - 370 - 2, hist: histFor(1000) }, 'a resize while the new chart is an empty svg');
+  expect(styled['--chart-right'], '1196px', 'the chart\'s right edge while the new chart is an empty svg');
+  // Then 'n' is drawn, and it is measured as any chart is.
+  page.empty = false;
+  page.svgWidth = 998;
+  expect(fit(6, { PLOT_WIDTH: 628 }, { plots: 628, hist: 288 }, 'n'), NO_UPDATE, 'the chart drawn after the drag');
+  expect(styled['--chart-right'], '998px', 'the chart\'s right edge once it is drawn');
+  say('chart_fit.js: guesses, measures, settles, ignores controls, follows a resize, gives up on a chart that never settles, and measures no chart before it is drawn');
 }
 
 // What one slider tick costs: the dataflow alone, with no drawing. Printed for

@@ -54,9 +54,21 @@
        controls are positioned against, which starts where the chart does. */
     const VIEWS = ['map', 'heat', 'hist1', 'hist2', 'hist3'];
 
+    /* The chart, once it is drawn. A new spec is on the page for a moment as
+       an empty svg 20 px square, before Vega has run it, and a resize can land
+       in that moment. Measured then, the chart seemed to need 749 px less than
+       nothing around its plots, and the page asked for plots wider than the
+       window. So nothing is measured until the map's own plot is there. */
+    function drawnChart(space) {
+        const svg = space.well.querySelector('.linked-views svg');
+        const plot = svg && svg.querySelector('.' + VIEWS[0] + '_view_group path.background');
+        return plot && plot.getBoundingClientRect().width > 0 ? svg : null;
+    }
+
     function place(space) {
         const stage = space.well.querySelector('.chart-stage');
-        if (!stage) return;
+        // While a chart is drawing, the places of the last one stand.
+        if (!stage || !drawnChart(space)) return;
         // Everything is measured before anything is stored. Storing the map's
         // width resizes the points' controls above the chart, and when their
         // names wrap differently the stage moves down or up; a view measured
@@ -130,10 +142,14 @@
                     refits = 0;
                 }
                 if (redrawn) {
-                    const svg = space.well.querySelector('.linked-views svg');
+                    const svg = drawnChart(space);
                     const drawn = svg ? svg.getBoundingClientRect().width : 0;
                     const built = signals && signals.PLOT_WIDTH;
-                    if (drawn > 0 && built > 0) {
+                    // A chart is wider than its plots. If it is not, the
+                    // signals are another chart's: leave the last measurement,
+                    // and this spec unmeasured, for the call that follows its
+                    // own signals.
+                    if (built > 0 && drawn > built) {
                         overhead = drawn - built;
                         measuredFor = digest;
                     }

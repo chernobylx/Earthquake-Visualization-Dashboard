@@ -229,7 +229,7 @@ CONSTANTS = {
     'LINEAR_COUNTS': 1e9,                  # the symlog constant that leaves counts linear
     'HORIZON': {'orthographic': 0, 'gnomonic': 30, 'stereographic': -52},
     'POINT_AREA': 361,                     # px squared: the largest point, 19 across
-    'LEGEND_CROWD': 0.06,                  # of a colour bar's length: a label this near an end's would land on it
+    'LEGEND_CROWD': 0.085,                 # of a colour bar's length: a label this near the bottom one's would land on it
 }
 
 
@@ -655,11 +655,18 @@ def test_no_rows_is_empty(data):
 RAMP = {'scheme': {'signal': 'COLOR_SCHEME'}, 'extent': [{'signal': 'COLOR_MIN'}, 1]}
 # A legend's ticks are labelled in the variable's own units; see the shifts.
 REAL_UNITS = "{0} ? format(datum.value + {0}, NUMBER_FORMAT) : datum.label"
-# A strong contrast squeezes a colour bar's ticks to one end, and Vega, thinning
-# the labels, keeps the first and the last whether or not they still fit: felt
-# reports read "0" printed on "10,000". A label that is not the first and sits
-# at the bar's bottom, or is not the last and sits at its top, is left out.
-CROWDED = "(datum.index > 0 && datum.perc < LEGEND_CROWD || datum.index < 1 && datum.perc > 1 - LEGEND_CROWD)"
+# A strong contrast squeezes a colour bar's ticks to its bottom, and Vega,
+# thinning the labels, keeps the first and the last whether or not they still
+# fit: felt reports read "0" printed on "10,000". A label that is not the first
+# and sits at the bar's bottom is left out. The bottom is 0.085 of the bar, 17
+# of its 200 px: the label at the very bottom stands on its tick, not centred on
+# it, and reaches 11 px up, and one centred on a tick reaches 5.5 px down. The
+# top needs no rule; Vega's thinning leaves at least three labels to work on
+# there, which is all it needs. `datum.index` counts labels from 0.
+#
+# And a label that is not a number: with no quake in view the points' scale has
+# no range, and Vega labelled its ends "Infinity" and "-Infinity", on one spot.
+CROWDED = "(!isFinite(datum.value) || datum.index > 0 && datum.perc < LEGEND_CROWD)"
 
 
 def exact_bar(scale, exponent):
@@ -675,13 +682,15 @@ def exact_bar(scale, exponent):
     so the value a share f of the way up is (lo^e + f (hi^e - lo^e))^(1/e).
 
     With the box ticked the power is 0, which has no root; every mark is then
-    the one colour the scale gives anything, and so is the bar.
+    the one colour the scale gives anything, and so is the bar. With nothing in
+    view the scale has no range, nothing is coloured, and there is no bar.
     """
     lo, hi = f"pow(domain('{scale}')[0], {exponent})", f"pow(domain('{scale}')[1], {exponent})"
     stops = ', '.join(
         f"{{offset: {k / 32}, color: scale('{scale}', pow({lo} + {k / 32} * ({hi} - {lo}), 1 / {exponent}))}}"
         for k in range(33))
     return {'gradient': {'fill': {'value': {'expr': (
+        f"!isFinite(domain('{scale}')[0]) ? 'transparent' : "
         f"{exponent}_OFF ? scale('{scale}', domain('{scale}')[0]) : "
         f"{{gradient: 'linear', x1: 0, y1: 1, x2: 0, y2: 0, stops: [{stops}]}}")}}}}
 
@@ -1143,10 +1152,13 @@ def test_contrast_is_measured_from_the_bottom_of_a_range_below_zero():
     enc = layer(spec, 'map_points')['encoding']
     # The offset is the range's bottom rounded down to its leading digit --
     # -697 to -700 -- so that the legend's round ticks stay round in real units.
+    # Never above the bottom itself: rounding -0.060000000000000005 down gave
+    # -0.06, a hair above it, and a scale that started below zero, where the
+    # colour bar's stops have no root to take.
     def rounded_down(floor):
         unit = f'{floor}Unit'
         assert params[unit]['expr'] == f'pow(10, floor(log(abs({floor})) / LN10))'
-        return f'{floor} < 0 ? floor({floor} / {unit}) * {unit} : 0'
+        return f'{floor} < 0 ? min({floor}, floor({floor} / {unit}) * {unit}) : 0'
 
     for channel, floor, shift in (('size', 'sizeFloor', 'sizeShift'),
                                   ('opacity', 'opacityFloor', 'opacityShift')):
