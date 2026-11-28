@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 import dash
 import dash_vega_components as dvc
@@ -24,6 +24,7 @@ from earthquake_dashboard.data_loader import (
     RequestParams,
     utc_today,
 )
+from earthquake_dashboard.export import export_download
 from earthquake_dashboard.spec import OBSERVED_SIGNALS, refresh
 
 dash.register_page(__name__)
@@ -378,6 +379,18 @@ def build_visualizer_control_panel():
                      'table reset the brushes but keep every control.',
                      className='widget-help'),
         ], id='visualizer_help', className='widget'),
+        # The chart as a page of its own; see earthquake_dashboard/export.py. A
+        # heading and a button, no longer than the help beside it, so the chart
+        # sits no lower for it; what it saves is the button's tooltip.
+        html.Div([
+            html.H5('Export'),
+            html.Div(html.Button('Save as HTML', id='export_button', className='button', n_clicks=0,
+                                 title="Saves the chart as one HTML file, earthquakes-<date>-<time>.html "
+                                       "(UTC): the rows on show, the map's controls live, every other "
+                                       'control as it is now. It opens with a double-click, online.'),
+                     className='button-widget'),
+            dcc.Download(id='chart_export'),
+        ], id='visualizer_export', className='widget'),
         # Where vega-embed puts a bound param that names no container. None
         # does today; one added to the template without one shows up here.
         html.Div(id='chart_controls', className='chart-controls'),
@@ -547,6 +560,25 @@ def update_visualizer(data, plot_width, controls, last_digest):
     if r.spec is None:
         return dash.no_update, 'dashboard', dash.no_update
     return r.spec, 'dashboard', r.digest
+
+
+@callback(
+    Output('chart_export', 'data'),
+    Input('export_button', 'n_clicks'),
+    State('data_table', 'derived_virtual_data'),
+    State('map', 'signalData'),
+    State('chart_plot_width', 'data'),
+    prevent_initial_call=True,
+)
+def export_chart(n_clicks, data, controls, plot_width, now=None):
+    """Save the chart as the table, the controls and the page's width have it.
+
+    The same three things the chart on screen is drawn from, so the saved page
+    shows what the dashboard does; see export.export_download. With no rows on
+    show there is nothing to save.
+    """
+    saved = export_download(n_clicks, data, controls, plot_width, now or datetime.now(timezone.utc))
+    return dash.no_update if saved is None else saved
 
 
 # A function, not a component. Dash Pages accepts either and calls this one on

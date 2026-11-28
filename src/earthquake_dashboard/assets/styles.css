@@ -508,7 +508,10 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
    under the map, the rest into the blocks below. #chart_controls is where a
    param that names none would land; display: contents lets each of those sit
    in the Linked views grid as a cell of its own. */
-#visualizer_help { grid-column: 1 / -1; }
+/* The help and the chart's Save as HTML share a row, so the chart sits no lower
+   for the button. */
+#visualizer_help { grid-column: 1 / -2; }
+#visualizer_export { grid-column: -2 / -1; }
 .chart-controls { display: contents; }
 .chart-controls .vega-bind {
     padding: 13px 16px;

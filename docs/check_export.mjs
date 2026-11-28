@@ -1,0 +1,113 @@
+// Checks a chart saved with the dashboard's Save as HTML, opened as a reader
+// opens it: double-clicked, from disk.
+//
+//   CHROME=/path/to/chrome node docs/check_export.mjs
+//
+// It saves a page from synthetic rows through earthquake_dashboard.export, with
+// a few controls moved, and opens it from file:// in headless Chrome. The page
+// loads Vega from jsDelivr and its basemap likewise, so this needs network
+// access; the dashboard need not be running. It fails unless the chart draws,
+// basemap and all; the only controls on the page are the map's seven, above
+// the chart, lined up with the map and as wide; the heatmap stands from the
+// map's top to the last histogram's foot; the controls that were moved show as
+// they were saved; and the projection and a spin slider still move the map.
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { openPage, sleep } from './cdp.mjs';
+
+const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
+const OUT = mkdtempSync(join(tmpdir(), 'export-check-'));
+
+// What is saved: 600 synthetic quakes, with the points coloured by felt reports
+// and the heatmap by magnitude, the globe turned, and the page as wide as a
+// 1366 px window gives the plots.
+const SAVE = `
+import json, sys
+from datetime import datetime, timezone
+import numpy as np, pandas as pd
+from earthquake_dashboard.export import MAP_CONTROLS, export_html, export_spec
+from earthquake_dashboard.spec import chart_rows
+n = 600
+rng = np.random.default_rng(1)
+df = pd.DataFrame({
+    'place': [f'{i} km SE of Somewhere' for i in range(n)],
+    'time': pd.to_datetime(pd.date_range('2026-08-01', periods=n, freq='3h'), utc=True),
+    'lat': rng.uniform(-60, 60, n), 'lon': rng.uniform(-180, 180, n),
+    'mag': rng.uniform(2, 8, n), 'sig': rng.integers(50, 900, n), 'depth': rng.uniform(0, 700, n),
+    'tsunami': rng.integers(0, 2, n).astype(bool), 'cdi': rng.uniform(0, 9, n),
+    'alert': rng.choice(['green', 'yellow', 'orange', 'red'], n, p=[0.7, 0.15, 0.1, 0.05]),
+    'felt': rng.integers(0, 400, n), 'mmi': rng.uniform(1, 9, n),
+    'url': [f'https://earthquake.usgs.gov/earthquakes/eventpage/x{i}' for i in range(n)],
+})
+df['mag_sig'] = np.floor(df['mag'] ** 2 * 100 / 6.5 + 0.5)
+df['pager_sig'] = df['alert'].map({'red': 2000, 'orange': 1000, 'yellow': 650, 'green': 0}).astype(float)
+df['dyfi_sig'] = (df['sig'] - np.maximum(df['mag_sig'], df['pager_sig'])).clip(lower=0)
+df['is_sig'] = df['sig'] > 600
+controls = {'COLOR_VAR': 'felt', 'HEAT_COLOR': 'mag', 'HEAT_X': 'lon', 'HEAT_Y': 'lat',
+            'PROJECTION': 'equirectangular', 'rotate0_deg': 20}
+spec = export_spec(chart_rows(df), controls, {'plots': 980, 'hist': 610})
+path = sys.argv[1]
+open(path, 'w', encoding='utf-8').write(export_html(spec, 'Earthquakes, saved for the check'))
+labels = next(p['value'] for p in spec['config']['params'] if p['name'] == 'VAR_LABEL')
+print(json.dumps({'map': MAP_CONTROLS, 'padding': spec['config']['padding'],
+                  'colour': labels[controls['COLOR_VAR']], 'heat': labels[controls['HEAT_COLOR']]}))
+`;
+const page = join(OUT, 'saved.html');
+const facts = JSON.parse(execFileSync('pixi', ['run', '--manifest-path', join(REPO, 'pixi.toml'), 'python', '-c', SAVE, page],
+  { cwd: REPO, encoding: 'utf8' }).split('\n').filter(l => l.startsWith('{')).pop());
+console.log(`saved ${page} (${(readFileSync(page).length / 1024).toFixed(0)} KB)`);
+
+const failures = [];
+const fail = message => failures.push(message);
+const browser = await openPage({ port: 9471, width: 1400, height: 1100, scale: 1 });
+try {
+  // Not awaited: on this machine the reply to a navigation can fail to come
+  // although the page loads. What it loads is waited for instead.
+  browser.goto(pathToFileURL(page).href).catch(() => {});
+  await browser.waitFor(`location.protocol === 'file:'`, 'the saved page');
+  const LAND = `document.querySelector('#vis svg .land_marks path')`;
+  await browser.waitFor(`${LAND} && (${LAND}.getAttribute('d') || '').length > 1000`, 'the map and its basemap', 90000);
+
+  // The only controls: the map's, in their own box above the chart.
+  const controls = await browser.evalJs(`[...document.querySelectorAll('.vega-bind')].map(b => ({
+    name: (b.querySelector('[name]') || {}).name, home: b.closest('#map_controls') ? 'map' : 'elsewhere' }))`);
+  const names = controls.map(c => c.name).sort(), wanted = [...facts.map].sort();
+  if (names.join() !== wanted.join()) fail(`the page's controls are ${names.join(', ')}, not the map's ${wanted.join(', ')}`);
+  if (controls.some(c => c.home !== 'map')) fail(`a control stands outside the map's box: ${controls.filter(c => c.home !== 'map').map(c => c.name).join(', ')}`);
+
+  const box = selector => `(() => { const b = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { left: b.left, top: b.top, right: b.right, bottom: b.bottom, width: b.width, height: b.height }; })()`;
+  const [panel, chart, map, heat, hist3] = await Promise.all(['#map_controls', '#vis svg', '#vis svg .map_view_group path.background',
+    '#vis svg .heat_view_group path.background', '#vis svg .hist3_view_group path.background'].map(s => browser.evalJs(box(s))));
+  if (!(panel.bottom <= chart.top + 0.5)) fail(`the map's controls reach ${panel.bottom.toFixed(1)} px, below the chart's top at ${chart.top.toFixed(1)}`);
+  if (Math.abs(panel.left - map.left) > 1) fail(`the map's controls start at ${panel.left.toFixed(1)} px, the map at ${map.left.toFixed(1)}`);
+  if (Math.abs(panel.width - map.width) > 1) fail(`the map's controls are ${panel.width.toFixed(1)} px wide, the map ${map.width.toFixed(1)}`);
+  if (Math.abs(heat.top - map.top) > 1) fail(`the heatmap's top is at ${heat.top.toFixed(1)} px, the map's at ${map.top.toFixed(1)}`);
+  if (Math.abs(heat.bottom - hist3.bottom) > 1) fail(`the heatmap's foot is at ${heat.bottom.toFixed(1)} px, the last histogram's at ${hist3.bottom.toFixed(1)}`);
+  if (!(heat.left > map.right)) fail(`the heatmap starts at ${heat.left.toFixed(1)} px, left of the map's edge at ${map.right.toFixed(1)}`);
+  console.log(`  the map's controls ${panel.width.toFixed(0)} x ${panel.height.toFixed(0)} px, above the chart, at the map's left edge; the map ${map.width.toFixed(0)} x ${map.height.toFixed(0)}; the heatmap ${heat.width.toFixed(0)} x ${heat.height.toFixed(0)}, from ${(heat.top - map.top).toFixed(0)} px below the map's top to ${(hist3.bottom - heat.bottom).toFixed(0)} px above the last histogram's foot`);
+
+  // What was saved shows: the legends' titles name the variables chosen.
+  const titles = await browser.evalJs(`[...document.querySelectorAll('#vis svg .role-legend-title text')].map(t => t.textContent)`);
+  for (const title of [facts.colour, facts.heat]) if (!titles.includes(title)) fail(`no legend is titled "${title}": ${titles.join(', ')}`);
+
+  // And the map's controls move the map.
+  const land = () => browser.evalJs(`${LAND}.getAttribute('d')`);
+  const before = await land();
+  await browser.evalJs(`(() => { const s = document.querySelector('#map_controls select[name="PROJECTION"]'); s.value = 'orthographic'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  await sleep(1500);
+  const globe = await land();
+  if (globe === before) fail('choosing the orthographic projection left the map as it was');
+  await browser.evalJs(`(() => { const r = document.querySelector('#map_controls input[name="rotate0_deg"]'); r.value = '-90'; r.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await sleep(1500);
+  if ((await land()) === globe) fail('spinning the globe left the map as it was');
+  await browser.shoot(join(OUT, 'saved.png'));
+} catch (error) {
+  fail(String(error));
+} finally {
+  browser.close();
+}
+if (failures.length) { console.log('FAILED\n  ' + failures.join('\n  ')); process.exit(1); }
+console.log('OK: a saved page draws from disk, with the map\'s seven controls above it and the heatmap beside the map and the histograms');
