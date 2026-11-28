@@ -776,11 +776,13 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
       { name: "the heatmap's legend", scale: 'heat_view_fill', picker: 'HEAT_COLOR', slider: 'HEAT_EXP_LOG', box: 'HEAT_EXP_OFF', find: () => heatLegends(bars).find(barOf),
         marks: () => items(bars, 'heat_filtered').map(i => [i.fill, i.datum.cell_value]) },
     ];
-    // Every fifth of a pixel of a 200 px bar. 33 stops measure 4.3 at worst,
+    // Every fifth of a pixel of a 200 px bar. 9 stops measure 40.8 at worst,
     // on turbo with the colour floor at 0, where the scheme's dark end bends
-    // fastest; 31 measure more than this allows.
+    // fastest; 8 measure more than this allows. (33 stops measured 4.3; they
+    // were given up for speed, since each bar drawn adds its stops to the page
+    // until the chart is rebuilt.)
     const SHARES = Array.from({ length: 1001 }, (_, j) => j / 1000);
-    const NEAR = 4.5;   // of 255, in the channel that is furthest out
+    const NEAR = 42;    // of 255, in the channel that is furthest out
     for (const legend of LEGENDS) {
       const options = spec.params.find(p => p.name === legend.picker).bind.options;
       const worst = { between: [0, ''], label: [0, ''] };

@@ -979,3 +979,42 @@ above where they differ.
       the page's spec and signals); and 21 deliberate changes to the rule,
       each failing the unit tests, and 16 of the 20 put through the check
       failing that too.
+37. **Nine stops on each colour bar.** Jonathan, given item 34's cost of long
+    slider sessions: "Use 17 stops"; then "What is the minimum number of color
+    stops to create a useful approximation of the true color scale?"; then,
+    shown the answer, "Use 9 stops."
+    - *Why the error does not move with the contrast.* Each stop stands at a
+      share f of the bar and is coloured by the scale at the value standing
+      there, and a power scale puts that value at the scheme's point
+      floor + f (1 - floor). So a bar is as far from its scale at one contrast
+      as at another, and how far depends only on the scheme, the colour floor
+      and the number of stops. Vega draws magma, inferno, plasma and viridis
+      as straight blends between 31 fixed colours, and cividis and turbo
+      between 64; no number of stops gets closer than those blends.
+    - *The answer given.* Worked out from Vega's own schemes, every quarter
+      pixel of the 200 px bar, over colour floors 0 to 0.5. The worst
+      CIEDE2000 difference, and how far a reader matching a mark's colour to
+      the bar lands from its place: turbo, which swings through every hue,
+      needs about twice the stops of the other five. At 9 stops, turbo 8.1
+      and 7.0 px with the floor at 0, 1.7 and 2.5 px at the opening floor; the
+      other five 3.3 and 4.5 px at worst. At 13, turbo 5.1 and 2.8 px; at 17,
+      3.5 and 1.8 px. About 2 px is the floor 8-bit colour sets: cividis is 2 px
+      off even with 33 stops.
+    - *Measured in the check,* on 1,764 bars: 9 stops are 40.6 of 255 from the
+      scale between labels and 40.8 at a label, both on turbo with the floor at
+      0, near the bar's foot. `NEAR` is now 42; a copy of the template with 8
+      stops measured 50.3 and 50.6 and failed it. In the browser, at felt
+      reports and a slider of -1 on the opening floor and scheme, every point
+      is within 5.8 of 255 of a colour on its bar and every cell within 4.6;
+      the layout check allows 10, since 9 stops are within 8.6 of the scale
+      there. It told the template's bar from Vega's own by having 33 or more
+      stops; Vega's own has 11 to 16, so it now asks that the stops stand
+      evenly up the bar, which Vega's, at round numbers, do not.
+    - *What it costs at the default contrast.* At a contrast of 1 Vega's own
+      bar is closer than 9 stops: 6.6 of 255 against 8.5 on turbo at the
+      opening floor, 6.2 against 12.0 on viridis, 31.1 against 40.6 on turbo
+      with the floor at 0. Away from 1, Vega's own bar was up to 221 out.
+    - *Not measured:* how much faster a long slider session now runs. Item 34
+      found why it slows, each drawn bar's stops kept in the page until the
+      chart is rebuilt, so 9 stops should slow it less than Vega's own 11 to
+      16 did; no figure is given.

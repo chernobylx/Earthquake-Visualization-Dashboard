@@ -723,7 +723,7 @@ def crowded(first):
 
 
 def exact_bar(scale, exponent):
-    """What a colour legend's bar is filled with: 33 stops, evenly spaced up
+    """What a colour legend's bar is filled with: 9 stops, evenly spaced up
     the bar, each the scale's colour for the value that stands there.
 
     Vega fills a bar from the scale's colours at about fifteen round values of
@@ -733,6 +733,11 @@ def exact_bar(scale, exponent):
     asks for stops spaced along the bar, so they are written out. A power
     scale puts the value v a share (v^e - lo^e) / (hi^e - lo^e) of the way up,
     so the value a share f of the way up is (lo^e + f (hi^e - lo^e))^(1/e).
+    Spaced so, the stops are as far from the scale at one contrast as at any
+    other; how far depends on the scheme and the colour floor. 33 stops were
+    within 4 of 255 everywhere; 9 are within 41, on turbo with the floor at 0,
+    and within 9 at the floor the chart opens on. Fewer stops are cheaper: each
+    bar drawn adds its stops to the page until the chart is rebuilt.
 
     With the box ticked the power is 0, which has no root; every mark is then
     the one colour the scale gives anything, and so is the bar. With nothing in
@@ -740,8 +745,8 @@ def exact_bar(scale, exponent):
     """
     lo, hi = f"pow(domain('{scale}')[0], {exponent})", f"pow(domain('{scale}')[1], {exponent})"
     stops = ', '.join(
-        f"{{offset: {k / 32}, color: scale('{scale}', pow({lo} + {k / 32} * ({hi} - {lo}), 1 / {exponent}))}}"
-        for k in range(33))
+        f"{{offset: {k / 8}, color: scale('{scale}', pow({lo} + {k / 8} * ({hi} - {lo}), 1 / {exponent}))}}"
+        for k in range(9))
     return {'gradient': {'fill': {'value': {'expr': (
         f"!isFinite(domain('{scale}')[0]) ? 'transparent' : "
         f"{exponent}_OFF ? scale('{scale}', domain('{scale}')[0]) : "

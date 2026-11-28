@@ -154,7 +154,8 @@ const BAR = (group, marks) => `(() => {
   }
   const fills = [...svg.querySelectorAll('.${marks} path')].map(p => rgb(p.getAttribute('fill'))).filter(Boolean);
   const off = fills.map(c => Math.min(...shown.map(r => Math.max(...r.map((x, i) => Math.abs(x - c[i]))))));
-  return JSON.stringify({ stops: stops.length, marks: fills.length, astray: off.filter(d => d > 6).length, worst: Math.round(Math.max(0, ...off) * 10) / 10,
+  return JSON.stringify({ stops: stops.length, marks: fills.length, astray: off.filter(d => d > 10).length, worst: Math.round(Math.max(0, ...off) * 10) / 10,
+    even: stops.length > 1 && stops.every(([at], k) => Math.abs(at - k / (stops.length - 1)) < 1e-6),
     upright: gradient.getAttribute('x1') === gradient.getAttribute('x2') && gradient.getAttribute('y1') === '1' && gradient.getAttribute('y2') === '0' });
 })()`;
 // A slider, moved as a hand would move it.
@@ -368,6 +369,11 @@ try {
       // strong contrast too. Vega's own bar did not: by felt reports at -1,
       // 41 of 90 cells were more than 40 of 255 from every colour on it. The
       // stops are written out in the template; this is the browser drawing them.
+      // They are told from Vega's own by their places: the template's stand
+      // evenly up the bar, Vega's at round numbers, which a strong contrast
+      // bunches at one end. A mark may be 10 of 255 from the nearest colour on
+      // its bar: 9 stops are within 8.6 of the scale at the floor and scheme
+      // the chart opens on, so no mark drawn from that scale is further.
       for (const [whose, group, marks, picker, slider] of [["the heatmap's", 'heat_view_group', 'heat_filtered_marks', 'HEAT_COLOR', 'HEAT_EXP_LOG'],
                                                              ["the points'", 'map_view_group', 'map_points_marks', 'COLOR_VAR', 'COLOR_EXP_LOG']]) {
         const was = await page.evalJs(`document.querySelector('select[name="${picker}"]').value`);
@@ -375,8 +381,8 @@ try {
         await page.evalJs(slide(slider, -1));
         await sleep(2500);
         const bar = JSON.parse(await page.evalJs(BAR(group, marks)));
-        if (!(bar.stops >= 33 && bar.upright)) fail(`${whose} colour bar is drawn from ${bar.stops} stops${bar.upright ? '' : ', and not from its bottom to its top'}`);
-        else if (!(bar.marks > 1 && bar.astray === 0)) fail(`by felt reports at a slider of -1, ${bar.astray} of ${bar.marks} marks are more than 6 of 255 from every colour on ${whose} bar, the worst ${bar.worst}`);
+        if (!(bar.even && bar.upright)) fail(`${whose} colour bar is drawn from ${bar.stops} stops${bar.even ? '' : ' not evenly spaced'}${bar.upright ? '' : ', and not from its bottom to its top'}`);
+        else if (!(bar.marks > 1 && bar.astray === 0)) fail(`by felt reports at a slider of -1, ${bar.astray} of ${bar.marks} marks are more than 10 of 255 from every colour on ${whose} bar, the worst ${bar.worst}`);
         else console.log(`  ${width} px: ${whose} bar by felt reports at 10^-1: ${bar.stops} stops, ${bar.marks} marks within ${bar.worst} of 255 of it`);
         await page.evalJs(choose(picker, was));
         await page.evalJs(slide(slider, 0));

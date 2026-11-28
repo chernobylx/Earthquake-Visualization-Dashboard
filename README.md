@@ -278,10 +278,15 @@ size or opacity variable is drawn at the bottom of that scale.
 bar from the scale's colours at about fifteen round values of the variable and blends
 between them. A contrast slider moved far from 0 bunches those values at one end, and most
 of the bar became one blend that lacked colours the points or the cells were drawn in: up
-to 221 of 255 out in one channel. So each of the two colour legends carries 33 stops of its
-own, evenly spaced up the bar, each the scale's colour for the value that stands there. The
-bar is then within about 4 of 255 of the scale at any contrast (4.3 at worst, on turbo with
-the colour floor at 0), which is what Vega's own bar managed only at a contrast of 1. The
+to 221 of 255 out in one channel. So each of the two colour legends carries 9 stops of its
+own, evenly spaced up the bar, each the scale's colour for the value that stands there.
+Spaced so, a bar is as close to its scale at one contrast as at any other: within 12 of 255
+at the colour floor the chart opens on (8.5 on turbo, the scheme it opens with), and within
+41 at worst, on turbo with the floor at 0, where the scheme's dark end bends fastest. At a
+contrast of 1 that is a little coarser than Vega's own bar, which has 11 to 16 stops there
+(6.6 on turbo at the opening floor). 33 stops were within 4 of 255 everywhere, but each bar
+drawn adds its stops to the page until the chart is rebuilt, so long sessions at the
+sliders slowed with them. The
 stops ask for the scales by the names Vega-Lite gives them, `color` and `heat_view_fill`;
 `docs/check_linked_views.mjs` fails if either changes. A strong contrast squeezes a bar's
 round numbers to its bottom, so a legend leaves out a label that would come within 1 px of
