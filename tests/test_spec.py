@@ -821,7 +821,8 @@ def exact_bar(scale, exponent):
     Spaced so, the stops are as far from the scale at one contrast as at any
     other; how far depends on the scheme and the colour floor. 33 stops were
     within 4 of 255 everywhere; 9 are within 41, on turbo with the floor at 0,
-    and within 9 at the floor the chart opens on. Fewer stops are cheaper: each
+    and within 12 at the floor the chart opens on (on viridis; 8.5 on turbo,
+    the scheme it opens with). Fewer stops are cheaper: each
     bar drawn adds its stops to the page until the chart is rebuilt.
 
     With the box ticked the power is 0, which has no root; every mark is then

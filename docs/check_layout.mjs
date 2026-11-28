@@ -373,7 +373,8 @@ try {
       // evenly up the bar, Vega's at round numbers, which a strong contrast
       // bunches at one end. A mark may be 10 of 255 from the nearest colour on
       // its bar: 9 stops are within 8.6 of the scale at the floor and scheme
-      // the chart opens on, so no mark drawn from that scale is further.
+      // the chart opens on, worked out from Vega's own turbo every quarter
+      // pixel, so no mark drawn from that scale is further.
       for (const [whose, group, marks, picker, slider] of [["the heatmap's", 'heat_view_group', 'heat_filtered_marks', 'HEAT_COLOR', 'HEAT_EXP_LOG'],
                                                              ["the points'", 'map_view_group', 'map_points_marks', 'COLOR_VAR', 'COLOR_EXP_LOG']]) {
         const was = await page.evalJs(`document.querySelector('select[name="${picker}"]').value`);

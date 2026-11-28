@@ -1009,7 +1009,8 @@ above where they differ.
       reports and a slider of -1 on the opening floor and scheme, every point
       is within 5.8 of 255 of a colour on its bar and every cell within 4.6;
       the layout check allows 10, since 9 stops are within 8.6 of the scale
-      there. It told the template's bar from Vega's own by having 33 or more
+      there, worked out from Vega's own turbo (8.5 as the headless check
+      measures a drawn bar). It told the template's bar from Vega's own by having 33 or more
       stops; Vega's own has 11 to 16, so it now asks that the stops stand
       evenly up the bar, which Vega's, at round numbers, do not.
     - *What it costs at the default contrast.* At a contrast of 1 Vega's own
@@ -1022,9 +1023,9 @@ above where they differ.
       16 did; no figure is given.
 38. **At least three labels on each colour bar.** Jonathan: "I would also like
     there to be a minimum of 3 tick marks displayed so that the user has an
-    idea of how the scale is distorted." Shown two ways, round numbers topped
-    up where they fall short or the bar's bottom, middle and top always, he
-    chose "Round numbers, topped up", then approved the design below.
+    idea of how the scale is distorted." Shown two ways (round numbers topped
+    up where they fall short, or the bar's bottom, middle and top always),
+    Jonathan chose "Round numbers, topped up", then approved the design below.
     - *The rule.* A colour legend's values are the round numbers Vega would
       have picked (d3's `ticks(lo, hi, 4)`, by the `Tick` params), or the
       range's two ends where that gives fewer than three, one value for a range
