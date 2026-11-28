@@ -134,8 +134,8 @@ def export_spec(rows: list[dict], controls: dict | None = None, plot_width: dict
     # under flush bounds. The first histogram stands as far below the map here.
     below_map = spec['spacing'] - the_map['height']
     # And no histogram is wider than the map: the heatmap's axis stands 200 px
-    # past the map's edge, and at the dashboard's widest a histogram stood 3 px
-    # from it, its axis reaching 10 px into the heatmap's.
+    # past the map's edge, and at the dashboard's widest a histogram's last label
+    # was drawn into it ("Aug 05 03:50" over "100", with felt reports up it).
     for hist in column:
         hist['width'] = min(hist['width'], the_map['width'])
     hists.update(bounds='flush', spacing=HIST_GAP)

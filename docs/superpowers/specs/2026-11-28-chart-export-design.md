@@ -86,7 +86,9 @@ stay in the spec.
     the map would not have been enough. Flushing the end labels inside the plot was tried
     and dropped: Vega then hid every other label of a 515 px histogram, the end time among
     them. A histogram is also no wider than the map, since the heatmap's axis stands 200 px
-    past the map's edge and at the dashboard's widest a histogram stood 3 px from it.
+    past the map's edge: at the dashboard's widest, with four days of quakes and felt
+    reports up the heatmap, histogram 1's last label was drawn 6 px into the heatmap's
+    "100".
 
 ## Left to the builder
 

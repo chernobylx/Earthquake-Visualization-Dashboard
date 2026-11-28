@@ -199,9 +199,9 @@ def test_the_heatmap_stands_beside_the_map_and_the_histograms():
 def test_no_histogram_is_wider_than_the_map():
     """On the dashboard a histogram can be wider than the map, under the map's
     row. In a saved page the heatmap stands beside the histograms, its axis
-    200 px past the map's edge, and at the dashboard's widest a histogram stood
-    3 px from it. So a histogram as wide as on the dashboard, up to the map's
-    width.
+    200 px past the map's edge, and at the dashboard's widest a histogram's
+    last label was drawn into it. So a histogram as wide as on the dashboard,
+    up to the map's width.
     """
     wide = {'plots': 1257, 'hist': 929}     # a 1920 px window's
     dashboard, spec = spec_from_rows(ROWS, None, wide), export_spec(ROWS, None, wide)

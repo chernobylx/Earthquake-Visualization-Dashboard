@@ -24,11 +24,13 @@ import { openPage, sleep } from './cdp.mjs';
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = mkdtempSync(join(tmpdir(), 'export-check-'));
 
-// What is saved: 600 synthetic quakes, with the points coloured by felt reports
-// and the heatmap by magnitude, and the globe turned. The quakes span four days,
-// so the time histogram labels its ticks to the minute, its longest labels; and
-// their magnitudes and felt intensities span what a USGS feed's do, 2.5 to 7.6
-// and 0 to 9, so the map's legends hang as far below it as on real rows.
+// What is saved: 600 synthetic quakes, with the points coloured by felt reports,
+// the heatmap by magnitude over longitude and felt reports, whose label "100"
+// stands level with the first histogram's labels, and the globe turned. The
+// quakes span four days, so the time histogram labels its ticks to the minute,
+// its longest labels; and their magnitudes and felt intensities span what a
+// USGS feed's do, 2.5 to 7.6 and 0 to 9, so the map's legends hang as far below
+// it as on real rows.
 const SAVE = `
 import json, sys
 from datetime import datetime, timezone
@@ -51,7 +53,7 @@ df['mag_sig'] = np.floor(df['mag'] ** 2 * 100 / 6.5 + 0.5)
 df['pager_sig'] = df['alert'].map({'red': 2000, 'orange': 1000, 'yellow': 650, 'green': 0}).astype(float)
 df['dyfi_sig'] = (df['sig'] - np.maximum(df['mag_sig'], df['pager_sig'])).clip(lower=0)
 df['is_sig'] = df['sig'] > 600
-controls = {'COLOR_VAR': 'felt', 'HEAT_COLOR': 'mag', 'HEAT_X': 'lon', 'HEAT_Y': 'lat',
+controls = {'COLOR_VAR': 'felt', 'HEAT_COLOR': 'mag', 'HEAT_X': 'lon', 'HEAT_Y': 'felt',
             'PROJECTION': 'equirectangular', 'rotate0_deg': 20}
 path, fit = sys.argv[1], json.loads(sys.argv[2])
 spec = export_spec(chart_rows(df), controls, fit)
