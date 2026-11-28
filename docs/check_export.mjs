@@ -53,7 +53,8 @@ path = sys.argv[1]
 open(path, 'w', encoding='utf-8').write(export_html(spec, 'Earthquakes, saved for the check'))
 labels = next(p['value'] for p in spec['config']['params'] if p['name'] == 'VAR_LABEL')
 print(json.dumps({'map': MAP_CONTROLS, 'padding': spec['config']['padding'],
-                  'colour': labels[controls['COLOR_VAR']], 'heat': labels[controls['HEAT_COLOR']]}))
+                  'colour': labels[controls['COLOR_VAR']], 'heat': labels[controls['HEAT_COLOR']],
+                  'projection': controls['PROJECTION'], 'spin': controls['rotate0_deg']}))
 `;
 const page = join(OUT, 'saved.html');
 const facts = JSON.parse(execFileSync('pixi', ['run', '--manifest-path', join(REPO, 'pixi.toml'), 'python', '-c', SAVE, page],
@@ -89,9 +90,25 @@ try {
   if (!(heat.left > map.right)) fail(`the heatmap starts at ${heat.left.toFixed(1)} px, left of the map's edge at ${map.right.toFixed(1)}`);
   console.log(`  the map's controls ${panel.width.toFixed(0)} x ${panel.height.toFixed(0)} px, above the chart, at the map's left edge; the map ${map.width.toFixed(0)} x ${map.height.toFixed(0)}; the heatmap ${heat.width.toFixed(0)} x ${heat.height.toFixed(0)}, from ${(heat.top - map.top).toFixed(0)} px below the map's top to ${(hist3.bottom - heat.bottom).toFixed(0)} px above the last histogram's foot`);
 
-  // What was saved shows: the legends' titles name the variables chosen.
+  // What was saved shows: the legends' titles name the variables chosen, and
+  // the map's controls open where they were left.
   const titles = await browser.evalJs(`[...document.querySelectorAll('#vis svg .role-legend-title text')].map(t => t.textContent)`);
   for (const title of [facts.colour, facts.heat]) if (!titles.includes(title)) fail(`no legend is titled "${title}": ${titles.join(', ')}`);
+  const opened = await browser.evalJs(`({ projection: document.querySelector('#map_controls select[name="PROJECTION"]').value,
+    spin: document.querySelector('#map_controls input[name="rotate0_deg"]').value })`);
+  if (opened.projection !== facts.projection || Number(opened.spin) !== facts.spin)
+    fail(`the map's controls open on ${opened.projection} and a spin of ${opened.spin}, not the saved ${facts.projection} and ${facts.spin}`);
+  // Both colour bars are the template's, drawn from its stops, and labelled
+  // three times or more: the scales keep the names the bars ask for.
+  const bars = await browser.evalJs(`[...document.querySelectorAll('#vis svg .role-legend')].map(l => {
+    const bar = l.querySelector('.role-legend-gradient path');
+    const id = bar && /url\\(.*#([^)"']+)/.exec(bar.getAttribute('fill') || '');
+    const gradient = id && document.getElementById(id[1]);
+    return gradient ? { title: (l.querySelector('.role-legend-title text') || {}).textContent, stops: gradient.querySelectorAll('stop').length,
+      labels: [...l.querySelectorAll('.role-legend-label text')].filter(t => t.textContent.trim()).length } : null;
+  }).filter(Boolean)`);
+  if (bars.length !== 2) fail(`${bars.length} colour bars are drawn, not the points' and the heatmap's`);
+  for (const bar of bars) if (!(bar.stops >= 2 && bar.labels >= 3)) fail(`the colour bar "${bar.title}" has ${bar.stops} stops and ${bar.labels} labels`);
 
   // And the map's controls move the map.
   const land = () => browser.evalJs(`${LAND}.getAttribute('d')`);

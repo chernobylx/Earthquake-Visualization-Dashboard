@@ -27,7 +27,9 @@ from datetime import datetime, timezone
 
 import pandas as pd
 
-from .spec import chart_rows, load_template, spec_from_rows
+# Package-absolute, as every module here imports: scripts/bundle_plotly.py
+# rewrites these for the flattened Plotly Cloud bundle, and not relative ones.
+from earthquake_dashboard.spec import chart_rows, load_template, spec_from_rows
 
 SCRIPTS = ('https://cdn.jsdelivr.net/npm/vega@5.30.0',
            'https://cdn.jsdelivr.net/npm/vega-lite@5.20.1',

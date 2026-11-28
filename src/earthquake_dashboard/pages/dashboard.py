@@ -379,7 +379,7 @@ def build_visualizer_control_panel():
                      'table reset the brushes but keep every control.',
                      className='widget-help'),
         ], id='visualizer_help', className='widget'),
-        # The chart as a page of its own; see earthquake_dashboard/export.py. A
+        # The chart as a page of its own; see the package's export.py. A
         # heading and a button, no longer than the help beside it, so the chart
         # sits no lower for it; what it saves is the button's tooltip.
         html.Div([
