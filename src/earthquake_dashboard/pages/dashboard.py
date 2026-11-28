@@ -380,8 +380,9 @@ def build_visualizer_control_panel():
                      className='widget-help'),
         ], id='visualizer_help', className='widget'),
         # The chart as a page of its own; see the package's export.py. A
-        # heading and a button, no longer than the help beside it, so the chart
-        # sits no lower for it; what it saves is the button's tooltip.
+        # heading and a button, no taller than the help beside it, so in a
+        # window 960 px or wider the chart sits no lower for it (narrower, the
+        # help wraps; see styles.css); what it saves is the button's tooltip.
         html.Div([
             html.H5('Export'),
             html.Div(html.Button('Save as HTML', id='export_button', className='button', n_clicks=0,

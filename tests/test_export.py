@@ -14,6 +14,7 @@ from datetime import datetime, timedelta, timezone
 
 import dash
 import pandas as pd
+import pytest
 from dash import Dash, dcc
 
 from earthquake_dashboard.export import (
@@ -29,6 +30,7 @@ from earthquake_dashboard.spec import (
     BOUND_PARAMS,
     DEFAULTS,
     chart_rows,
+    freedman_diaconis_bins,
     load_template,
     spec_from_rows,
 )
@@ -137,6 +139,29 @@ def test_every_other_control_is_fixed_where_it_was_saved():
     assert table == untouched
 
 
+def test_a_bin_slider_left_alone_saves_the_bins_on_screen():
+    """A histogram's picker changes the variable without a redraw, and its bin
+    slider, and the bins drawn, stay at the rule's count for the last variable
+    until the next one. The chart then reports the slider and the rule's count
+    alike, which to the dashboard's next redraw means nobody has moved it, so
+    that redraw starts the slider at the rule's count for the new variable. A
+    saved page has no redraw and no slider: it keeps the bins on screen.
+    """
+    bind = next(p['bind'] for p in load_template()['params'] if p['name'] == 'hist1_bins')
+    rule = freedman_diaconis_bins((row['mag'] for row in ROWS), bind['min'], bind['max'])
+    on_screen = rule + 3
+    assert bind['min'] <= on_screen <= bind['max']
+    reported = {'HIST1': 'mag', 'hist1_bins': on_screen, 'hist1_rule': on_screen}
+    sent = copy.deepcopy(reported)
+    spec = export_spec(ROWS, reported)
+    params = {p['name']: p for p in spec['params']}
+    assert opens(spec)['hist1_bins'] == on_screen
+    assert params['hist1_bins']['value'] == on_screen
+    assert opens(spec_from_rows(ROWS, reported))['hist1_bins'] == rule
+    # What the chart reported is the dashboard's, and stays as it was.
+    assert reported == sent
+
+
 def test_with_nothing_reported_every_control_opens_where_the_dashboard_does():
     assert opens(export_spec(ROWS, None)) == opens(spec_from_rows(ROWS, None))
     assert opens(export_spec(ROWS, {})) == opens(spec_from_rows(ROWS, {}))
@@ -161,11 +186,45 @@ def test_the_heatmap_stands_beside_the_map_and_the_histograms():
     assert heat['height'] == the_map['height'] + sum(h['height'] + HIST_GAP for h in hists)
     top_row = dashboard['vconcat'][0]
     assert spec['spacing'] == the_map['width'] + top_row['spacing']
-    # As wide as on the dashboard, every view.
-    for name in ('map_view', 'heat_view', 'hist1_view', 'hist2_view', 'hist3_view'):
+    # The map and the heatmap as wide as on the dashboard.
+    for name in ('map_view', 'heat_view'):
         assert view(spec, name)['width'] == view(dashboard, name)['width'], name
     # And nothing else is lost or moved: the same views, layers and all.
     assert sorted(v['name'] for v in views(spec)) == sorted(v['name'] for v in views(dashboard))
+
+
+def test_no_histogram_is_wider_than_the_map():
+    """The map's legends stand 18 px right of it and hang below its foot,
+    beside the first histogram. On the dashboard a histogram can be wider than
+    the map, under the gap the legends hang into; in a saved page it would run
+    under them and hide their last entries. So a histogram as wide as on the
+    dashboard, up to the map's width.
+    """
+    wide = {'plots': 1257, 'hist': 929}     # a 1920 px window's
+    dashboard, spec = spec_from_rows(ROWS, None, wide), export_spec(ROWS, None, wide)
+    width = view(spec, 'map_view')['width']
+    assert view(dashboard, 'hist1_view')['width'] > width
+    assert [view(spec, f'hist{n}_view')['width'] for n in (1, 2, 3)] == [width] * 3
+    narrow = {'plots': 769, 'hist': 441}    # a 1366 px window's
+    dashboard, spec = spec_from_rows(ROWS, None, narrow), export_spec(ROWS, None, narrow)
+    assert view(dashboard, 'hist1_view')['width'] < view(spec, 'map_view')['width']
+    for n in (1, 2, 3):
+        assert view(spec, f'hist{n}_view')['width'] == view(dashboard, f'hist{n}_view')['width']
+
+
+def test_each_histograms_end_labels_stay_inside_it():
+    """A time histogram's last tick is its right end, and its label, centred
+    there, reaches half its width past it: 32 px for "Nov 28 20:15", past the
+    map's edge and into its legends, 18 px out. Flush, the labels at the two
+    ends stand inside the plot. Vega-Lite pads the scale by its bars' band
+    size, 5 px, so the end ticks stand 5 px in, and Vega flushes only labels
+    within the threshold of an end: 1 px unless a number says otherwise.
+    """
+    spec = export_spec(ROWS, None, {'plots': 1257, 'hist': 929})
+    for n in (1, 2, 3):
+        layers = view(spec, f'hist{n}_view')['layer']
+        axes = [layer['encoding']['x']['axis'] for layer in layers if 'x' in layer.get('encoding', {})]
+        assert axes and all(axis['labelFlush'] == 6 for axis in axes), n
 
 
 def test_saving_leaves_the_dashboards_spec_alone():
@@ -272,6 +331,24 @@ def test_the_charts_panel_has_a_button_that_saves_the_chart():
     found = {getattr(c, 'id', None): c for panel in dashboard.build_visualizer_control_panel() for c in walk(panel)}
     assert found['export_button'].children == 'Save as HTML'
     assert isinstance(found['chart_export'], dcc.Download)
+
+
+# Building the page builds the records table, and Dash says at every build that
+# its DataTable will leave the built-in components.
+@pytest.mark.filterwarnings(r'ignore:\s*The dash_table\.DataTable will be removed:DeprecationWarning')
+def test_the_button_is_wired_to_the_rows_on_show_the_chart_and_its_width():
+    """By id, property and order, as export_chart takes them: a misspelt id is
+    a button that does nothing, the table's `data` is every row whatever its
+    filter, and two States swapped save the width as the controls.
+    """
+    from dash._callback import GLOBAL_CALLBACK_LIST
+    saves = [c for c in GLOBAL_CALLBACK_LIST if c['output'] == 'chart_export.data']
+    assert len(saves) == 1
+    assert [(i['id'], i['property']) for i in saves[0]['inputs']] == [('export_button', 'n_clicks')]
+    assert [(s['id'], s['property']) for s in saves[0]['state']] == [
+        ('data_table', 'derived_virtual_data'), ('map', 'signalData'), ('chart_plot_width', 'data')]
+    on_page = {getattr(c, 'id', None) for c in walk(dashboard.layout())}
+    assert {'export_button', 'chart_export', 'data_table', 'map', 'chart_plot_width'} <= on_page
 
 
 def test_the_button_saves_what_the_chart_shows():

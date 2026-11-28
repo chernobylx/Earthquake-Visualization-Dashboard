@@ -70,6 +70,20 @@ stay in the spec.
   padding. Fixing the axes' width in the saved spec was the other way, and would have
   changed how the histograms are laid out.
 
+- **Fixed after review.** Two things the dashboard's own build got wrong for a saved page:
+  - *Bins.* `spec_from_rows()` restarts a bin slider that agrees with its rule's count at
+    the rule's count for the histogram's variable now. A picker changed since the last
+    redraw left the slider, and the bins drawn, at the old variable's count, so the page
+    saved other bins than the dashboard showed. The save now leaves out the rule's counts,
+    and every slider stays where it stands.
+  - *Histograms under the legends.* The map's legends stand 18 px right of the map and hang
+    up to about 125 px below its foot. On the dashboard they hang into the gap over the
+    histograms; here they hang beside the first histogram, which from a window of about
+    1500 px up was wider than the map and hid their last entries. A histogram is now as
+    wide as on the dashboard, but no wider than the map. Its first and last labels are
+    also flush with its ends: a time histogram's last tick is its right end, and its label,
+    centred there, reached half its width past it, 32 px for "Nov 28 20:15".
+
 ## Left to the builder
 
 - The spacings that put the heatmap where it stands on the dashboard and its foot level with

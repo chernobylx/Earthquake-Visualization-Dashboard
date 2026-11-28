@@ -7,10 +7,12 @@
 // a few controls moved, and opens it from file:// in headless Chrome. The page
 // loads Vega from jsDelivr and its basemap likewise, so this needs network
 // access; the dashboard need not be running. It fails unless the chart draws,
-// basemap and all; the only controls on the page are the map's seven, above
-// the chart, lined up with the map and as wide; the heatmap stands from the
-// map's top to the last histogram's foot; the controls that were moved show as
-// they were saved; and the projection and a spin slider still move the map.
+// basemap and all, with no warning from Vega or Vega-Lite; the only controls on
+// the page are the map's seven, above the chart, lined up with the map and as
+// wide; the heatmap stands from the map's top to the last histogram's foot;
+// nothing is drawn over the map's legends, a histogram's axis or the heatmap's;
+// the controls that were moved show as they were saved; and the projection and
+// a spin slider still move the map.
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -22,8 +24,12 @@ const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = mkdtempSync(join(tmpdir(), 'export-check-'));
 
 // What is saved: 600 synthetic quakes, with the points coloured by felt reports
-// and the heatmap by magnitude, the globe turned, and the page as wide as a
-// 1366 px window gives the plots.
+// and the heatmap by magnitude, the globe turned, and the plots as wide as the
+// dashboard draws them at its widest, from a 1920 px window, where its
+// histograms are wider than its map. The quakes span four days, so the time
+// histogram labels its ticks to the minute, its longest labels; and their
+// magnitudes and felt intensities span what a USGS feed's do, 2.5 to 7.6 and 0
+// to 9, so the map's legends hang as far below it as on real rows.
 const SAVE = `
 import json, sys
 from datetime import datetime, timezone
@@ -34,10 +40,10 @@ n = 600
 rng = np.random.default_rng(1)
 df = pd.DataFrame({
     'place': [f'{i} km SE of Somewhere' for i in range(n)],
-    'time': pd.to_datetime(pd.date_range('2026-08-01', periods=n, freq='3h'), utc=True),
+    'time': pd.to_datetime(pd.date_range('2026-08-01', periods=n, freq='10min'), utc=True),
     'lat': rng.uniform(-60, 60, n), 'lon': rng.uniform(-180, 180, n),
-    'mag': rng.uniform(2, 8, n), 'sig': rng.integers(50, 900, n), 'depth': rng.uniform(0, 700, n),
-    'tsunami': rng.integers(0, 2, n).astype(bool), 'cdi': rng.uniform(0, 9, n),
+    'mag': rng.uniform(2.5, 7.6, n), 'sig': rng.integers(50, 900, n), 'depth': rng.uniform(0, 700, n),
+    'tsunami': rng.integers(0, 2, n).astype(bool), 'cdi': np.round(rng.uniform(0, 9, n)),
     'alert': rng.choice(['green', 'yellow', 'orange', 'red'], n, p=[0.7, 0.15, 0.1, 0.05]),
     'felt': rng.integers(0, 400, n), 'mmi': rng.uniform(1, 9, n),
     'url': [f'https://earthquake.usgs.gov/earthquakes/eventpage/x{i}' for i in range(n)],
@@ -48,7 +54,7 @@ df['dyfi_sig'] = (df['sig'] - np.maximum(df['mag_sig'], df['pager_sig'])).clip(l
 df['is_sig'] = df['sig'] > 600
 controls = {'COLOR_VAR': 'felt', 'HEAT_COLOR': 'mag', 'HEAT_X': 'lon', 'HEAT_Y': 'lat',
             'PROJECTION': 'equirectangular', 'rotate0_deg': 20}
-spec = export_spec(chart_rows(df), controls, {'plots': 980, 'hist': 610})
+spec = export_spec(chart_rows(df), controls, {'plots': 1257, 'hist': 929})
 path = sys.argv[1]
 open(path, 'w', encoding='utf-8').write(export_html(spec, 'Earthquakes, saved for the check'))
 labels = next(p['value'] for p in spec['config']['params'] if p['name'] == 'VAR_LABEL')
@@ -63,8 +69,13 @@ console.log(`saved ${page} (${(readFileSync(page).length / 1024).toFixed(0)} KB)
 
 const failures = [];
 const fail = message => failures.push(message);
-const browser = await openPage({ port: 9471, width: 1400, height: 1100, scale: 1 });
+const browser = await openPage({ port: 9471, width: 1700, height: 1100, scale: 1 });
 try {
+  // Every warning the page logs, Vega's and Vega-Lite's among them, from its
+  // first script on.
+  await browser.S('Page.addScriptToEvaluateOnNewDocument', { source: `window.__warnings = [];
+    const warn = console.warn.bind(console);
+    console.warn = (...args) => { window.__warnings.push(args.map(String).join(' ')); warn(...args); };` });
   // Not awaited: on this machine the reply to a navigation can fail to come
   // although the page loads. What it loads is waited for instead.
   browser.goto(pathToFileURL(page).href).catch(() => {});
@@ -89,6 +100,42 @@ try {
   if (Math.abs(heat.bottom - hist3.bottom) > 1) fail(`the heatmap's foot is at ${heat.bottom.toFixed(1)} px, the last histogram's at ${hist3.bottom.toFixed(1)}`);
   if (!(heat.left > map.right)) fail(`the heatmap starts at ${heat.left.toFixed(1)} px, left of the map's edge at ${map.right.toFixed(1)}`);
   console.log(`  the map's controls ${panel.width.toFixed(0)} x ${panel.height.toFixed(0)} px, above the chart, at the map's left edge; the map ${map.width.toFixed(0)} x ${map.height.toFixed(0)}; the heatmap ${heat.width.toFixed(0)} x ${heat.height.toFixed(0)}, from ${(heat.top - map.top).toFixed(0)} px below the map's top to ${(hist3.bottom - heat.bottom).toFixed(0)} px above the last histogram's foot`);
+
+  // Nothing drawn over anything else. The map's legends stand right of the
+  // map and hang below its foot, beside the first histogram; each histogram's
+  // axis stands in the gap over the next; the heatmap's axis stands beside the
+  // histograms' right ends.
+  const drawn = await browser.evalJs(`(() => {
+    const svg = document.querySelector('#vis svg');
+    const box = el => { const b = el.getBoundingClientRect(); return { left: b.left, top: b.top, right: b.right, bottom: b.bottom }; };
+    const texts = g => [...g.querySelectorAll('.role-axis text')].filter(t => t.textContent.trim()).map(t => ({ text: t.textContent, ...box(t) }));
+    const hists = [1, 2, 3].map(n => { const g = svg.querySelector('.hist' + n + '_view_group');
+      return { plot: box(g.querySelector('path.background')), texts: texts(g) }; });
+    const legends = [...svg.querySelectorAll('.map_view_group .role-legend')].map(l => ({
+      title: (l.querySelector('.role-legend-title text') || {}).textContent,
+      parts: [...l.querySelectorAll('.role-legend-title text, .role-legend-symbol path, .role-legend-label text, .role-legend-gradient path')]
+        .map(e => ({ text: e.tagName === 'text' ? e.textContent : null, ...box(e) })).filter(e => e.right > e.left && e.bottom > e.top) }));
+    return { hists, legends, heat: texts(svg.querySelector('.heat_view_group')), warnings: window.__warnings };
+  })()`);
+  const meet = (a, b, gap) => a.left < b.right + gap && b.left < a.right + gap && a.top < b.bottom + gap && b.top < a.bottom + gap;
+  const part = p => p.text ? `"${p.text}"` : `mark at ${p.left.toFixed(0)}, ${p.top.toFixed(0)}`;
+  if (drawn.legends.length !== 4) fail(`the map's view holds ${drawn.legends.length} legends, not its colour, size, shape and opacity legends`);
+  drawn.hists.forEach((h, i) => {
+    if (h.plot.right > map.right + 1) fail(`histogram ${i + 1} reaches ${(h.plot.right - map.right).toFixed(1)} px past the map's right edge, under its legends`);
+    for (const legend of drawn.legends) for (const p of legend.parts) {
+      if (meet(p, h.plot, 0)) fail(`histogram ${i + 1} is drawn over the "${legend.title}" legend's ${part(p)}`);
+      for (const t of h.texts) if (meet(p, t, 2)) fail(`histogram ${i + 1}'s "${t.text}" meets the "${legend.title}" legend's ${part(p)}`);
+    }
+    for (const t of h.texts) for (const u of drawn.heat) if (meet(t, u, 2)) fail(`histogram ${i + 1}'s "${t.text}" meets the heatmap's "${u.text}"`);
+    const next = drawn.hists[i + 1];
+    if (next) for (const t of h.texts.filter(t => t.top >= h.plot.bottom - 1))
+      if (t.bottom > next.plot.top - 2) fail(`histogram ${i + 1}'s "${t.text}" reaches ${(t.bottom - next.plot.top).toFixed(1)} px into histogram ${i + 2}`);
+  });
+  if (drawn.warnings.length) fail(`the page warned: ${drawn.warnings.slice(0, 3).join(' | ')}`);
+  const side = d => (d >= 0 ? `${d.toFixed(1)} px inside` : `${(-d).toFixed(1)} px past`);
+  const lastLabel = drawn.hists[0].texts.reduce((a, t) => (t.right > a.right ? t : a));
+  const legendFoot = drawn.legends.length ? `${(Math.max(...drawn.legends.flatMap(l => l.parts.map(p => p.bottom))) - map.bottom).toFixed(0)} px below its foot` : 'nowhere';
+  console.log(`  the map's legends end ${legendFoot}; histogram 1 ends ${side(map.right - drawn.hists[0].plot.right)} the map's edge, its last label "${lastLabel.text}" ${side(map.right - lastLabel.right)} it`);
 
   // What was saved shows: the legends' titles name the variables chosen, and
   // the map's controls open where they were left.

@@ -6,9 +6,11 @@ draws what the dashboard showed. Then:
 
 - Every control but the map's loses its input. A control's param reads its value
   from the config's DEFAULTS table, where the dashboard writes what the chart
-  reported, so without its input it holds that value.
+  reported, so without its input it holds that value; a histogram's bins too,
+  as drawn.
 - The heatmap stands beside the map and the three histograms, as tall as they are
   together: on the dashboard the room under it holds controls the page has not.
+  No histogram is wider than the map, whose legends hang down beside the first.
 - The rows stay inline in the spec. A page opened from disk cannot read a file
   beside it: Chrome refuses the request, and the chart draws empty.
 
@@ -29,7 +31,7 @@ import pandas as pd
 
 # Package-absolute, as every module here imports: scripts/bundle_plotly.py
 # rewrites these for the flattened Plotly Cloud bundle, and not relative ones.
-from earthquake_dashboard.spec import chart_rows, load_template, spec_from_rows
+from earthquake_dashboard.spec import HISTOGRAMS, chart_rows, load_template, spec_from_rows
 
 SCRIPTS = ('https://cdn.jsdelivr.net/npm/vega@5.30.0',
            'https://cdn.jsdelivr.net/npm/vega-lite@5.20.1',
@@ -39,6 +41,10 @@ SCRIPTS = ('https://cdn.jsdelivr.net/npm/vega@5.30.0',
 MAP_CONTROLS: tuple[str, ...] = tuple(
     p['name'] for p in load_template()['params']
     if isinstance(p.get('bind'), dict) and p['bind'].get('element') == '#map_controls')
+
+# The counts the rule gave each histogram, which the chart reports beside its
+# bin slider; see spec_from_rows().
+RULES = frozenset(rule for _, _, rule in HISTOGRAMS)
 
 # px between the map and the first histogram, and between histograms. Room for a
 # histogram's axis, labels and title, under its bars: on the dashboard, where Vega
@@ -105,6 +111,13 @@ def export_spec(rows: list[dict], controls: dict | None = None, plot_width: dict
     """The spec a saved page draws: the dashboard's for `rows`, `controls` and
     `plot_width`, with every control but the map's fixed and the heatmap beside
     the map and the histograms."""
+    # A bin slider that agrees with its rule's count has not been moved, and
+    # the dashboard's next redraw starts it at the rule's count for whatever its
+    # histogram shows by then. Until that redraw the chart draws the slider's
+    # count, even for a variable picked since. A saved page has no redraw: told
+    # no rule's count, spec_from_rows() keeps every slider where it stands.
+    if isinstance(controls, dict):
+        controls = {name: value for name, value in controls.items() if name not in RULES}
     spec = spec_from_rows(rows, controls, plot_width)
     for param in spec['params']:
         if 'bind' in param and param['name'] not in MAP_CONTROLS:
@@ -112,6 +125,20 @@ def export_spec(rows: list[dict], controls: dict | None = None, plot_width: dict
     top_row, hists = spec.pop('vconcat')
     the_map, heat = top_row['hconcat']
     column = hists['vconcat']
+    # The map's legends stand 18 px right of it and hang below its foot, into
+    # the gap over the histograms on the dashboard, and here beside the first:
+    # a histogram wider than the map would hide their last entries. So would
+    # its last label: a time histogram's last tick is its right end, and the
+    # label centred there reaches half its width past it, 32 px for
+    # "Nov 28 20:15". Flush, the labels at its two ends stand inside it. Vega
+    # flushes a label within so many px of an end, and Vega-Lite pads the scale
+    # by the bars' band size, 5 px, which is where the end ticks stand.
+    for hist in column:
+        hist['width'] = min(hist['width'], the_map['width'])
+        for layer in hist['layer']:
+            axis = layer.get('encoding', {}).get('x', {}).get('axis')
+            if isinstance(axis, dict):
+                axis['labelFlush'] = 6
     heat['height'] = the_map['height'] + sum(h['height'] + HIST_GAP for h in column)
     left = {'description': 'Map over the histograms', 'bounds': 'flush', 'spacing': HIST_GAP,
             'resolve': copy.deepcopy(spec['resolve']), 'vconcat': [the_map, *column]}

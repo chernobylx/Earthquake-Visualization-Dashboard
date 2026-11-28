@@ -155,12 +155,16 @@ with Dash's debug tooling enabled.
 holds the rows the table shows, inside the chart's spec: a page opened from disk cannot
 read a file beside it. Only the map's controls work in it, above the chart and lined up
 with the map: projection, zoom, spin, tilt and roll. Every other control is fixed where it
-was when the page was saved, and the heatmap stands beside the map and the histograms, as
-tall as they are together. Its brushes and tooltips work as on the dashboard; it opens with
-no brush. It loads Vega, Vega-Lite and vega-embed from jsDelivr, the versions the dashboard
-draws with, and its basemap as the dashboard does, so it needs an internet connection. Its
-only styling places the map's controls; a line of its script reads where the map was
-drawn, since the histograms' axes decide how far in it stands.
+was when the page was saved, each histogram's bins as drawn. The heatmap stands beside the
+map and the histograms, as tall as they are together. The histograms are as wide as on the
+dashboard but no wider than the map, whose legends hang down beside the first of them, and
+their first and last labels stand inside their ends. Its brushes and tooltips work as on the
+dashboard; it opens with no brush. It loads Vega, Vega-Lite and vega-embed from jsDelivr, the
+versions the dashboard draws with, and its basemap as the dashboard does, so it needs an
+internet connection. The file's only styling places the map's controls, and a line of its
+script reads where the map was drawn, since the histograms' axes decide how far in it
+stands. As the page draws, vega-embed and its tooltips add their own stylesheets, as on the
+dashboard.
 
 ## The marimo front-end
 
@@ -353,7 +357,7 @@ exercised directly by the test suite, without standing up a server.
 | `docs/check_linked_views.mjs` | Runs the Dash chart's spec headlessly under the Vega versions it ships to, and fails if a control or a brush stops working |
 | `docs/check_layout.mjs` | Loads the running app in headless Chrome and fails if a group of controls laid over the chart covers another, covers a plot, or leaves the chart |
 | `docs/check_brush.mjs` | Loads the running app in headless Chrome, drags the mouse over the map and then a histogram, and fails if the points left coloured are not the ones inside the box, or if a brush empties another view |
-| `docs/check_export.mjs` | Saves the chart as a page from synthetic rows, opens it from disk in headless Chrome, and fails unless it draws with only the map's controls, above the chart and lined up with the map, and the heatmap as tall as the map and the histograms |
+| `docs/check_export.mjs` | Saves the chart as a page from synthetic rows, opens it from disk in headless Chrome, and fails unless it draws with no warning, only the map's controls, above the chart and lined up with the map, the heatmap as tall as the map and the histograms, and nothing over the map's legends or any axis |
 | `docs/check_bins.mjs` | Loads the running app in headless Chrome and fails if a histogram does not open with the Freedman–Diaconis rule's bins, or a bin slider moved by hand is not kept through a redraw |
 | `scripts/bundle_plotly.py` | Flattens the package into a Plotly Cloud upload bundle (`pixi run bundle`) |
 | `scripts/embed_layout.py` | Re-embeds the marimo grid layout into the notebook (`pixi run layout`) |
