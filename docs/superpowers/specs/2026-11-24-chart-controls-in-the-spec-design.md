@@ -848,7 +848,8 @@ above where they differ.
       the page still reports the lost move, so the next rebuild, minutes later,
       applies it with nobody touching anything. It needs the page to hold a
       move made in flight and reapply it, which is a change of its own.
-35. **What a re-check of item 34 found.** Two reviewers attacked item 34's
+35. **What a re-check of item 34 found.** (Its label rule was replaced in item
+    38.) Two reviewers attacked item 34's
     label rule and its change to `chart_fit.js`, each finding re-tried by a
     second; six stood, one was judged taste.
     - *Labels left out with room.* New with item 34. A share of the bar can be
@@ -917,7 +918,8 @@ above where they differ.
         foot. What the shift should be is a design question: rounding it to the
         labels' step would make them round but move where a contrast is
         measured from.
-36. **What a re-check of item 35 found.** One reviewer attacked item 35's
+36. **What a re-check of item 35 found.** (The rule was replaced in item 38.)
+    One reviewer attacked item 35's
     rule and a second re-tried each finding; all four stood, two older than
     item 35 and two new with it. None shows on the page with the catalogue's
     rows.
@@ -1018,3 +1020,67 @@ above where they differ.
       found why it slows, each drawn bar's stops kept in the page until the
       chart is rebuilt, so 9 stops should slow it less than Vega's own 11 to
       16 did; no figure is given.
+38. **At least three labels on each colour bar.** Jonathan: "I would also like
+    there to be a minimum of 3 tick marks displayed so that the user has an
+    idea of how the scale is distorted." Shown two ways, round numbers topped
+    up where they fall short or the bar's bottom, middle and top always, he
+    chose "Round numbers, topped up", then approved the design below.
+    - *The rule.* A colour legend's values are the round numbers Vega would
+      have picked (d3's `ticks(lo, hi, 4)`, by the `Tick` params), or the
+      range's two ends where that gives fewer than three, one value for a range
+      of one, none without a range. From the bottom of the bar up, a label shows
+      if its box clears the box of the last label shown below it by
+      `LEGEND_GAP`, in Vega's own arithmetic: y = (1 - perc) * `LEGEND_BAR`, a
+      label `LEGEND_LABEL` tall, stood on its tick at the foot, hung from it at
+      the top, centred elsewhere. Where fewer than three show, the bar's middle
+      and top are added and always show, and a round number shows only where it
+      also clears the next of them above. The middle is the value halfway up,
+      rounded to the fewest significant figures, one to four, of the printed
+      value (value plus shift) that keep it inside the range and within
+      `LEGEND_MID_SLACK` (0.1) of the bar's middle; a time to the nearest day
+      under the same test; exact if none passes. The added labels print with
+      `LEGEND_FORMAT`, `,.5~r`, or as a day.
+    - *How.* `legend.values` is an expression, which Vega-Lite 5.20 hands Vega
+      as a live signal, and `labelOverlap` is false. 47 params on the points'
+      legend and 48 on the heatmap's, written from `colour_labels()` in the
+      tests, which pin them string for string and in order. The first-label
+      params of items 35 and 36 are gone.
+    - *A spike first,* on a one-view chart: given values, Vega skips its
+      two-ends fallback, so the template takes it; `datum.index` is a value's
+      place in the list; equal values become one label, the later index
+      winning, so a middle or top equal to a round number is simply that
+      label; a NaN would print "NaN", so the list is cut to its length; and a
+      decimal among round numbers prints at their precision, 7.83 as "8",
+      which is why the added labels have a format of their own (`NUMBER_FORMAT`
+      would print 14,822 as "1.482e+4").
+    - *Measured* on the default query's 3,186 quakes, all 441 colour-legend
+      settings: before, 79 showed fewer than three; after, every one shows
+      three to six. 357 look as they did; 63 are topped up; 16 that showed two
+      get a third round number from the new thinning alone (CDI, MMI, PAGER
+      sig and DYFI sig at -1 and -0.9 read 0 · 2 · 4, not 0 · 6); 5 that showed
+      three change (the heatmap by time at -1 to -0.6: a date more, or its last
+      one swapped). The template's labels equal a separate simulation of the
+      rule in all 441, at the same places to the bit in all but six, where the
+      simulation's rounding gave 6.300000000000001 for the template's 6.3.
+      Without the bottom of the bar, which was not asked for, no setting fell
+      below three either.
+    - *The check.* `ruled()` holds every label to the place and value the
+      template worked out, to the bit; the shown boxes at least `LEGEND_GAP`
+      apart; three or more wherever the range has a span; the rule run again
+      on Vega's own labels, so that every label left out has a cause and every
+      one due is shown; the middle and top added only when the round numbers
+      alone show fewer than three, the middle within `LEGEND_MID_SLACK`, the top
+      at the bar's top; the added labels reading their value to five figures,
+      or a day; nothing with the box ticked. Over 1,437 legends with a range in
+      1,323 settings, the fewest shown is three. A copy with the top-up off
+      failed 307 settings showing one or two; a copy hiding labels with up to
+      20 px of room failed 840 labels left out. A copy with Vega's thinning back
+      on changed nothing, since the labels shown never overlap and blank ones
+      are not thinned; `labelOverlap: false` stays as a guard.
+    - *Where three cannot show:* a ticked box, where every value is one colour;
+      no quake in view; a range of one value.
+    - *Not guaranteed by construction:* where the top-up adds two labels, the
+      third is a round number that survives. None failed on the catalogue's
+      rows or the check's; a range whose round numbers all stand within a label
+      of the bar's middle or top would show two, and the check fails if one
+      does. Labelling the bar's bottom too would close it.

@@ -170,7 +170,8 @@ def test_what_the_layers_of_a_view_share_is_written_once():
 
     Bars are grey unless a layer colours them, which is the chart's config to
     say. No axis asks for overlapping labels to be thinned: Vega-Lite does that
-    unasked on every axis here.
+    unasked on every axis here. (The colour legends turn Vega's thinning off;
+    they thin their own labels, by colour_labels().)
     """
     spec = load_template()
     assert layer(spec, 'map_view')['projection'] == {
@@ -191,7 +192,20 @@ def test_what_the_layers_of_a_view_share_is_written_once():
         assert 'color' not in brush['encoding']
         assert 'encoding' not in layer(spec, f'hist{n}_all')
     assert spec['config']['bar'] == {'color': 'grey'}
-    assert 'labelOverlap' not in json.dumps(spec)
+    axes = []
+
+    def collect(node):
+        if isinstance(node, dict):
+            if isinstance(node.get('axis'), dict):
+                axes.append(node['axis'])
+            for value in node.values():
+                collect(value)
+        elif isinstance(node, list):
+            for value in node:
+                collect(value)
+    collect(spec)
+    assert axes and not any('labelOverlap' in axis for axis in axes)
+    assert 'labelOverlap' not in json.dumps(spec['config'])
 
 
 def test_what_every_view_reads_is_worked_out_once():
@@ -231,7 +245,10 @@ CONSTANTS = {
     'POINT_AREA': 361,                     # px squared: the largest point, 19 across
     'LEGEND_BAR': 200,                     # px: how long a colour legend's bar is
     'LEGEND_LABEL': 10,                    # px: how tall a legend's label is
-    'LEGEND_GAP': 1,                       # px: the least room between a label and the first one
+    'LEGEND_GAP': 1,                       # px: the least room between two labels shown
+    'LEGEND_FORMAT': ',.5~r',              # a colour legend's middle and top, when it adds them
+    'LEGEND_MID_SLACK': 0.1,               # of the bar: how far from its middle the middle label may stand
+    'DAY_MS': 86400000,                    # ms: a day, which a time's middle label is rounded to
 }
 
 
@@ -659,67 +676,135 @@ RAMP = {'scheme': {'signal': 'COLOR_SCHEME'}, 'extent': [{'signal': 'COLOR_MIN'}
 REAL_UNITS = "{0} ? format(datum.value + {0}, NUMBER_FORMAT) : datum.label"
 
 
-def first_label(prefix, scale, exponent):
-    """The params that work out where Vega puts a colour legend's first label,
-    as a share of the bar, in a param called `{prefix}FirstLabel`.
+def colour_labels(prefix, scale, exponent, shift, time=False):
+    """The params that say which values a colour legend labels and which of
+    its labels show, in the order the template lists them.
 
     Vega labels a bar at the round numbers d3 picks for its scale's range,
     about four of them on a 200 px bar, and at the range's two ends instead
-    when that gives fewer than three. These are d3's own steps (d3-array's
-    tickSpec), operation for operation but one, so that they come out the same
-    to the last bit: the label stands on the bar's bottom only when its share
-    is 0. The one is the power of ten. Vega's expressions have no `log10`, so
-    it is `log(step) / LN10`, which can fall one short beside a power of ten;
-    d3's factor makes that up for spans from about 4e-21 to 4e23, far wider
-    than any in the catalogue.
-    `datum.index` counts the labels from 0, so the first is the one at 0.
+    when that gives fewer than three. The `Tick` params are d3's own steps
+    (d3-array's tickSpec), operation for operation but one, so that they come
+    out the same to the last bit. The one is the power of ten. Vega's
+    expressions have no `log10`, so it is `log(step) / LN10`, which can fall
+    one short beside a power of ten; d3's factor makes that up for spans from
+    about 4e-21 to 4e23, far wider than any in the catalogue. Each round number
+    is `(i1 + i) / -inc` or `(i1 + i) * inc`, as d3 has it: the `+ 0` of the
+    first one turns a negative zero into a zero, which prints without a sign.
 
-    And when the two ends of the range come out the same once raised to the
-    contrast, d3 puts every value at the middle of the bar, so Vega puts every
-    label there. That is so whenever a "No contrast" box is ticked: the power
-    is 0, and anything to the power 0 is 1. Worked out without it, the place
-    was 0 over 0, NaN, or 0 where Vega labels the range's two ends.
+    A strong contrast squeezes those round numbers to one end of the bar, and
+    Vega's own thinning, which keeps every other label and the last, left as
+    few as one. So the legend is given its values and thins its own labels,
+    from the bottom of the bar up: a label shows if its box clears the box of
+    the last label shown below it by LEGEND_GAP. The boxes are Vega's: a label
+    at y = (1 - perc) * LEGEND_BAR, LEGEND_LABEL tall, stood on its tick at the
+    bar's foot, hung from it at the top, centred anywhere else. Where fewer
+    than three round numbers show, the bar also labels its middle and its top,
+    which always show; a round number then shows only where it also clears the
+    next of them above it. The middle is the value halfway up the bar, rounded
+    to the fewest significant figures, one to four, of the printed value that
+    keep it inside the range and within LEGEND_MID_SLACK of the bar's middle
+    (a time to the nearest day, under the same test), or exact if none does.
+    The top is the range's highest value.
+
+    Where the two ends of the range come out the same once raised to the
+    contrast, as whenever a "No contrast" box is ticked, d3 puts every value at
+    the middle of the bar; nothing is added there. With no range there are no
+    values, and with a range of one value there is one.
     """
     a, b = f"domain('{scale}')[0]", f"domain('{scale}')[1]"
     step, power, factor, inc, i1, i2 = (f'{prefix}Tick{name}' for name in ('Step', 'Power', 'Factor', 'Inc', 'First', 'Last'))
+    flat, low, span, ticks, count, cand, perc, top, bottom = (
+        f'{prefix}{name}' for name in ('Flat', 'PowLo', 'PowSpan', 'Ticks', 'Candidates', 'Cand', 'Perc', 'Top', 'Bottom'))
+    kept = [f'{prefix}Kept{k}' for k in range(7)]
+    rounds, topup = f'{prefix}ShownRound', f'{prefix}TopUp'
+    exact, digit, mids, day, mid, mperc, mtop, mbottom = (
+        f'{prefix}{name}' for name in ('MidExact', 'MidPower', 'Mids', 'MidDay', 'Mid', 'MidPerc', 'MidTop', 'MidBottom'))
+    below = [f'{prefix}Below{k}' for k in range(7)]
+    show = [f'{prefix}Show{k}' for k in range(7)]
     error = f'{step} / pow(10, {power})'
     up = f'round({a} * -{inc})', f'round({a} / {inc})'
     down = f'round({b} * -{inc})', f'round({b} / {inc})'
-    return {
+
+    def share(v):
+        return f'{flat} ? 0.5 : (pow({v}, {exponent}) - {low}) / {span}'
+
+    def box_top(p):
+        return f'(1 - {p}) * LEGEND_BAR - ({p} <= 0 ? LEGEND_LABEL : {p} >= 1 ? 0 : LEGEND_LABEL / 2)'
+
+    def box_bottom(p):
+        return f'(1 - {p}) * LEGEND_BAR + ({p} <= 0 ? 0 : {p} >= 1 ? LEGEND_LABEL : LEGEND_LABEL / 2)'
+
+    printed = f'({exact} + {shift})'
+
+    def rounded(k):
+        m, back = (digit, f'-{digit}') if k == 1 else (f'{digit} - {k - 1}', f'{k - 1} - {digit}')
+        return (f'({m} >= 0 ? round({printed} / pow(10, {m})) * pow(10, {m}) '
+                f': round({printed} * pow(10, {back})) / pow(10, {back})) - {shift}')
+
+    def near(v):
+        return f'{v} > {a} && {v} < {b} && abs((pow({v}, {exponent}) - {low}) / {span} - 0.5) <= LEGEND_MID_SLACK'
+
+    def candidate(k):
+        tick = f'{inc} < 0 ? ({i1} + {k}) / -{inc} : ({i1} + {k}) * {inc}'
+        return f'{count} > {k} ? ({ticks} >= 3 ? ({tick}) : {a if k == 0 else b}) : NaN'
+
+    params = {
         step: f'({b} - {a}) / max(2, 2 * floor(LEGEND_BAR / 100))',
         power: f'floor(log({step}) / LN10)',
         factor: f'{error} >= sqrt(50) ? 10 : {error} >= sqrt(10) ? 5 : {error} >= sqrt(2) ? 2 : 1',
         inc: f'{power} < 0 ? -(pow(10, -{power}) / {factor}) : pow(10, {power}) * {factor}',
         i1: f'{inc} < 0 ? ({up[0]} / -{inc} < {a} ? {up[0]} + 1 : {up[0]}) : ({up[1]} * {inc} < {a} ? {up[1]} + 1 : {up[1]})',
         i2: f'{inc} < 0 ? ({down[0]} / -{inc} > {b} ? {down[0]} - 1 : {down[0]}) : ({down[1]} * {inc} > {b} ? {down[1]} - 1 : {down[1]})',
-        f'{prefix}FirstLabel': (
-            f'!({b} - {a}) || !isFinite({b} - {a}) || pow({b}, {exponent}) === pow({a}, {exponent}) ? 0.5 : '
-            f'!({i2} - {i1} >= 2) ? 0 : '
-            f'(pow({inc} < 0 ? {i1} / -{inc} : {i1} * {inc}, {exponent}) - pow({a}, {exponent})) '
-            f'/ (pow({b}, {exponent}) - pow({a}, {exponent}))'),
+        flat: f'!({b} - {a}) || !isFinite({b} - {a}) || pow({b}, {exponent}) === pow({a}, {exponent})',
+        low: f'pow({a}, {exponent})',
+        span: f'pow({b}, {exponent}) - pow({a}, {exponent})',
+        ticks: f'{i2} - {i1} + 1',
+        count: f'!isFinite({b} - {a}) ? 0 : !({b} - {a}) ? 1 : {ticks} >= 3 ? min({ticks}, 7) : 2',
+        cand: '[' + ', '.join(candidate(k) for k in range(7)) + ']',
+        perc: '[' + ', '.join(share(f'{cand}[{k}]') for k in range(7)) + ']',
+        top: '[' + ', '.join(box_top(f'{perc}[{k}]') for k in range(7)) + ']',
+        bottom: '[' + ', '.join(box_bottom(f'{perc}[{k}]') for k in range(7)) + ']',
     }
+    for k in range(7):
+        prev = '1 / 0' if k == 0 else kept[k - 1]
+        params[kept[k]] = f'isFinite({cand}[{k}]) && {prev} - {bottom}[{k}] >= LEGEND_GAP ? {top}[{k}] : {prev}'
+    params[rounds] = ' + '.join(f'({kept[k]} < {"1 / 0" if k == 0 else kept[k - 1]})' for k in range(7))
+    params[topup] = f'!{flat} && {count} >= 2 && {rounds} < 3'
+    params[exact] = f'pow({low} + 0.5 * {span}, 1 / {exponent})'
+    params[digit] = f'floor(log(abs({printed})) / LN10)'
+    params[mids] = '[' + ', '.join(rounded(k) for k in range(1, 5)) + ']'
+    chain = ' : '.join(f'{near(f"{mids}[{k}]")} ? {mids}[{k}]' for k in range(4)) + f' : {exact}'
+    if time:
+        params[day] = f'round({printed} / DAY_MS) * DAY_MS - {shift}'
+        params[mid] = f"HEAT_COLOR === 'time' ? ({near(day)} ? {day} : {exact}) : {chain}"
+    else:
+        params[mid] = chain
+    params[mperc] = share(mid)
+    params[mtop] = box_top(mperc)
+    params[mbottom] = box_bottom(mperc)
+    for k in range(7):
+        prev = '1 / 0' if k == 0 else show[k - 1]
+        params[below[k]] = f'{topup} && {mperc} < {perc}[{k}] ? min({prev}, {mtop}) : {prev}'
+        clears_above = f'({mperc} > {perc}[{k}] ? {top}[{k}] - {mbottom} : {top}[{k}] - LEGEND_LABEL) >= LEGEND_GAP'
+        params[show[k]] = (f'isFinite({cand}[{k}]) && {below[k]} - {bottom}[{k}] >= LEGEND_GAP && (!{topup} || {clears_above}) '
+                           f'? {top}[{k}] : {below[k]}')
+    listed = [f'{count} > {k} ? {cand}[{k}] : {count} === {k} ? {mid} : {b}' for k in range(7)]
+    listed += [f'{count} === 7 ? {mid} : {b}', b]
+    params[f'{prefix}Values'] = f'slice([{", ".join(listed)}], 0, {count} + ({topup} ? 2 : 0))'
+    flags = [f'{count} > {k} ? {show[k]} < {below[k]} : {topup}' for k in range(7)] + [topup, topup]
+    params[f'{prefix}Shown'] = '[' + ', '.join(flags) + ']'
+    return params
 
 
-def crowded(first):
-    """When a colour legend leaves a label out.
-
-    A strong contrast squeezes a bar's round numbers to its bottom, and Vega,
-    thinning the labels, keeps the first and the last whether or not they
-    still fit: felt reports read "0" printed on "10,000". Between any other
-    two its thinning keeps them apart. So a label is left out when it would
-    come within LEGEND_GAP of the first one. Vega stands the first label on
-    the bar's bottom when its share is 0 and centres it on its tick otherwise,
-    which is 5 px lower; a share of the bar no single number could be right
-    for both. Each label is LEGEND_LABEL tall; one at the very top hangs from
-    the bar's top.
-
-    And a label that is not a number: with no quake in view the points' scale
-    has no range, and Vega labelled its ends "Infinity" and "-Infinity", on one
-    spot.
+def colour_label_expr(prefix, off, shift, time=False):
+    """A colour legend's label: blank with the box ticked, where the label is
+    not shown, or where its value is not a number. A round number reads as it
+    did; the middle and top the legend adds read to five significant figures,
+    and a time as its day.
     """
-    return ('(!isFinite(datum.value) || datum.index > 0 && '
-            '(datum.perc >= 1 ? LEGEND_BAR - LEGEND_LABEL : datum.perc * LEGEND_BAR - LEGEND_LABEL / 2) < '
-            f'({first} > 0 ? {first} * LEGEND_BAR + LEGEND_LABEL / 2 : LEGEND_LABEL) + LEGEND_GAP)')
+    timed = f"HEAT_COLOR === 'time' ? utcFormat(datum.value + {shift}, '%b %d') : " if time else ''
+    return (f"{off} || !{prefix}Shown[datum.index] || !isFinite(datum.value) ? '' : " + timed
+            + f"datum.index >= {prefix}Candidates ? format(datum.value + {shift}, LEGEND_FORMAT) : " + REAL_UNITS.format(shift))
 
 
 def exact_bar(scale, exponent):
@@ -789,7 +874,10 @@ def test_every_data_colour_uses_trimmed_magma_on_the_picked_variable():
         # every tick at the middle of the bar, where Vega drew the first label
         # and the last on top of each other. The bar is left bare instead.
         wanted = {'title': {'signal': 'VAR_LABEL[COLOR_VAR]'},
-                  'labelExpr': f"COLOR_EXP_OFF || {crowded('colourFirstLabel')} ? '' : " + REAL_UNITS.format('colourShift'),
+                  'labelExpr': colour_label_expr('colour', 'COLOR_EXP_OFF', 'colourShift'),
+                  # Its own values, and its own thinning: see colour_labels().
+                  'values': {'expr': 'colourValues'},
+                  'labelOverlap': False,
                   # Vega-Lite names the one colour scale the views share `color`.
                   'encoding': exact_bar('color', 'COLOR_EXP'),
                   } if name == 'map_points' else None
@@ -1343,17 +1431,25 @@ def test_the_cell_colour_is_the_picked_statistic_of_the_colour_variable():
     assert unit['encoding']['fill']['field'] == 'cell_value'
 
 
-def test_each_colour_legend_works_out_where_its_first_label_stands():
-    """Each colour legend's label rule needs the first label's place, which
-    Vega does not hand an expression. So each works it out from its scale's
-    range and contrast, by d3's steps; the headless check holds the result to
-    the label Vega draws, to the last bit. The params read the scales by the
-    names Vega-Lite gives them, as the bars' stops do.
+def test_each_colour_legend_works_out_which_labels_it_shows():
+    """Each colour legend chooses its labels and thins them itself, so that at
+    any contrast it shows at least three where its range has a span: Vega's own
+    thinning left as few as one. Which values it labels and where each stands
+    are worked out from the scale's range and contrast; the headless check
+    holds them to the labels Vega draws, to the last bit. The params read the
+    scales by the names Vega-Lite gives them, as the bars' stops do, and come
+    in the order they are worked out in.
     """
+    listed = [p['name'] for p in load_template()['params']]
     params = {p['name']: p for p in load_template()['params']}
-    for prefix, scale, exponent in (('colour', 'color', 'COLOR_EXP'), ('heatColour', 'heat_view_fill', 'HEAT_EXP')):
-        for name, expr in first_label(prefix, scale, exponent).items():
+    for prefix, scale, exponent, shift, time in (('colour', 'color', 'COLOR_EXP', 'colourShift', False),
+                                                 ('heatColour', 'heat_view_fill', 'HEAT_EXP', 'heatColourShift', True)):
+        wanted = colour_labels(prefix, scale, exponent, shift, time)
+        for name, expr in wanted.items():
             assert params[name] == {'name': name, 'expr': expr}, name
+        at = listed.index(f'{prefix}TickStep')
+        assert listed[at:at + len(wanted)] == list(wanted), prefix
+        assert f'{prefix}FirstLabel' not in params
 
 
 def test_a_picker_chooses_what_colours_the_heatmap():
@@ -1381,8 +1477,9 @@ def test_a_picker_chooses_what_colours_the_heatmap():
         # With the contrast off the bar is one colour and bare, as the points' is.
         'legend': {
             'title': {'signal': 'VAR_LABEL[HEAT_COLOR]'},
-            'labelExpr': f"HEAT_EXP_OFF || {crowded('heatColourFirstLabel')} ? '' : HEAT_COLOR === 'time' ? utcFormat(datum.value + heatColourShift, '%b %d') : "
-                         + REAL_UNITS.format('heatColourShift'),
+            'labelExpr': colour_label_expr('heatColour', 'HEAT_EXP_OFF', 'heatColourShift', time=True),
+            'values': {'expr': 'heatColourValues'},
+            'labelOverlap': False,
             # And the heatmap's own, after the view and the channel.
             'encoding': exact_bar('heat_view_fill', 'HEAT_EXP')},
     }

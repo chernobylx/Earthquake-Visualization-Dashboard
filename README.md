@@ -288,11 +288,21 @@ contrast of 1 that is a little coarser than Vega's own bar, which has 11 to 16 s
 drawn adds its stops to the page until the chart is rebuilt, so long sessions at the
 sliders slowed with them. The
 stops ask for the scales by the names Vega-Lite gives them, `color` and `heat_view_fill`;
-`docs/check_linked_views.mjs` fails if either changes. A strong contrast squeezes a bar's
-round numbers to its bottom, so a legend leaves out a label that would come within 1 px of
-its first one, and no other: it works out where Vega puts the first label by d3's own rule
-for round numbers. With no quake on the side of the globe in view the points' colour
-legend is a title alone. The size, opacity, shape and count legends are symbols, one for
+`docs/check_linked_views.mjs` fails if either changes.
+
+**A colour legend shows at least three labels, so a reader can see how a contrast bends
+the scale.** A strong contrast squeezes a bar's round numbers to one end, and Vega's own
+thinning, which keeps every other label and the last, left as few as one: felt reports at a
+slider of 1 read "0" alone. So each colour legend is given its values and thins its own
+labels. Its values are the round numbers Vega would have picked, by d3's own rule, or the
+range's two ends where that gives fewer than three. From the bottom of the bar up, a label
+shows if it clears the one below it by 1 px. Where fewer than three show, the bar also
+labels its middle and its top: felt reports at a slider of 1 read 0 · 14,000 · 14,822. The
+middle is the value halfway up the bar, rounded to as few figures as keep it within a tenth
+of the bar of the middle (a time to the day), and the two added labels read to five
+significant figures. Three cannot show with a "No contrast" box ticked, when every value is
+one colour and the bar is left bare; with no quake on the side of the globe in view, when
+the points' colour legend is a title alone; or on a range of one value, which has one label. The size, opacity, shape and count legends are symbols, one for
 each labelled value, drawn through the scale the marks are drawn through, and the same
 check reads that.
 A point or a cell is translucent, so on screen it is its scale's colour over whatever is

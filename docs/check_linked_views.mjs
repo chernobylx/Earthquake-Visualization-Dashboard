@@ -570,8 +570,8 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   }
   { // Nor with a contrast on, however strong. A high power squeezes a colour
     // legend's ticks to one end of its bar, and Vega, thinning the labels,
-    // always keeps the first and the last, whether or not they still fit. It
-    // shows when the top round number is well under the largest value: felt
+    // always kept the first and the last, whether or not they still fit. It
+    // showed when the top round number is well under the largest value: felt
     // reports ran 0 to 14,818 in the catalogue, ticked at 0, 5,000 and 10,000,
     // and at the top of the slider "0" was printed on "10,000". So here one
     // quake is felt by nobody and one by 14,818, where the rest stop under 400.
@@ -594,50 +594,95 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
       });
       return hits;
     };
-    // And a label is left out only when it would come within LEGEND_GAP of the
-    // first one: not further. A share of the bar did both jobs badly. At 0.06
-    // it let "3" rest on "0"; at 0.085 it dropped "600" from beside "200" with
-    // 5 px between them, because Vega centres the first label on its tick
-    // unless the tick is the bar's very bottom, where it stands the label on it.
-    // The place the template works out for the first label must be Vega's own.
+    // Which labels a colour legend shows is the template's to say. Vega's own
+    // thinning kept every other label and the last, and at a strong contrast
+    // left as few as one: felt reports at a slider of 1 read "0" alone. So each
+    // colour legend is given its values -- d3's round numbers, or the range's
+    // two ends where d3 gives fewer than three, as Vega would have them -- and
+    // thins them itself, from the bottom of the bar up: a label shows if its
+    // box clears the box of the last label shown below it by LEGEND_GAP. Where
+    // fewer than three round numbers show, the bar's middle and top are added
+    // and always show, and a round number shows only where it also clears the
+    // next of them above it. This holds what the template worked out to what
+    // Vega drew: the places to the bit, the boxes apart, three labels or more
+    // wherever the range has a span, every label left out for a cause, the
+    // middle and top added only when needed, and nothing with the box ticked.
     const constant = (name, measured) => {
       const param = spec.config.params.find(p => p.name === name);
       if (!param) fail(`the config names no ${name}; going on with ${measured}`);
       return param ? param.value : measured;
     };
-    const [BAR, LABEL, GAP] = [['LEGEND_BAR', 200], ['LEGEND_LABEL', 10], ['LEGEND_GAP', 1]].map(([name, measured]) => constant(name, measured));
+    const [BAR, LABEL, GAP, SLACK] = [['LEGEND_BAR', 200], ['LEGEND_LABEL', 10], ['LEGEND_GAP', 1], ['LEGEND_MID_SLACK', 0.1]]
+      .map(([name, measured]) => constant(name, measured));
     const box = (i, size) => i.baseline === 'top' ? [i.y, i.y + size] : i.baseline === 'bottom' ? [i.y - size, i.y] : [i.y - size / 2, i.y + size / 2];
-    const ruled = (view, legend, first, off) => {
+    const visible = i => String(i.text ?? '').trim() !== '' && i.opacity !== 0;
+    const ruled = (view, legend, prefix, off, shift, time) => {
       const problems = [];
       let bar = null, labels = [];
       walk(legend, n => {
         if (n.role === 'legend-gradient') bar = n.items[0];
         if (n.marktype === 'text' && n.role === 'legend-label') labels = n.items;
       });
-      if (!bar || !labels.length) return problems;
+      if (!bar) return problems;
       if (Math.abs(bar.height - BAR) > 1e-9) problems.push(`the bar is ${bar.height} px long, not LEGEND_BAR`);
-      const zero = labels.find(i => i.datum.index === 0);
-      if (!zero || !Number.isFinite(zero.datum.value)) return problems;
-      let worked;
-      try { worked = view.signal(first); } catch { worked = 'not a param'; }
-      if (zero.datum.perc !== worked) problems.push(`${first} is ${worked} where Vega put the first label at ${zero.datum.perc}`);
-      const [bottomTop] = box(zero, zero.fontSize), ticked = view.signal(off);
+      const read = name => { try { return view.signal(prefix + name); } catch { return undefined; } };
+      const [count, cand, perc, flat, midPerc] = ['Candidates', 'Cand', 'Perc', 'Flat', 'MidPerc'].map(read);
+      if (count === undefined) return [`the template works out no ${prefix}Candidates`];
       for (const i of labels) {
+        const k = i.datum.index, worked = k < count ? perc[k] : k === count ? midPerc : 1;
         if (i.fontSize !== LABEL) problems.push(`"${i.datum.label}" is ${i.fontSize} px, not LEGEND_LABEL`);
-        // With the box ticked every value is drawn in one colour: no label.
-        if (ticked && String(i.text ?? '').trim()) problems.push(`"${i.text}" is shown with ${off} ticked`);
-        if (i === zero || !Number.isFinite(i.datum.value) || ticked) continue;
-        const shown = String(i.text ?? '').trim() !== '', [, lowest] = box(i, i.fontSize), room = bottomTop - lowest;
-        if (shown && (Math.abs(i.bounds.y1 - box(i, i.fontSize)[0]) > 0.01 || Math.abs(i.bounds.y2 - lowest) > 0.01)) problems.push(`"${i.text}" is drawn at ${i.bounds.y1}..${i.bounds.y2}, not where its tick puts it`);
-        if (shown && room < GAP - 1e-9) problems.push(`"${i.text}" stands ${room.toFixed(2)} px from the first label "${zero.text}"`);
-        if (!shown && room >= GAP - 1e-9) problems.push(`"${i.datum.label}" is left out with ${room.toFixed(2)} px between it and the first label "${zero.text}"`);
+        if (!Object.is(i.datum.perc, worked)) problems.push(`label ${k}, "${i.datum.label}", is at ${i.datum.perc} of the bar, where the template worked out ${worked}`);
+        if (k < count && !Object.is(i.datum.value, cand[k])) problems.push(`label ${k} is ${i.datum.value}, where the template has ${cand[k]}`);
+        if (visible(i) && (Math.abs(i.bounds.y1 - box(i, LABEL)[0]) > 0.01 || Math.abs(i.bounds.y2 - box(i, LABEL)[1]) > 0.01))
+          problems.push(`"${i.text}" is drawn at ${i.bounds.y1}..${i.bounds.y2}, not where its place puts it`);
+      }
+      const shown = labels.filter(visible).sort((a, b) => a.datum.perc - b.datum.perc);
+      if (view.signal(off)) return [...problems, ...shown.map(i => `"${i.text}" is shown with ${off} ticked`)];
+      for (let n = 1; n < shown.length; n++) {
+        const room = box(shown[n - 1], LABEL)[0] - box(shown[n], LABEL)[1];
+        if (room < GAP - 1e-9) problems.push(`"${shown[n].text}" stands ${room.toFixed(2)} px from "${shown[n - 1].text}" below it`);
+      }
+      if (count >= 2 && !flat && shown.length < 3) problems.push(`only ${shown.length} labels show on a range with a span: ${shown.map(i => `"${i.text}"`).join(', ')}`);
+      // The rule again, on Vega's own labels.
+      const finite = labels.filter(i => Number.isFinite(i.datum.value)).sort((a, b) => a.datum.perc - b.datum.perc);
+      const added = finite.filter(i => i.datum.index >= count);
+      let last = Infinity, alone = 0;
+      for (const i of finite.filter(j => j.datum.index < count)) { const [top, bottom] = box(i, LABEL); if (last - bottom >= GAP) { alone++; last = top; } }
+      const wanted = !flat && count >= 2 && alone < 3;
+      if (wanted !== (added.length > 0)) problems.push(`the round numbers alone show ${alone}, and ${added.length} labels are added`);
+      if (added.length && added.length !== 2) problems.push(`${added.length} labels are added, not the middle and the top`);
+      last = Infinity;
+      const expected = new Set();
+      finite.forEach((i, n) => {
+        const [top, bottom] = box(i, LABEL), fixed = i.datum.index >= count;
+        const above = finite.slice(n + 1).find(j => j.datum.index >= count);
+        if (fixed || last - bottom >= GAP && (!above || top - box(above, LABEL)[1] >= GAP)) { expected.add(i); last = top; }
+      });
+      for (const i of finite) if (expected.has(i) !== visible(i))
+        problems.push(visible(i) ? `"${i.text}" shows, where the rule leaves it out` : `"${i.datum.label}" is left out, where the rule shows it`);
+      const middle = added.find(i => i.datum.index === count), top = added.find(i => i.datum.index === count + 1);
+      if (middle && Math.abs(middle.datum.perc - 0.5) > SLACK + 1e-12) problems.push(`the middle label "${middle.text}" stands at ${middle.datum.perc} of the bar`);
+      if (added.length && !(top && top.datum.perc === 1)) problems.push(`the top label stands at ${top ? top.datum.perc : 'no place'}`);
+      // What the added labels read: five figures of the printed value, or a day.
+      for (const i of added.filter(visible)) {
+        const printed = i.datum.value + view.signal(shift), text = String(i.text);
+        if (time && view.signal('HEAT_COLOR') === 'time') { if (!/^[A-Z][a-z]{2} \d{2}$/.test(text)) problems.push(`the added label "${text}" is not a day`); }
+        else if (!(Math.abs(asNumber(text.replace(/,/g, '')) - printed) <= 1e-4 * Math.max(1, Math.abs(printed)))) problems.push(`the added label for ${printed} reads "${text}"`);
       }
       return problems;
     };
-    const FIRST = { HEAT_COLOR: ['heatColourFirstLabel', 'HEAT_EXP_OFF'], COLOR_VAR: ['colourFirstLabel', 'COLOR_EXP_OFF'] };
+    const LEGEND = { HEAT_COLOR: ['heatColour', 'HEAT_EXP_OFF', 'heatColourShift', true], COLOR_VAR: ['colour', 'COLOR_EXP_OFF', 'colourShift', false] };
+    let counted = 0, fewest = Infinity;
     const holds = (view, picker, legends, where) => {
-      const [first, off] = FIRST[picker];
-      for (const legend of legends(view)) for (const problem of ruled(view, legend[4], first, off)) fail(`${where}, ${legend[0]}: ${problem}`);
+      const [prefix, off, shift, time] = LEGEND[picker];
+      for (const legend of legends(view)) {
+        for (const problem of ruled(view, legend[4], prefix, off, shift, time)) fail(`${where}, ${legend[0]}: ${problem}`);
+        let bar = false; walk(legend[4], n => { if (n.role === 'legend-gradient') bar = true; });
+        if (bar && !view.signal(off) && view.signal(`${prefix}Candidates`) >= 2 && !view.signal(`${prefix}Flat`)) {
+          counted++;
+          fewest = Math.min(fewest, texts(legend[4], 'legend-label').filter(t => t.trim()).length);
+        }
+      }
     };
     const steps = Array.from({ length: 21 }, (_, i) => (i - 10) / 10);
     let tried = 0;
@@ -691,25 +736,19 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
     }
     // A "No contrast" box ticked makes the power 0, and anything raised to 0
     // is 1: d3 puts every value at the middle of the bar, and so Vega every
-    // label, while the template shows none. The place worked out was 0 over 0
-    // there, NaN; and 0 on rows with too few round numbers, where Vega labels
-    // the range's two ends. Felt reports of 1 and 14 alone are such rows: d3
-    // steps that range by 5, which gives only 5 and 10.
+    // label, while the template shows none. The places worked out must be the
+    // middle too, on rows with many round numbers and on rows with too few,
+    // where the legend labels the range's two ends. Felt reports of 1 and 14
+    // alone are such rows: d3 steps that range by 5, which gives only 5 and 10.
+    // (With the box unticked those two ends are two labels, and the legend
+    // adds its middle.)
     const SLIDER = { COLOR_VAR: 'COLOR_EXP_LOG', HEAT_COLOR: 'HEAT_EXP_LOG' };
-    const ends = (view, legends) => {
-      const values = [];
-      for (const legend of legends(view)) {
-        let bar = false;
-        walk(legend[4], n => { if (n.role === 'legend-gradient') bar = true; });
-        if (bar) walk(legend[4], n => { if (n.marktype === 'text' && n.role === 'legend-label') values.push(...n.items.map(i => i.datum.value)); });
-      }
-      return values.join(', ');
-    };
     const sparse = await open(compile({ ...spec, datasets: { eq: spec.datasets.eq.map((r, n) => ({ ...r, felt: n % 2 ? 14 : 1 })) } }), { ...FLAT, COLOR_VAR: 'felt', HEAT_COLOR: 'felt' });
     let boxed = 0;
     for (const [picker, legends] of [['COLOR_VAR', pointLegends], ['HEAT_COLOR', heatLegends]]) {
-      const [, off] = FIRST[picker], slider = SLIDER[picker];
-      if (ends(sparse, legends) !== '1, 14') fail(`felt reports of 1 and 14 alone are labelled ${ends(sparse, legends)} by ${picker}, not at the range's two ends`);
+      const [, off] = LEGEND[picker], slider = SLIDER[picker];
+      const [prefix] = LEGEND[picker], ends = sparse.signal(`${prefix}Cand`).slice(0, sparse.signal(`${prefix}Candidates`));
+      if (ends.join(', ') !== '1, 14') fail(`felt reports of 1 and 14 alone give ${picker}'s legend the values ${ends.join(', ')}, not the range's two ends`);
       for (const step of [-1, 0, 1]) {
         await set(sparse, { [slider]: step, [off]: false });
         holds(sparse, picker, legends, `felt reports of 1 and 14 alone, ${slider} = ${step}`);
@@ -742,7 +781,7 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
         walk(legend[4], n => { if (n.role === 'legend-gradient' && n.items[0].fill !== 'transparent') fail(`with no quake in view, slider ${step}: the colour bar is filled ${JSON.stringify(n.items[0].fill).slice(0, 60)}`); });
       }
     }
-    say(`no colour legend label is drawn over another at any contrast, and none is left out that had room: ${tried} settings, ${turned} turns of the globe and three new sets of rows tried; ${boxed} with a "No contrast" box ticked put the first label where Vega does and show none; nothing in view leaves the points' colour legend bare`);
+    say(`every colour legend with a range shows ${fewest} labels or more, none drawn over another and none left out without a cause, each where the template worked it out: ${counted} legends with a range over ${tried} settings, ${turned} turns of the globe and three new sets of rows; ${boxed} settings with a "No contrast" box ticked show none; nothing in view leaves the points' colour legend bare`);
   }
   { // A colour legend's bar shows the colours the chart is drawn in, at any
     // contrast. Vega draws a bar from the scale's colours at about fifteen
