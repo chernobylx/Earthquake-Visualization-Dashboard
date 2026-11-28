@@ -3,16 +3,17 @@
 //
 //   CHROME=/path/to/chrome node docs/check_export.mjs
 //
-// It saves a page from synthetic rows through earthquake_dashboard.export, with
-// a few controls moved, and opens it from file:// in headless Chrome. The page
-// loads Vega from jsDelivr and its basemap likewise, so this needs network
-// access; the dashboard need not be running. It fails unless the chart draws,
-// basemap and all, with no warning from Vega or Vega-Lite; the only controls on
-// the page are the map's seven, above the chart, lined up with the map and as
-// wide; the heatmap stands from the map's top to the last histogram's foot;
-// nothing is drawn over the map's legends, a histogram's axis or the heatmap's;
-// the controls that were moved show as they were saved; and the projection and
-// a spin slider still move the map.
+// It saves two pages from synthetic rows through earthquake_dashboard.export,
+// with a few controls moved, and opens each from file:// in headless Chrome.
+// The pages load Vega from jsDelivr and their basemap likewise, so this needs
+// network access; the dashboard need not be running. It fails unless each chart
+// draws, basemap and all, with no warning from Vega or Vega-Lite; the only
+// controls on the page are the map's seven, above the chart, lined up with the
+// map and as wide; the heatmap stands from the map's top to the last
+// histogram's foot; nothing is drawn over the map's legends, a histogram's axis
+// or the heatmap's, and no axis hides a label; the controls that were moved
+// show as they were saved; and the projection and a spin slider still move the
+// map.
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -24,12 +25,10 @@ const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = mkdtempSync(join(tmpdir(), 'export-check-'));
 
 // What is saved: 600 synthetic quakes, with the points coloured by felt reports
-// and the heatmap by magnitude, the globe turned, and the plots as wide as the
-// dashboard draws them at its widest, from a 1920 px window, where its
-// histograms are wider than its map. The quakes span four days, so the time
-// histogram labels its ticks to the minute, its longest labels; and their
-// magnitudes and felt intensities span what a USGS feed's do, 2.5 to 7.6 and 0
-// to 9, so the map's legends hang as far below it as on real rows.
+// and the heatmap by magnitude, and the globe turned. The quakes span four days,
+// so the time histogram labels its ticks to the minute, its longest labels; and
+// their magnitudes and felt intensities span what a USGS feed's do, 2.5 to 7.6
+// and 0 to 9, so the map's legends hang as far below it as on real rows.
 const SAVE = `
 import json, sys
 from datetime import datetime, timezone
@@ -54,32 +53,51 @@ df['dyfi_sig'] = (df['sig'] - np.maximum(df['mag_sig'], df['pager_sig'])).clip(l
 df['is_sig'] = df['sig'] > 600
 controls = {'COLOR_VAR': 'felt', 'HEAT_COLOR': 'mag', 'HEAT_X': 'lon', 'HEAT_Y': 'lat',
             'PROJECTION': 'equirectangular', 'rotate0_deg': 20}
-spec = export_spec(chart_rows(df), controls, {'plots': 1257, 'hist': 929})
-path = sys.argv[1]
+path, fit = sys.argv[1], json.loads(sys.argv[2])
+spec = export_spec(chart_rows(df), controls, fit)
 open(path, 'w', encoding='utf-8').write(export_html(spec, 'Earthquakes, saved for the check'))
 labels = next(p['value'] for p in spec['config']['params'] if p['name'] == 'VAR_LABEL')
 print(json.dumps({'map': MAP_CONTROLS, 'padding': spec['config']['padding'],
                   'colour': labels[controls['COLOR_VAR']], 'heat': labels[controls['HEAT_COLOR']],
                   'projection': controls['PROJECTION'], 'spin': controls['rotate0_deg']}))
 `;
-const page = join(OUT, 'saved.html');
-const facts = JSON.parse(execFileSync('pixi', ['run', '--manifest-path', join(REPO, 'pixi.toml'), 'python', '-c', SAVE, page],
-  { cwd: REPO, encoding: 'utf8' }).split('\n').filter(l => l.startsWith('{')).pop());
-console.log(`saved ${page} (${(readFileSync(page).length / 1024).toFixed(0)} KB)`);
+
+// The plots' widths, as the dashboard measures them. From a 1920 px window, its
+// widest, the histograms are wider than the map; from a 1440 px window, a
+// little narrower, so a time histogram's last label, centred on its right end,
+// reaches past the map's edge, into the column its legends stand in.
+const FITS = [['1920', { plots: 1257, hist: 929 }], ['1440', { plots: 844, hist: 515 }]];
 
 const failures = [];
-const fail = message => failures.push(message);
-const browser = await openPage({ port: 9471, width: 1700, height: 1100, scale: 1 });
+const browser = await openPage({ port: 9471, width: 1700, height: 1200, scale: 1 });
 try {
-  // Every warning the page logs, Vega's and Vega-Lite's among them, from its
+  // Every warning a page logs, Vega's and Vega-Lite's among them, from its
   // first script on.
   await browser.S('Page.addScriptToEvaluateOnNewDocument', { source: `window.__warnings = [];
     const warn = console.warn.bind(console);
     console.warn = (...args) => { window.__warnings.push(args.map(String).join(' ')); warn(...args); };` });
+  for (const [window, fit] of FITS) {
+    const page = join(OUT, `saved-${window}.html`);
+    const facts = JSON.parse(execFileSync('pixi', ['run', '--manifest-path', join(REPO, 'pixi.toml'), 'python', '-c', SAVE, page, JSON.stringify(fit)],
+      { cwd: REPO, encoding: 'utf8' }).split('\n').filter(l => l.startsWith('{')).pop());
+    console.log(`saved ${page} (${(readFileSync(page).length / 1024).toFixed(0)} KB), as from a ${window} px window`);
+    try {
+      await check(page, facts, message => failures.push(`${window}: ${message}`));
+    } catch (error) {
+      failures.push(`${window}: ${error}`);
+    }
+  }
+} finally {
+  browser.close();
+}
+if (failures.length) { console.log('FAILED\n  ' + failures.join('\n  ')); process.exit(1); }
+console.log('OK: each saved page draws from disk, with the map\'s seven controls above it, the heatmap beside the map and the histograms, and nothing drawn over anything else');
+
+async function check(page, facts, fail) {
   // Not awaited: on this machine the reply to a navigation can fail to come
   // although the page loads. What it loads is waited for instead.
   browser.goto(pathToFileURL(page).href).catch(() => {});
-  await browser.waitFor(`location.protocol === 'file:'`, 'the saved page');
+  await browser.waitFor(`location.href === ${JSON.stringify(pathToFileURL(page).href)}`, 'the saved page');
   const LAND = `document.querySelector('#vis svg .land_marks path')`;
   await browser.waitFor(`${LAND} && (${LAND}.getAttribute('d') || '').length > 1000`, 'the map and its basemap', 90000);
 
@@ -101,14 +119,17 @@ try {
   if (!(heat.left > map.right)) fail(`the heatmap starts at ${heat.left.toFixed(1)} px, left of the map's edge at ${map.right.toFixed(1)}`);
   console.log(`  the map's controls ${panel.width.toFixed(0)} x ${panel.height.toFixed(0)} px, above the chart, at the map's left edge; the map ${map.width.toFixed(0)} x ${map.height.toFixed(0)}; the heatmap ${heat.width.toFixed(0)} x ${heat.height.toFixed(0)}, from ${(heat.top - map.top).toFixed(0)} px below the map's top to ${(hist3.bottom - heat.bottom).toFixed(0)} px above the last histogram's foot`);
 
-  // Nothing drawn over anything else. The map's legends stand right of the
-  // map and hang below its foot, beside the first histogram; each histogram's
-  // axis stands in the gap over the next; the heatmap's axis stands beside the
-  // histograms' right ends.
+  // Nothing drawn over anything else, and nothing hidden. The map's legends
+  // stand right of the map and hang below its foot, over the first histogram;
+  // each histogram's axis stands in the gap over the next; the heatmap's axis
+  // stands beside the histograms' right ends. Vega hides an axis label that
+  // would overlap its neighbour.
   const drawn = await browser.evalJs(`(() => {
     const svg = document.querySelector('#vis svg');
     const box = el => { const b = el.getBoundingClientRect(); return { left: b.left, top: b.top, right: b.right, bottom: b.bottom }; };
-    const texts = g => [...g.querySelectorAll('.role-axis text')].filter(t => t.textContent.trim()).map(t => ({ text: t.textContent, ...box(t) }));
+    const shown = t => getComputedStyle(t).opacity !== '0' && t.getAttribute('opacity') !== '0';
+    const texts = g => [...g.querySelectorAll('.role-axis text')].filter(t => t.textContent.trim())
+      .map(t => ({ text: t.textContent, shown: shown(t), ...box(t) }));
     const hists = [1, 2, 3].map(n => { const g = svg.querySelector('.hist' + n + '_view_group');
       return { plot: box(g.querySelector('path.background')), texts: texts(g) }; });
     const legends = [...svg.querySelectorAll('.map_view_group .role-legend')].map(l => ({
@@ -121,21 +142,25 @@ try {
   const part = p => p.text ? `"${p.text}"` : `mark at ${p.left.toFixed(0)}, ${p.top.toFixed(0)}`;
   if (drawn.legends.length !== 4) fail(`the map's view holds ${drawn.legends.length} legends, not its colour, size, shape and opacity legends`);
   drawn.hists.forEach((h, i) => {
-    if (h.plot.right > map.right + 1) fail(`histogram ${i + 1} reaches ${(h.plot.right - map.right).toFixed(1)} px past the map's right edge, under its legends`);
+    if (h.plot.right > map.right + 1) fail(`histogram ${i + 1} reaches ${(h.plot.right - map.right).toFixed(1)} px past the map's right edge`);
+    const hidden = h.texts.filter(t => !t.shown);
+    if (hidden.length) fail(`histogram ${i + 1} hides ${hidden.map(t => `"${t.text}"`).join(', ')}`);
+    const texts = h.texts.filter(t => t.shown);
     for (const legend of drawn.legends) for (const p of legend.parts) {
       if (meet(p, h.plot, 0)) fail(`histogram ${i + 1} is drawn over the "${legend.title}" legend's ${part(p)}`);
-      for (const t of h.texts) if (meet(p, t, 2)) fail(`histogram ${i + 1}'s "${t.text}" meets the "${legend.title}" legend's ${part(p)}`);
+      for (const t of texts) if (meet(p, t, 2)) fail(`histogram ${i + 1}'s "${t.text}" meets the "${legend.title}" legend's ${part(p)}`);
     }
-    for (const t of h.texts) for (const u of drawn.heat) if (meet(t, u, 2)) fail(`histogram ${i + 1}'s "${t.text}" meets the heatmap's "${u.text}"`);
+    for (const t of texts) for (const u of drawn.heat) if (u.shown && meet(t, u, 2)) fail(`histogram ${i + 1}'s "${t.text}" meets the heatmap's "${u.text}"`);
     const next = drawn.hists[i + 1];
-    if (next) for (const t of h.texts.filter(t => t.top >= h.plot.bottom - 1))
+    if (next) for (const t of texts.filter(t => t.top >= h.plot.bottom - 1))
       if (t.bottom > next.plot.top - 2) fail(`histogram ${i + 1}'s "${t.text}" reaches ${(t.bottom - next.plot.top).toFixed(1)} px into histogram ${i + 2}`);
   });
   if (drawn.warnings.length) fail(`the page warned: ${drawn.warnings.slice(0, 3).join(' | ')}`);
   const side = d => (d >= 0 ? `${d.toFixed(1)} px inside` : `${(-d).toFixed(1)} px past`);
-  const lastLabel = drawn.hists[0].texts.reduce((a, t) => (t.right > a.right ? t : a));
-  const legendFoot = drawn.legends.length ? `${(Math.max(...drawn.legends.flatMap(l => l.parts.map(p => p.bottom))) - map.bottom).toFixed(0)} px below its foot` : 'nowhere';
-  console.log(`  the map's legends end ${legendFoot}; histogram 1 ends ${side(map.right - drawn.hists[0].plot.right)} the map's edge, its last label "${lastLabel.text}" ${side(map.right - lastLabel.right)} it`);
+  const first = drawn.hists[0];
+  const lastLabel = first.texts.filter(t => t.shown).reduce((a, t) => (t.right > a.right ? t : a));
+  const legendFoot = drawn.legends.length ? Math.max(...drawn.legends.flatMap(l => l.parts.map(p => p.bottom))) : null;
+  console.log(`  the map's legends end ${legendFoot === null ? 'nowhere' : `${(legendFoot - map.bottom).toFixed(0)} px below its foot, ${(first.plot.top - legendFoot).toFixed(0)} px over histogram 1`}; histogram 1 ends ${side(map.right - first.plot.right)} the map's edge, its last label "${lastLabel.text}" ${side(map.right - lastLabel.right)} it`);
 
   // What was saved shows: the legends' titles name the variables chosen, and
   // the map's controls open where they were left.
@@ -167,11 +192,5 @@ try {
   await browser.evalJs(`(() => { const r = document.querySelector('#map_controls input[name="rotate0_deg"]'); r.value = '-90'; r.dispatchEvent(new Event('input', { bubbles: true })); })()`);
   await sleep(1500);
   if ((await land()) === globe) fail('spinning the globe left the map as it was');
-  await browser.shoot(join(OUT, 'saved.png'));
-} catch (error) {
-  fail(String(error));
-} finally {
-  browser.close();
+  await browser.shoot(page.replace(/\.html$/, '.png'));
 }
-if (failures.length) { console.log('FAILED\n  ' + failures.join('\n  ')); process.exit(1); }
-console.log('OK: a saved page draws from disk, with the map\'s seven controls above it and the heatmap beside the map and the histograms');

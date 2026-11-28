@@ -78,11 +78,15 @@ stay in the spec.
     and every slider stays where it stands.
   - *Histograms under the legends.* The map's legends stand 18 px right of the map and hang
     up to about 125 px below its foot. On the dashboard they hang into the gap over the
-    histograms; here they hang beside the first histogram, which from a window of about
-    1500 px up was wider than the map and hid their last entries. A histogram is now as
-    wide as on the dashboard, but no wider than the map. Its first and last labels are
-    also flush with its ends: a time histogram's last tick is its right end, and its label,
-    centred there, reached half its width past it, 32 px for "Nov 28 20:15".
+    histograms, 160 px; here the first histogram stood 60 px below the map, and from a
+    window of about 1500 px up it was wider than the map and hid the legends' last
+    entries. The first histogram now stands as far below the map as on the dashboard. A
+    time histogram's last label, centred on its right end, reaches up to 32 px past it
+    ("Nov 28 20:15"), into the legends' column, so keeping the histograms narrower than
+    the map would not have been enough. Flushing the end labels inside the plot was tried
+    and dropped: Vega then hid every other label of a 515 px histogram, the end time among
+    them. A histogram is also no wider than the map, since the heatmap's axis stands 200 px
+    past the map's edge and at the dashboard's widest a histogram stood 3 px from it.
 
 ## Left to the builder
 

@@ -179,11 +179,14 @@ def test_the_heatmap_stands_beside_the_map_and_the_histograms():
     dashboard, spec = spec_from_rows(ROWS, None, fit), export_spec(ROWS, None, fit)
     assert 'vconcat' not in spec
     left, heat = spec['hconcat']
-    assert [v['name'] for v in left['vconcat']] == ['map_view', 'hist1_view', 'hist2_view', 'hist3_view']
-    assert left['bounds'] == 'flush' and left['spacing'] == HIST_GAP
-    the_map, hists = view(spec, 'map_view'), [view(spec, f'hist{n}_view') for n in (1, 2, 3)]
+    the_map, column = left['vconcat']
+    assert the_map['name'] == 'map_view'
+    assert [v['name'] for v in column['vconcat']] == ['hist1_view', 'hist2_view', 'hist3_view']
+    assert left['bounds'] == column['bounds'] == 'flush' and column['spacing'] == HIST_GAP
+    hists = column['vconcat']
     assert heat['name'] == 'heat_view'
-    assert heat['height'] == the_map['height'] + sum(h['height'] + HIST_GAP for h in hists)
+    assert heat['height'] == (the_map['height'] + left['spacing']
+                              + sum(h['height'] for h in hists) + HIST_GAP * (len(hists) - 1))
     top_row = dashboard['vconcat'][0]
     assert spec['spacing'] == the_map['width'] + top_row['spacing']
     # The map and the heatmap as wide as on the dashboard.
@@ -194,11 +197,11 @@ def test_the_heatmap_stands_beside_the_map_and_the_histograms():
 
 
 def test_no_histogram_is_wider_than_the_map():
-    """The map's legends stand 18 px right of it and hang below its foot,
-    beside the first histogram. On the dashboard a histogram can be wider than
-    the map, under the gap the legends hang into; in a saved page it would run
-    under them and hide their last entries. So a histogram as wide as on the
-    dashboard, up to the map's width.
+    """On the dashboard a histogram can be wider than the map, under the map's
+    row. In a saved page the heatmap stands beside the histograms, its axis
+    200 px past the map's edge, and at the dashboard's widest a histogram stood
+    3 px from it. So a histogram as wide as on the dashboard, up to the map's
+    width.
     """
     wide = {'plots': 1257, 'hist': 929}     # a 1920 px window's
     dashboard, spec = spec_from_rows(ROWS, None, wide), export_spec(ROWS, None, wide)
@@ -212,19 +215,21 @@ def test_no_histogram_is_wider_than_the_map():
         assert view(spec, f'hist{n}_view')['width'] == view(dashboard, f'hist{n}_view')['width']
 
 
-def test_each_histograms_end_labels_stay_inside_it():
-    """A time histogram's last tick is its right end, and its label, centred
-    there, reaches half its width past it: 32 px for "Nov 28 20:15", past the
-    map's edge and into its legends, 18 px out. Flush, the labels at the two
-    ends stand inside the plot. Vega-Lite pads the scale by its bars' band
-    size, 5 px, so the end ticks stand 5 px in, and Vega flushes only labels
-    within the threshold of an end: 1 px unless a number says otherwise.
+def test_the_first_histogram_stands_as_far_below_the_map_as_on_the_dashboard():
+    """The map's legends hang below its foot, 125 px on real rows, and a time
+    histogram's last label reaches up to 32 px past its right end, into the
+    column the legends stand in. On the dashboard the legends hang into the gap
+    over the histograms, which the map's controls share; a saved page keeps
+    that gap, so they hang into it there too, and every histogram is drawn as
+    on the dashboard. The dashboard's rows stand `spacing` apart, top to top:
+    under flush bounds a row of views has no height of its own.
     """
-    spec = export_spec(ROWS, None, {'plots': 1257, 'hist': 929})
+    fit = {'plots': 844, 'hist': 515}       # a 1440 px window's
+    dashboard, spec = spec_from_rows(ROWS, None, fit), export_spec(ROWS, None, fit)
+    left = spec['hconcat'][0]
+    assert left['spacing'] == dashboard['spacing'] - view(dashboard, 'map_view')['height'] == 160
     for n in (1, 2, 3):
-        layers = view(spec, f'hist{n}_view')['layer']
-        axes = [layer['encoding']['x']['axis'] for layer in layers if 'x' in layer.get('encoding', {})]
-        assert axes and all(axis['labelFlush'] == 6 for axis in axes), n
+        assert view(spec, f'hist{n}_view')['layer'] == view(dashboard, f'hist{n}_view')['layer'], n
 
 
 def test_saving_leaves_the_dashboards_spec_alone():
