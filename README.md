@@ -84,7 +84,9 @@ steps; click **Launch dashboard →**, or **Dashboard** in the rail on the left,
    [USGS API](https://earthquake.usgs.gov/fdsnws/event/1/), each filter off until you set
    it:
    - **Near a point**: a latitude, a longitude and a radius in km. With the box, a quake
-     must be in both. The circle can cross the date line, which the box cannot.
+     must be in both. The circle reaches across the date line while the longitude slider
+     spans the whole world; with a narrower box, USGS keeps only the circle's own side of
+     the line.
    - **Felt and alerts**: a PAGER alert level or above, a minimum number of *Did You Feel
      It?* reports, and the intensity they add up to. Each keeps only quakes that have
      that data, so on its whole range the intensity slider sends nothing.

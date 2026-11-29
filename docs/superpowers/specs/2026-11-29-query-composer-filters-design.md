@@ -50,7 +50,12 @@ limit, an offset and a sort order, but no control sets them. The API
   have that data. On 2026-11-01 to 11-08, M2.5 and up, 494 quakes matched; with `mincdi=0`
   64 did, and with `maxcdi=12` the same 64. A full-range slider therefore sends nothing.
 - **The circle and the box together** keep the quakes inside both, as the API does. The
-  circle is how to search across the date line, which the box's slider cannot.
+  circle is how to search across the date line, which the box's slider cannot. As
+  reviewed: sent with any longitude box, the whole world's included, USGS keeps only the
+  circle's own side of the line (Fiji, 1,000 km, September 2026: 119 quakes alone, 39 with
+  -180 to 180, none with -180 to -170, where the other 80 are). So a box that spans the
+  whole world, which leaves nothing out, is not sent with a circle, and the circle reaches
+  across the line while the longitude slider spans the whole world.
 - **The lists** come from the API's `application.json`, cut to the values seen in the year
   to 2026-11-30: 7 event types with 10 or more events (earthquake 139,545 to landslide 11;
   types with 2 or fewer left out), the 17 networks with events (`ld` had none), and 8
@@ -67,7 +72,8 @@ limit, an offset and a sort order, but no control sets them. The API
 - `updatedafter`: for keeping a copy of the catalogue in step.
 - `contributor`: overlaps `catalog`. `alertlevel`, `maxalertlevel`: "at least" covers the
   question a reader asks.
-- A longitude box across the date line: the circle covers it.
+- A longitude box across the date line: the circle covers it, with the longitude slider
+  at its whole range.
 
 ## Layout
 

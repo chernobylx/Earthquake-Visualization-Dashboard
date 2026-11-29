@@ -159,6 +159,36 @@ def test_the_count_says_what_a_fetch_would_take():
     assert describe_count(400, RequestParams(limit=500, orderby='magnitude')) == '400 events match'
 
 
+# --- a circle across the date line ------------------------------------------
+# Sent with any longitude box, USGS keeps only a circle's own side of the date
+# line. Fiji, (-18, 178), 1,000 km, September 2026, M2 and up: 119 quakes
+# alone, 80 of them past 180; 39 with the box -180 to 180, and 0 with
+# -180 to -170, where those 80 are.
+
+FIJI = (-18, 178, 1000)
+
+
+@pytest.mark.parametrize('world', [(-180, 180), (-180.0, 180.0)])
+def test_a_circle_goes_without_a_longitude_box_that_spans_the_world(world):
+    sent = RequestParams(minlongitude=world[0], maxlongitude=world[1],
+                         **composer_filters(near=FIJI)).sent()
+    assert 'minlongitude' not in sent and 'maxlongitude' not in sent
+    assert (sent['latitude'], sent['longitude'], sent['maxradiuskm']) == FIJI
+    assert (sent['minlatitude'], sent['maxlatitude']) == (-90, 90)
+
+
+def test_without_a_circle_the_whole_box_is_sent():
+    sent = RequestParams().sent()
+    assert (sent['minlatitude'], sent['maxlatitude'], sent['minlongitude'],
+            sent['maxlongitude']) == (-90, 90, -180, 180)
+
+
+def test_a_narrowed_longitude_box_goes_with_the_circle():
+    """What was asked: the circle within the box, on the circle's side."""
+    sent = RequestParams(minlongitude=170, maxlongitude=180, **composer_filters(near=FIJI)).sent()
+    assert (sent['minlongitude'], sent['maxlongitude']) == (170, 180)
+
+
 # --- a limit the fetch honours ----------------------------------------------
 
 class FakeUSGS:
@@ -226,6 +256,22 @@ def test_a_count_never_sends_the_limit(usgs):
     assert method == 'count' and 'limit' not in count
 
 
+def test_count_and_fetch_send_a_circle_without_the_world_box(usgs):
+    fake = usgs(119)
+    DataLoader(RequestParams(**composer_filters(near=FIJI))).query()
+    assert [method for method, _ in fake.calls] == ['count', 'query']
+    for _, sent in fake.calls:
+        assert 'minlongitude' not in sent and 'maxlongitude' not in sent
+        assert sent['maxradiuskm'] == 1000
+
+
+def test_count_and_fetch_send_the_box_when_there_is_no_circle(usgs):
+    fake = usgs(6)
+    DataLoader(RequestParams()).query()
+    for _, sent in fake.calls:
+        assert (sent['minlongitude'], sent['maxlongitude']) == (-180, 180)
+
+
 # --- against the live API ---------------------------------------------------
 
 def usgs_reachable() -> bool:
@@ -252,12 +298,22 @@ def km_between(lat1, lon1, lat2, lon2):
 
 @needs_usgs
 def test_a_circle_returns_only_quakes_inside_it():
-    """Around Tokyo, across no box: the API measures on its own sphere, so a
-    kilometre of slack."""
+    """Around Tokyo, far from the date line. The API measures on its own
+    sphere, so a kilometre of slack."""
     params = RequestParams(**MONTH, minmagnitude=2.5, **composer_filters(near=(35.68, 139.69, 1000)))
     found = DataLoader(params).query()
     assert len(found) > 0
     assert max(km_between(35.68, 139.69, p.y, p.x) for p in found.geometry) <= 1001
+
+
+@needs_usgs
+def test_a_circle_across_the_date_line_returns_both_sides():
+    """Around Fiji, with the panels' whole-world box: Tonga, past 180, too."""
+    params = RequestParams(**MONTH, minmagnitude=2.5, **composer_filters(near=FIJI))
+    found = DataLoader(params).query()
+    lons = [p.x for p in found.geometry]
+    assert any(lon < 0 for lon in lons) and any(lon > 0 for lon in lons)
+    assert max(km_between(-18, 178, p.y, p.x) for p in found.geometry) <= 1001
 
 
 @needs_usgs

@@ -301,7 +301,8 @@ def build_near_point():
     return [
         html.H5('Near a point',
             title='Quakes within a radius of a point. With the latitude and longitude box, '
-                  'a quake must be in both; the circle can cross the date line.'),
+                  'a quake must be in both. The circle reaches across the date line while '
+                  'the longitude slider spans the whole world.'),
         html.Div([*field('Lat', number_input('near_latitude', '-90 to 90')),
                   *field('Lon', number_input('near_longitude', '-180 to 180')),
                   *field('Km', number_input('near_radius', 'radius'))],

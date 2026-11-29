@@ -222,12 +222,13 @@ class RequestParams:
     maxlongitude: Optional[float] = 180.0
 
     #define a circle centered at latitude and longitude with radius maxradius or maxradiuskm
-    #if both rectangle and circle are used the intersection is returned which may be empty
+    #if both rectangle and circle are used the intersection is returned which may be empty;
+    #see sent() for the date line
     latitude: Optional[float] = None
     longitude: Optional[float] = None
     #maxradius and maxradiuskm cannot be used together
-    maxradiuskm: Optional[float] = None #radius in km, must be in [0, 200001.6]
-    maxradius: Optional[float] = None #radius in degress, must be in [0, 180]
+    maxradiuskm: Optional[float] = None #radius in km, more than 0 and at most RADIUS_KM_MAX
+    maxradius: Optional[float] = None #radius in degrees, more than 0 and at most 180
 
     #Up to how many events a query returns, in `orderby`'s order, at most
     #LIMIT_CAP. None: every match, which DataLoader.query() refuses over
@@ -307,6 +308,17 @@ class RequestParams:
             raise InvalidParamError(str(e)) from e
         else:
             return True
+
+    def sent(self) -> dict:
+        """The parameters a request with these params sends; requests leaves
+        out the None ones. Sent with any longitude box, USGS keeps only a
+        circle's own side of the date line (Fiji, -18, 178, 1,000 km: 119 quakes
+        alone, 39 with the box -180 to 180), so a box that spans the whole world,
+        which leaves nothing out, stays home when there is a circle."""
+        sent = dict(self.__dict__)
+        if self.latitude is not None and (self.minlongitude, self.maxlongitude) == (-180, 180):
+            del sent['minlongitude'], sent['maxlongitude']
+        return sent
 
 
 
@@ -427,7 +439,7 @@ class DataLoader:
             #saturate at the cap and report 20000 for any larger window. Drop it
             #here: without an honest count the query() guard below can never fire
             #and an oversized query is silently truncated instead of refused.
-            count_params = {k: v for k, v in self.params.__dict__.items() if k != 'limit'}
+            count_params = {k: v for k, v in self.params.sent().items() if k != 'limit'}
             text = fetch(self.count_url, count_params)
         except Exception as e:
             raise Exception(str(e)) from e
@@ -444,7 +456,7 @@ class DataLoader:
             count = self.count()
             if count > LIMIT_CAP:
                 raise InvalidParamError(describe_count(count, self.params))
-        params = dict(self.params.__dict__, limit=self.params.limit or LIMIT_CAP)
+        params = dict(self.params.sent(), limit=self.params.limit or LIMIT_CAP)
         try:
             text = fetch(self.query_url, params)
         except Exception as e:
