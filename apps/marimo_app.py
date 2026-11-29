@@ -456,6 +456,7 @@ def _(
     InvalidParamError,
     build_chart,
     current_params,
+    describe_count,
     fetch_button,
     mo,
     set_chart,
@@ -482,7 +483,11 @@ def _(
     # (#36) — a dead button should cost you a stale chart, not the entire view.
     set_chart(build_chart(_frame))
 
-    mo.md(f"Loaded **{len(_frame):,}** events.")
+    # One that matches nothing empties the table and says so. The cell shows
+    # its last expression, so the choice is made before it.
+    _said = (f"**{describe_count(0, _loader.params)}.** The table is empty." if _frame.empty
+             else f"Loaded **{len(_frame):,}** events.")
+    mo.md(_said)
     return
 
 

@@ -101,7 +101,8 @@ steps; click **Launch dashboard →**, or **Dashboard** in the rail on the left,
 3. Click **Fetch Data** to load the records into the **Loaded records** table. The
    **Linked views** chart draws itself from them; filtering the table narrows what it
    draws. With no limit, more than 20,000 matches are refused, and the table keeps the
-   rows it had.
+   rows it had. A query that matches nothing empties the table and says "0 events
+   match".
 
 The dashboard does step 3 for you when it opens: it arrives with the default query
 already loaded and charted, so the steps above are for changing the query. To be polite

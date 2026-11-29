@@ -3,6 +3,7 @@ beyond the date range and the five min/max pairs, each left out while its
 control is off. See docs/superpowers/specs/2026-11-29-query-composer-filters-design.md.
 """
 import math
+from pathlib import Path
 
 import pytest
 import requests
@@ -11,6 +12,7 @@ from earthquake_dashboard.data_loader import (
     ALERT_LEVELS,
     CATALOGS,
     CDI_RANGE,
+    COL_TYPES,
     EVENT_TYPES,
     LIMIT_CAP,
     ORDERS,
@@ -191,9 +193,13 @@ def test_a_narrowed_longitude_box_goes_with_the_circle():
 
 # --- a limit the fetch honours ----------------------------------------------
 
+# What USGS answered on 2026-11-29 for a query that matched nothing.
+NO_MATCHES = (Path(__file__).parent / 'fixtures' / 'usgs_no_matches.geojson').read_text()
+
+
 class FakeUSGS:
     """Stands in for requests.get: a count answers `matching`, a query no
-    events, and each request is kept as (method, params)."""
+    events, as USGS does, and each request is kept as (method, params)."""
 
     def __init__(self, matching):
         self.matching = matching
@@ -205,8 +211,7 @@ class FakeUSGS:
 
         class Response:
             status_code = 200
-            text = (f'{{"count": {fake.matching}}}' if url.endswith('count')
-                    else '{"type": "FeatureCollection", "features": []}')
+            text = f'{{"count": {fake.matching}}}' if url.endswith('count') else NO_MATCHES
 
         return Response()
 
@@ -254,6 +259,17 @@ def test_a_count_never_sends_the_limit(usgs):
     assert DataLoader(RequestParams(limit=500)).count() == 52013
     [(method, count)] = fake.calls
     assert method == 'count' and 'limit' not in count
+
+
+def test_a_fetch_that_matches_nothing_gives_an_empty_table_of_every_column(usgs):
+    """USGS answers no matches with an empty collection, which reads as a
+    frame of geometry alone."""
+    usgs(0)
+    loader = DataLoader(RequestParams(**composer_filters(near=(0, 0, 1))))
+    loader.query()
+    df = loader.preprocess()
+    assert df.empty
+    assert {column: str(dtype) for column, dtype in df.dtypes.items()} == COL_TYPES
 
 
 def test_count_and_fetch_send_a_circle_without_the_world_box(usgs):

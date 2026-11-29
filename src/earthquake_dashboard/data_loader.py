@@ -465,6 +465,10 @@ class DataLoader:
         return self.gdf
     
     def preprocess(self):
+        # No match comes back as an empty collection, a frame of geometry alone:
+        # the table's columns, empty, as they would be typed.
+        if self.gdf.empty:
+            return pd.DataFrame({col: pd.Series(dtype=dtype) for col, dtype in COL_TYPES.items()})
         self.gdf['lon'] = self.gdf.geometry.x
         self.gdf['lat'] = self.gdf.geometry.y
         self.gdf['depth'] = self.gdf.geometry.z

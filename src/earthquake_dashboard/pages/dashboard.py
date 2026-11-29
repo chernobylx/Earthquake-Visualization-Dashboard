@@ -575,14 +575,16 @@ def count_says(text):
 def update_data_table(n_clicks, *controls):
     # No check on n_clicks: it is 0 on the call Dash makes as the page opens,
     # which is the proactive load. A query that cannot be made says why under
-    # Matching Events, and the table keeps the rows it had.
+    # Matching Events, and the table keeps the rows it had. One that matches
+    # nothing empties the table and says so there.
     try:
         dl = DataLoader(query_params(*controls))
         dl.query()
     except InvalidParamError as error:
         return no_update, no_update, count_says(f"Can't query: {error.message}")
     df = dl.preprocess()
-    return df.to_dict('records'), table_columns(df), no_update
+    said = count_says(describe_count(0, dl.params)) if df.empty else no_update
+    return df.to_dict('records'), table_columns(df), said
 
 @callback(
     Output('data_table', 'data', allow_duplicate=True),

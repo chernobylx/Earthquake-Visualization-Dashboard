@@ -172,6 +172,24 @@ def test_a_fetch_that_works_fills_the_table_and_leaves_the_count_alone(monkeypat
     assert said is no_update
 
 
+def test_a_fetch_that_matches_nothing_empties_the_table_and_says_so(monkeypatch):
+    class Loader:
+        def __init__(self, params):
+            self.params = params
+
+        def query(self):
+            pass
+
+        def preprocess(self):
+            return pd.DataFrame({'time': pd.Series(dtype='datetime64[ns, UTC]'),
+                                 'mag': pd.Series(dtype='float64')})
+
+    monkeypatch.setattr(dashboard, 'DataLoader', Loader)
+    data, columns, said = dashboard.update_data_table(1, *OPENING)
+    assert data == [] and [c['id'] for c in columns] == ['time', 'mag']
+    assert said[1] == '0 events match'
+
+
 def test_preview_count_says_what_a_fetch_would_take(monkeypatch):
     class Loader:
         def __init__(self, params):
