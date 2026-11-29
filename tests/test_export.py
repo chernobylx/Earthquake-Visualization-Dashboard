@@ -222,9 +222,9 @@ def test_the_map_takes_the_room_its_controls_have_on_the_dashboard():
     histograms. A saved page has them above the chart, so the map grows down
     into their room, to MAP_GAP above the first histogram. That histogram
     stands where it does on the dashboard: the map's legends reach as far
-    down from the map's top as they do there, 523 to 540 px on the real rows
-    measured, and a time histogram's last label reaches up to 32 px past its
-    right end, into the column they stand in. The dashboard's rows stand
+    down from the map's top as they do there, 520 to 585 px on real rows by
+    what sizes and fades the points, and a time histogram's last label reaches
+    up to 32 px past its right end, into the column they stand in. The dashboard's rows stand
     `spacing` apart, top to top: under flush bounds a row of views has no
     height of its own.
     """

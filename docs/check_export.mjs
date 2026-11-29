@@ -30,8 +30,8 @@ const OUT = mkdtempSync(join(tmpdir(), 'export-check-'));
 // stands level with the first histogram's labels, and the globe turned. The
 // quakes span four days, so the time histogram labels its ticks to the minute,
 // its longest labels; and their magnitudes and felt intensities span what a
-// USGS feed's do, 2.5 to 7.6 and 0 to 9, so the map's legends hang as far below
-// it as on real rows.
+// USGS feed's do, 2.5 to 7.6 and 0 to 9, so the map's legends reach as far
+// down as on real rows.
 const SAVE = `
 import json, sys
 from datetime import datetime, timezone
@@ -128,7 +128,7 @@ async function check(page, facts, fail) {
   if (Math.abs(heat.top - map.top) > 1) fail(`the heatmap's top is at ${heat.top.toFixed(1)} px, the map's at ${map.top.toFixed(1)}`);
   if (Math.abs(heat.bottom - hist3.bottom) > 1) fail(`the heatmap's foot is at ${heat.bottom.toFixed(1)} px, the last histogram's at ${hist3.bottom.toFixed(1)}`);
   if (!(heat.left > map.right)) fail(`the heatmap starts at ${heat.left.toFixed(1)} px, left of the map's edge at ${map.right.toFixed(1)}`);
-  console.log(`  the map's controls ${panel.width.toFixed(0)} x ${panel.height.toFixed(0)} px, above the chart, at the map's left edge; the map ${map.width.toFixed(0)} x ${map.height.toFixed(0)}, its foot ${(hist1.top - map.bottom).toFixed(0)} px above histogram 1; the heatmap ${heat.width.toFixed(0)} x ${heat.height.toFixed(0)}, from ${(heat.top - map.top).toFixed(0)} px below the map's top to ${(hist3.bottom - heat.bottom).toFixed(0)} px above the last histogram's foot`);
+  console.log(`  the map's controls ${panel.width.toFixed(0)} x ${panel.height.toFixed(0)} px, above the chart, at the map's left edge; the map ${map.width.toFixed(0)} x ${map.height.toFixed(0)}, its foot ${(hist1.top - map.bottom).toFixed(1)} px above histogram 1; the heatmap ${heat.width.toFixed(0)} x ${heat.height.toFixed(0)}, from ${(heat.top - map.top).toFixed(0)} px below the map's top to ${(hist3.bottom - heat.bottom).toFixed(0)} px above the last histogram's foot`);
 
   // Nothing drawn over anything else, and nothing hidden. The map's legends
   // stand right of the map, from its top down, on some rows past its foot and
@@ -166,6 +166,12 @@ async function check(page, facts, fail) {
     if (next) for (const t of texts.filter(t => t.top >= h.plot.bottom - 1))
       if (t.bottom > next.plot.top - 2) fail(`histogram ${i + 1}'s "${t.text}" reaches ${(t.bottom - next.plot.top).toFixed(1)} px into histogram ${i + 2}`);
   });
+  // MAP_GAP is the room one histogram's axis texts leave above the next, so the
+  // map stands as close to the histograms as they stand to each other.
+  const under = drawn.hists[0].texts.filter(t => t.shown && t.top >= drawn.hists[0].plot.bottom - 1);
+  const rhythm = drawn.hists[1].plot.top - Math.max(...under.map(t => t.bottom));
+  const mapGap = drawn.hists[0].plot.top - map.bottom;
+  if (Math.abs(mapGap - rhythm) > 2) fail(`the map's foot stands ${mapGap.toFixed(1)} px above histogram 1, where a histogram's axis texts end ${rhythm.toFixed(1)} px above the next`);
   if (drawn.warnings.length) fail(`the page warned: ${drawn.warnings.slice(0, 3).join(' | ')}`);
   const side = d => (d >= 0 ? `${d.toFixed(1)} px inside` : `${(-d).toFixed(1)} px past`);
   const first = drawn.hists[0];

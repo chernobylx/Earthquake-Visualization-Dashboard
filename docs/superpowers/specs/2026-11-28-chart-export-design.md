@@ -77,7 +77,7 @@ stay in the spec.
     saved other bins than the dashboard showed. The save now leaves out the rule's counts,
     and every slider stays where it stands.
   - *Histograms under the legends.* The map's legends stand 18 px right of the map and hang
-    up to about 125 px below its foot. On the dashboard they hang into the gap over the
+    120 to 185 px below its foot, by what sizes and fades the points. On the dashboard they hang into the gap over the
     histograms, 160 px; here the first histogram stood 60 px below the map, and from a
     window of about 1500 px up it was wider than the map and hid the legends' last entries.
     The first histogram now stands where it does on the dashboard, 560 px below the map's

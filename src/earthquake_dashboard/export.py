@@ -140,9 +140,10 @@ def export_spec(rows: list[dict], controls: dict | None = None, plot_width: dict
     # the map's top: the rows stand that far apart, top to top, the top row
     # having no height of its own under flush bounds. The map's legends stand
     # 18 px right of the map and reach as far down from its top as they do
-    # there, 523 to 540 px on the real rows measured, and a time histogram's
-    # last label, centred on its right end, reaches up to 32 px past it, into
-    # the legends' column. On the dashboard the map's controls stand under the
+    # there, 520 to 585 px on real rows by what sizes and fades the points,
+    # beside the first histogram at most, and a time histogram's last label,
+    # centred on its right end, reaches up to 32 px past it, into the legends'
+    # column. On the dashboard the map's controls stand under the
     # map; here they stand above the chart, so the map grows down into their
     # room.
     hist_top, on_dashboard = spec['spacing'], the_map['height']
