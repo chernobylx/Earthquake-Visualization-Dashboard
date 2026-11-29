@@ -1,3 +1,4 @@
+import re
 from datetime import datetime, timedelta, timezone
 
 import dash
@@ -39,6 +40,11 @@ from earthquake_dashboard.data_loader import (
 from earthquake_dashboard.export import export_download
 from earthquake_dashboard.spec import OBSERVED_SIGNALS, refresh
 
+# What Matching Events says before anything is counted, and how it starts a
+# query that cannot be made.
+NO_COUNT = 'Press Preview Count'
+REFUSED = "Can't query: "
+
 dash.register_page(__name__)
 
 # The redesign's palette, for the handful of places Dash insists on inline
@@ -64,8 +70,8 @@ def build_page():
 def build_loader():
     return [
         # The catalog's status, laid over the right of the Query banner by
-        # styles.css. The card's first child and not the panel's ninth: the
-        # panel maps its eight children to grid areas by position. app.py
+        # styles.css. The card's first child, not a tile: the panel fits its
+        # tiles to the card's width, and this is no tile. mirror_status()
         # fills in the window and the count.
         html.Div(html.Div([
             html.Span([html.Span(className='live-dot'), 'catalog live'], className='status-live'),
@@ -151,14 +157,13 @@ def build_loader_control_panel():
         html.Div(build_event_kind(), id='event_kind', className='widget'),
         html.Div(build_results(), id='results', className='widget'),
         html.Div(build_loader_buttons(), id='loader_button_widget', className='widget button-widget'),
-        html.Div([html.H5('Matching Events'), 'Press Preview Count'],
-                 id='count_output', className='widget output-widget'),
+        html.Div(count_says(NO_COUNT), id='count_output', className='widget output-widget'),
     ]
 
 def build_date_range():
-    # h4 is the panel title, h5 a widget heading. This tile is plain block flow,
-    # so it is the only loader slot that can carry the panel title without
-    # adding a ninth child and shifting every grid area.
+    # h4 is the panel title, h5 a widget heading. The panel's first tile
+    # carries its title, which as a child of its own would take a tile's place
+    # in the panel's grid.
     widget = []
     widget.append(html.H4('Query USGS'))
     widget.append(html.H5('Date Range (UTC)'))
@@ -564,11 +569,27 @@ def count_says(text):
     return [html.H5('Matching Events'), text]
 
 
+def refusal(error: InvalidParamError):
+    """What Matching Events shows for a query that cannot be made."""
+    return count_says(f'{REFUSED}{error.message}')
+
+
+def count_text(children) -> str:
+    """The sentence Matching Events shows, from its children as a callback
+    reads them: the heading, as a component or as its JSON, then the text."""
+    if isinstance(children, str):
+        return children
+    texts = [c for c in children or [] if isinstance(c, str)]
+    return texts[-1] if texts else ''
+
+
 @callback(
     Output('data_table', 'data', allow_duplicate=True),
     Output('data_table', 'columns'),
     Output('count_output', 'children', allow_duplicate=True),
     Input('load_button', 'n_clicks'),
+    # Ahead of the controls, which query_params() takes all of.
+    State('count_output', 'children'),
     *QUERY_STATES,
     # Runs when the page opens as well as on Fetch Data, so the dashboard
     # arrives with its default query already loaded. The table's data is also
@@ -576,18 +597,24 @@ def count_says(text):
     # page load only under this name.
     prevent_initial_call='initial_duplicate',
 )
-def update_data_table(n_clicks, *controls):
+def update_data_table(n_clicks, shown, *controls):
     # No check on n_clicks: it is 0 on the call Dash makes as the page opens,
     # which is the proactive load. A query that cannot be made says why under
     # Matching Events, and the table keeps the rows it had. One that matches
-    # nothing empties the table and says so there.
+    # nothing empties the table and says so there. One that works takes back a
+    # refusal left there by an earlier press, and leaves a count alone.
     try:
         dl = DataLoader(query_params(*controls))
         dl.query()
     except InvalidParamError as error:
-        return no_update, no_update, count_says(f"Can't query: {error.message}")
+        return no_update, no_update, refusal(error)
     df = dl.preprocess()
-    said = count_says(describe_count(0, dl.params)) if df.empty else no_update
+    if df.empty:
+        said = count_says(describe_count(0, dl.params))
+    elif count_text(shown).startswith(REFUSED):
+        said = count_says(NO_COUNT)
+    else:
+        said = no_update
     return df.to_dict('records'), table_columns(df), said
 
 @callback(
@@ -601,8 +628,7 @@ def clear_output(n_clicks):
     if not n_clicks or n_clicks ==0:
         raise PreventUpdate
     else:
-        return (pd.DataFrame().to_dict('records'),
-                [html.H5('Matching Events'), 'Press Preview Count'])
+        return pd.DataFrame().to_dict('records'), count_says(NO_COUNT)
 
 @callback(
     Output('count_output', 'children', allow_duplicate=True),
@@ -615,9 +641,41 @@ def count_earthquakes(n_clicks, *controls):
         raise PreventUpdate
     try:
         params = query_params(*controls)
+        matched = DataLoader(params).count()
     except InvalidParamError as error:
-        return count_says(f"Can't query: {error.message}")
-    return count_says(describe_count(DataLoader(params).count(), params))
+        return refusal(error)
+    return count_says(describe_count(matched, params))
+
+
+@callback(
+    Output('header_range', 'children'),
+    Output('header_count', 'children'),
+    Input('count_output', 'children'),
+    Input('data_table', 'data'),
+    State('date_range_picker', 'start_date'),
+    State('date_range_picker', 'end_date'),
+)
+def mirror_status(count_children, rows, start_date, end_date):
+    """Echo the query's date span and event count into the Query card's banner.
+
+    Rows actually downloaded beat a preview count, so a fetch without a preview
+    still reads as loaded rather than "no query yet". Driven off the two outputs
+    rather than the buttons so the banner follows whatever the page already
+    decided to show, including its initial prompt. Only a count the sentence
+    starts with is read: the rest of a sentence holds numbers of its own ("Fetch
+    takes the 5 newest", "limit must be from 1 to 20000").
+    """
+    span = '—'
+    if start_date and end_date:
+        span = f'{str(start_date)[:10]} → {str(end_date)[:10]}'
+
+    if rows:
+        return span, [html.Span(f'{len(rows):,}', className='count-n'), ' loaded']
+
+    count = re.match(r'\d[\d,]*', count_text(count_children))
+    if count is None:
+        return span, 'no query yet'
+    return span, [html.Span(count.group(), className='count-n'), ' matching']
 
 
 clientside_callback(

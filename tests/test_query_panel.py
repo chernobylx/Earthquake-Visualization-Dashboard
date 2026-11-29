@@ -2,6 +2,8 @@
 filters added on 2026-11-29, each off until it is set. See
 docs/superpowers/specs/2026-11-29-query-composer-filters-design.md.
 """
+import inspect
+
 import pandas as pd
 import pytest
 from dash import Dash, no_update
@@ -37,6 +39,11 @@ OPENING = ['2026-10-30', '2026-11-30', [2.0, 9.1], [0, 3000], [-100, 1000], [-90
            [-180, 180], None, None, None, None, None, [0, 12], None, None, None, None,
            'time', None]
 NEW = slice(7, 19)
+
+# What Matching Events shows as the card opens, as a callback reads it: the
+# heading as JSON, then the sentence.
+H5 = {'props': {'children': 'Matching Events'}, 'type': 'H5', 'namespace': 'dash_html_components'}
+ASKED = [H5, 'Press Preview Count']
 
 
 def walk(node):
@@ -109,7 +116,7 @@ def test_a_fraction_of_a_report_or_a_limit_says_why_it_cannot_query(monkeypatch)
     for controls, reason in ((felt, 'felt reports'), (limit, 'limit')):
         said = f"Can't query: {reason} must be a whole number"
         assert dashboard.count_earthquakes(1, *controls)[1] == said
-        assert dashboard.update_data_table(1, *controls)[2][1] == said
+        assert dashboard.update_data_table(1, ASKED, *controls)[2][1] == said
 
 
 def test_each_list_offers_the_apis_own_values():
@@ -121,13 +128,47 @@ def test_each_list_offers_the_apis_own_values():
     assert offered('order_dropdown') == list(ORDERS)
 
 
-def test_both_buttons_read_every_control():
+# Each control the buttons read, and the query_params() parameter it fills.
+# Written out rather than read from QUERY_STATES: a list checked against itself
+# misses a swapped pair, a misnamed id and a wrong property alike.
+READS = [
+    ('date_range_picker', 'start_date', 'start_date'),
+    ('date_range_picker', 'end_date', 'end_date'),
+    ('mag_range_slider', 'value', 'magrange'),
+    ('sig_range_slider', 'value', 'sigrange'),
+    ('depth_range_slider', 'value', 'depthrange'),
+    ('latitude_range_slider', 'value', 'latrange'),
+    ('longitude_range_slider', 'value', 'lonrange'),
+    ('near_latitude', 'value', 'near_latitude'),
+    ('near_longitude', 'value', 'near_longitude'),
+    ('near_radius', 'value', 'near_radius'),
+    ('alert_dropdown', 'value', 'alert'),
+    ('felt_input', 'value', 'felt'),
+    ('cdi_range_slider', 'value', 'cdi'),
+    ('eventtype_dropdown', 'value', 'eventtype'),
+    ('review_dropdown', 'value', 'review'),
+    ('catalog_dropdown', 'value', 'catalog'),
+    ('product_dropdown', 'value', 'product'),
+    ('order_dropdown', 'value', 'order'),
+    ('limit_input', 'value', 'limit'),
+]
+
+
+def test_both_buttons_read_every_control_into_its_own_parameter():
     from dash._callback import GLOBAL_CALLBACK_LIST
-    wanted = [(s.component_id, s.component_property) for s in dashboard.QUERY_STATES]
-    assert len(wanted) == len(OPENING)
-    for button in ('load_button', 'count_button'):
+    states = [(id_, prop) for id_, prop, _ in READS]
+    assert [(s.component_id, s.component_property) for s in dashboard.QUERY_STATES] == states
+    assert list(inspect.signature(dashboard.query_params).parameters) == [
+        name for _, _, name in READS]
+    assert len(READS) == len(OPENING)
+    for button, first in (('load_button', [('count_output', 'children')]), ('count_button', [])):
         [read] = [c for c in GLOBAL_CALLBACK_LIST if any(i['id'] == button for i in c['inputs'])]
-        assert [(s['id'], s['property']) for s in read['state']] == wanted, button
+        assert [(s['id'], s['property']) for s in read['state']] == first + states, button
+
+
+def test_every_control_read_is_on_the_card_with_that_property():
+    for id_, prop, _ in READS:
+        assert prop in control(id_).available_properties, (id_, prop)
 
 
 def test_the_card_as_it_opens_asks_what_it_asked_before():
@@ -160,7 +201,7 @@ def test_a_missing_date_is_refused_with_a_reason():
 def test_a_query_usgs_would_refuse_says_why_and_the_table_keeps_its_rows():
     half_a_circle = with_new(35.68, None, None, None, None, [0, 12], None, None, None, None,
                              'time', None)
-    data, columns, said = dashboard.update_data_table(1, *half_a_circle)
+    data, columns, said = dashboard.update_data_table(1, ASKED, *half_a_circle)
     assert data is no_update and columns is no_update
     reason = "Can't query: Near a point needs a latitude, a longitude and a radius"
     assert said[1] == reason
@@ -177,7 +218,7 @@ def test_a_fetch_over_the_cap_says_how_many_match_and_the_table_keeps_its_rows(m
                 '21,000 events match - over the 20,000 limit, narrow your filters or set a limit')
 
     monkeypatch.setattr(dashboard, 'DataLoader', Loader)
-    data, columns, said = dashboard.update_data_table(1, *OPENING)
+    data, columns, said = dashboard.update_data_table(1, ASKED, *OPENING)
     assert data is no_update and columns is no_update
     assert said[1].startswith("Can't query: 21,000 events match")
 
@@ -194,7 +235,7 @@ def test_a_fetch_that_works_fills_the_table_and_leaves_the_count_alone(monkeypat
             return pd.DataFrame({'time': [pd.Timestamp('2026-11-01', tz='UTC')], 'mag': [5.1]})
 
     monkeypatch.setattr(dashboard, 'DataLoader', Loader)
-    data, columns, said = dashboard.update_data_table(0, *OPENING)
+    data, columns, said = dashboard.update_data_table(0, ASKED, *OPENING)
     assert len(data) == 1 and [c['id'] for c in columns] == ['time', 'mag']
     assert said is no_update
 
@@ -212,9 +253,77 @@ def test_a_fetch_that_matches_nothing_empties_the_table_and_says_so(monkeypatch)
                                  'mag': pd.Series(dtype='float64')})
 
     monkeypatch.setattr(dashboard, 'DataLoader', Loader)
-    data, columns, said = dashboard.update_data_table(1, *OPENING)
+    data, columns, said = dashboard.update_data_table(1, ASKED, *OPENING)
     assert data == [] and [c['id'] for c in columns] == ['time', 'mag']
     assert said[1] == '0 events match'
+
+
+class OneRow:
+    """A DataLoader whose fetch finds one quake."""
+
+    def __init__(self, params):
+        self.params = params
+
+    def query(self):
+        pass
+
+    def preprocess(self):
+        return pd.DataFrame({'time': [pd.Timestamp('2026-11-01', tz='UTC')], 'mag': [5.1]})
+
+
+def test_a_fetch_that_works_takes_back_a_refusal_it_follows(monkeypatch):
+    """Refused, then fixed and fetched: the refusal is no longer true."""
+    monkeypatch.setattr(dashboard, 'DataLoader', OneRow)
+    refused = [H5, "Can't query: Near a point needs a latitude, a longitude and a radius"]
+    data, _, said = dashboard.update_data_table(2, refused, *OPENING)
+    assert len(data) == 1 and said[1] == 'Press Preview Count'
+
+
+def test_a_fetch_that_works_leaves_a_count_it_follows(monkeypatch):
+    """Previewed, then fetched: the count still describes the query."""
+    monkeypatch.setattr(dashboard, 'DataLoader', OneRow)
+    counted = [H5, '3,218 events match - Fetch takes the 5 newest']
+    assert dashboard.update_data_table(1, counted, *OPENING)[2] is no_update
+
+
+def test_only_the_fetch_reads_what_matching_events_shows():
+    from dash._callback import GLOBAL_CALLBACK_LIST
+    [fetch] = [c for c in GLOBAL_CALLBACK_LIST
+               if any(i['id'] == 'load_button' for i in c['inputs'])]
+    assert (fetch['state'][0]['id'], fetch['state'][0]['property']) == ('count_output', 'children')
+
+
+# --- the banner over the card ---------------------------------------------
+
+@pytest.mark.parametrize('sentence, count', [
+    ('3,218 events match - Fetch takes the 5 newest', '3,218'),
+    ('52,013 events match - over the 20,000 limit, narrow your filters or set a limit', '52,013'),
+    ('52,013 events match - Fetch takes the 20,000 newest', '52,013'),
+    ('1 event matches', '1'),
+    ('0 events match', '0'),
+])
+def test_the_banner_shows_the_count_a_sentence_starts_with(sentence, count):
+    """With the table empty; it once joined every digit ('3,2185 matching')."""
+    for shown in (dashboard.count_says(sentence), [H5, sentence]):
+        _, said = dashboard.mirror_status(shown, [], '2026-10-30', '2026-11-30')
+        assert said[0].children == count and said[1] == ' matching'
+
+
+@pytest.mark.parametrize('sentence', [
+    "Can't query: limit must be from 1 to 20000",
+    "Can't query: latitude must be from -90 to 90",
+    "Can't query: maxradiuskm must be more than 0 and at most 20001.6",
+    "Can't query: Near a point needs a latitude, a longitude and a radius",
+    'Press Preview Count',
+])
+def test_a_sentence_that_starts_with_no_count_leaves_the_banner_unasked(sentence):
+    _, said = dashboard.mirror_status([H5, sentence], [], '2026-10-30', '2026-11-30')
+    assert said == 'no query yet'
+
+
+def test_rows_on_the_table_beat_any_sentence():
+    _, said = dashboard.mirror_status([H5, '9 events match'], [{}] * 29, None, None)
+    assert said[0].children == '29' and said[1] == ' loaded'
 
 
 def test_preview_count_says_what_a_fetch_would_take(monkeypatch):

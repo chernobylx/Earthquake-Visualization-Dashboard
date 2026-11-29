@@ -1,7 +1,7 @@
 import os
 
 import dash
-from dash import Dash, Input, Output, State, callback, dcc, html
+from dash import Dash, dcc, html
 
 # JetBrains Mono carries the whole redesign: every size, weight and letter-space
 # in assets/styles.css is picked against it. The stack falls back to the browser's
@@ -46,43 +46,6 @@ app.layout = html.Div([
     build_header(),
     html.Main(dash.page_container, className='page'),
 ], id='layout', className='shell')
-
-
-@callback(
-    Output('header_range', 'children'),
-    Output('header_count', 'children'),
-    Input('count_output', 'children'),
-    Input('data_table', 'data'),
-    State('date_range_picker', 'start_date'),
-    State('date_range_picker', 'end_date'),
-)
-def mirror_status(count_children, rows, start_date, end_date):
-    """Echo the query's date span and event count into the Query card's banner.
-
-    Rows actually downloaded beat a preview count, so a fetch without a preview
-    still reads as loaded rather than "no query yet". Driven off the two outputs
-    rather than the buttons so the banner follows whatever the page already
-    decided to show, including its initial prompt.
-    """
-    span = '—'
-    if start_date and end_date:
-        span = f'{str(start_date)[:10]} → {str(end_date)[:10]}'
-
-    if rows:
-        return span, [html.Span(f'{len(rows):,}', className='count-n'), ' loaded']
-
-    # count_output is [H5('Matching Events'), <text>]; the text is a bare string
-    # before a query has run and a formatted count afterwards.
-    text = ''
-    if isinstance(count_children, list):
-        tail = [c for c in count_children if isinstance(c, str)]
-        text = tail[-1] if tail else ''
-    elif isinstance(count_children, str):
-        text = count_children
-
-    digits = ''.join(c for c in text if c.isdigit() or c == ',')
-    events = [html.Span(digits, className='count-n'), ' matching'] if digits else 'no query yet'
-    return span, events
 
 
 if __name__ == '__main__':
