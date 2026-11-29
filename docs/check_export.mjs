@@ -9,11 +9,12 @@
 // network access; the dashboard need not be running. It fails unless each chart
 // draws, basemap and all, with no warning from Vega or Vega-Lite; the only
 // controls on the page are the map's seven, above the chart, lined up with the
-// map and as wide; the heatmap stands from the map's top to the last
-// histogram's foot; nothing is drawn over the map's legends, a histogram's axis
-// or the heatmap's, and no axis hides a label; the controls that were moved
-// show as they were saved; and the projection and a spin slider still move the
-// map.
+// map and as wide; the map reaches down into the room they leave, to MAP_GAP
+// above the first histogram, the globe grown with it and in its middle; the
+// heatmap stands from the map's top to the last histogram's foot; nothing is
+// drawn over the map's legends, a histogram's axis or the heatmap's, and no
+// axis hides a label; the controls that were moved show as they were saved; and
+// the projection and a spin slider still move the map.
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -35,8 +36,8 @@ const SAVE = `
 import json, sys
 from datetime import datetime, timezone
 import numpy as np, pandas as pd
-from earthquake_dashboard.export import MAP_CONTROLS, export_html, export_spec
-from earthquake_dashboard.spec import chart_rows
+from earthquake_dashboard.export import MAP_CONTROLS, MAP_GAP, export_html, export_spec
+from earthquake_dashboard.spec import chart_rows, spec_from_rows
 n = 600
 rng = np.random.default_rng(1)
 df = pd.DataFrame({
@@ -59,7 +60,12 @@ path, fit = sys.argv[1], json.loads(sys.argv[2])
 spec = export_spec(chart_rows(df), controls, fit)
 open(path, 'w', encoding='utf-8').write(export_html(spec, 'Earthquakes, saved for the check'))
 labels = next(p['value'] for p in spec['config']['params'] if p['name'] == 'VAR_LABEL')
-print(json.dumps({'map': MAP_CONTROLS, 'padding': spec['config']['padding'],
+opens = next(p['value'] for p in spec['config']['params'] if p['name'] == 'DEFAULTS')
+# How far across the dashboard draws an orthographic globe, twice the zoom
+# (the template's zoom param, 100 * 2^zoom_log), and how much taller the map is.
+grow = spec['hconcat'][0]['vconcat'][0]['height'] / spec_from_rows(chart_rows(df), controls, fit)['vconcat'][0]['hconcat'][0]['height']
+globe = {'dashboard': 2 * 100 * 2 ** opens['zoom_log'], 'grow': grow}
+print(json.dumps({'map': MAP_CONTROLS, 'map_gap': MAP_GAP, 'globe': globe, 'padding': spec['config']['padding'],
                   'colour': labels[controls['COLOR_VAR']], 'heat': labels[controls['HEAT_COLOR']],
                   'projection': controls['PROJECTION'], 'spin': controls['rotate0_deg']}))
 `;
@@ -111,21 +117,24 @@ async function check(page, facts, fail) {
   if (controls.some(c => c.home !== 'map')) fail(`a control stands outside the map's box: ${controls.filter(c => c.home !== 'map').map(c => c.name).join(', ')}`);
 
   const box = selector => `(() => { const b = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return { left: b.left, top: b.top, right: b.right, bottom: b.bottom, width: b.width, height: b.height }; })()`;
-  const [panel, chart, map, heat, hist3] = await Promise.all(['#map_controls', '#vis svg', '#vis svg .map_view_group path.background',
-    '#vis svg .heat_view_group path.background', '#vis svg .hist3_view_group path.background'].map(s => browser.evalJs(box(s))));
+  const [panel, chart, map, heat, hist1, hist3] = await Promise.all(['#map_controls', '#vis svg', '#vis svg .map_view_group path.background',
+    '#vis svg .heat_view_group path.background', '#vis svg .hist1_view_group path.background',
+    '#vis svg .hist3_view_group path.background'].map(s => browser.evalJs(box(s))));
   if (!(panel.bottom <= chart.top + 0.5)) fail(`the map's controls reach ${panel.bottom.toFixed(1)} px, below the chart's top at ${chart.top.toFixed(1)}`);
   if (Math.abs(panel.left - map.left) > 1) fail(`the map's controls start at ${panel.left.toFixed(1)} px, the map at ${map.left.toFixed(1)}`);
   if (Math.abs(panel.width - map.width) > 1) fail(`the map's controls are ${panel.width.toFixed(1)} px wide, the map ${map.width.toFixed(1)}`);
+  // The map takes the room its controls have under it on the dashboard.
+  if (Math.abs(hist1.top - map.bottom - facts.map_gap) > 1) fail(`the map's foot stands ${(hist1.top - map.bottom).toFixed(1)} px above the first histogram, not ${facts.map_gap}`);
   if (Math.abs(heat.top - map.top) > 1) fail(`the heatmap's top is at ${heat.top.toFixed(1)} px, the map's at ${map.top.toFixed(1)}`);
   if (Math.abs(heat.bottom - hist3.bottom) > 1) fail(`the heatmap's foot is at ${heat.bottom.toFixed(1)} px, the last histogram's at ${hist3.bottom.toFixed(1)}`);
   if (!(heat.left > map.right)) fail(`the heatmap starts at ${heat.left.toFixed(1)} px, left of the map's edge at ${map.right.toFixed(1)}`);
-  console.log(`  the map's controls ${panel.width.toFixed(0)} x ${panel.height.toFixed(0)} px, above the chart, at the map's left edge; the map ${map.width.toFixed(0)} x ${map.height.toFixed(0)}; the heatmap ${heat.width.toFixed(0)} x ${heat.height.toFixed(0)}, from ${(heat.top - map.top).toFixed(0)} px below the map's top to ${(hist3.bottom - heat.bottom).toFixed(0)} px above the last histogram's foot`);
+  console.log(`  the map's controls ${panel.width.toFixed(0)} x ${panel.height.toFixed(0)} px, above the chart, at the map's left edge; the map ${map.width.toFixed(0)} x ${map.height.toFixed(0)}, its foot ${(hist1.top - map.bottom).toFixed(0)} px above histogram 1; the heatmap ${heat.width.toFixed(0)} x ${heat.height.toFixed(0)}, from ${(heat.top - map.top).toFixed(0)} px below the map's top to ${(hist3.bottom - heat.bottom).toFixed(0)} px above the last histogram's foot`);
 
   // Nothing drawn over anything else, and nothing hidden. The map's legends
-  // stand right of the map and hang below its foot, over the first histogram;
-  // each histogram's axis stands in the gap over the next; the heatmap's axis
-  // stands beside the histograms' right ends. Vega hides an axis label that
-  // would overlap its neighbour.
+  // stand right of the map, from its top down, on some rows past its foot and
+  // beside the first histogram; each histogram's axis stands in the gap over
+  // the next; the heatmap's axis stands beside the histograms' right ends.
+  // Vega hides an axis label that would overlap its neighbour.
   const drawn = await browser.evalJs(`(() => {
     const svg = document.querySelector('#vis svg');
     const box = el => { const b = el.getBoundingClientRect(); return { left: b.left, top: b.top, right: b.right, bottom: b.bottom }; };
@@ -162,7 +171,8 @@ async function check(page, facts, fail) {
   const first = drawn.hists[0];
   const lastLabel = first.texts.filter(t => t.shown).reduce((a, t) => (t.right > a.right ? t : a));
   const legendFoot = drawn.legends.length ? Math.max(...drawn.legends.flatMap(l => l.parts.map(p => p.bottom))) : null;
-  console.log(`  the map's legends end ${legendFoot === null ? 'nowhere' : `${(legendFoot - map.bottom).toFixed(0)} px below its foot, ${(first.plot.top - legendFoot).toFixed(0)} px over histogram 1`}; histogram 1 ends ${side(map.right - first.plot.right)} the map's edge, its last label "${lastLabel.text}" ${side(map.right - lastLabel.right)} it`);
+  const level = d => (d >= 0 ? `${d.toFixed(0)} px above` : `${(-d).toFixed(0)} px below`);
+  console.log(`  the map's legends end ${legendFoot === null ? 'nowhere' : `${level(map.bottom - legendFoot)} its foot, ${(first.plot.top - legendFoot).toFixed(0)} px over histogram 1`}; histogram 1 ends ${side(map.right - first.plot.right)} the map's edge, its last label "${lastLabel.text}" ${side(map.right - lastLabel.right)} it`);
 
   // What was saved shows: the legends' titles name the variables chosen, and
   // the map's controls open where they were left.
@@ -191,6 +201,14 @@ async function check(page, facts, fail) {
   await sleep(1500);
   const globe = await land();
   if (globe === before) fail('choosing the orthographic projection left the map as it was');
+  // The globe in the middle of the map, grown as much as the map has.
+  const sphere = await browser.evalJs(box('#vis svg .water_marks path'));
+  const off = [(sphere.left + sphere.right - map.left - map.right) / 2, (sphere.top + sphere.bottom - map.top - map.bottom) / 2];
+  if (off.some(d => Math.abs(d) > 1)) fail(`the globe's centre stands ${off.map(d => d.toFixed(1)).join(', ')} px from the map's`);
+  const across = facts.globe.dashboard * facts.globe.grow;
+  if (Math.abs(sphere.height - across) > 2 || Math.abs(sphere.width - across) > 2)
+    fail(`the globe is ${sphere.width.toFixed(1)} x ${sphere.height.toFixed(1)} px, not ${across.toFixed(1)} across: ${facts.globe.dashboard.toFixed(1)} on the dashboard, grown ${facts.globe.grow.toFixed(4)} times with the map`);
+  console.log(`  the orthographic globe ${sphere.width.toFixed(1)} x ${sphere.height.toFixed(1)} px, ${(sphere.height / facts.globe.dashboard).toFixed(3)} times the dashboard's ${facts.globe.dashboard.toFixed(1)}, its centre ${off.map(d => d.toFixed(1)).join(', ')} px from the map's`);
   await browser.evalJs(`(() => { const r = document.querySelector('#map_controls input[name="rotate0_deg"]'); r.value = '-90'; r.dispatchEvent(new Event('input', { bubbles: true })); })()`);
   await sleep(1500);
   if ((await land()) === globe) fail('spinning the globe left the map as it was');

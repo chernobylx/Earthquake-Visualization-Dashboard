@@ -5,7 +5,8 @@ The rows travel inside the spec: a page opened from disk cannot read a file
 beside it. The map's controls stay live; every other control is fixed where it
 was when the file was saved. The heatmap becomes a right-hand column as tall as
 the map and the histograms. The page's only styling places the map's controls,
-above the chart and lined up with the map.
+above the chart and lined up with the map, and the map, the world with it, grows
+into the room they have under it on the dashboard.
 """
 import copy
 import json
@@ -20,6 +21,7 @@ from dash import Dash, dcc
 from earthquake_dashboard.export import (
     HIST_GAP,
     MAP_CONTROLS,
+    MAP_GAP,
     SCRIPTS,
     export_download,
     export_filename,
@@ -215,21 +217,52 @@ def test_no_histogram_is_wider_than_the_map():
         assert view(spec, f'hist{n}_view')['width'] == view(dashboard, f'hist{n}_view')['width']
 
 
-def test_the_first_histogram_stands_as_far_below_the_map_as_on_the_dashboard():
-    """The map's legends hang below its foot, 125 px on real rows, and a time
-    histogram's last label reaches up to 32 px past its right end, into the
-    column the legends stand in. On the dashboard the legends hang into the gap
-    over the histograms, which the map's controls share; a saved page keeps
-    that gap, so they hang into it there too, and every histogram is drawn as
-    on the dashboard. The dashboard's rows stand `spacing` apart, top to top:
-    under flush bounds a row of views has no height of its own.
+def test_the_map_takes_the_room_its_controls_have_on_the_dashboard():
+    """On the dashboard the map's controls stand under the map, over the
+    histograms. A saved page has them above the chart, so the map grows down
+    into their room, to MAP_GAP above the first histogram. That histogram
+    stands where it does on the dashboard: the map's legends reach as far
+    down from the map's top as they do there, 523 to 540 px on the real rows
+    measured, and a time histogram's last label reaches up to 32 px past its
+    right end, into the column they stand in. The dashboard's rows stand
+    `spacing` apart, top to top: under flush bounds a row of views has no
+    height of its own.
     """
     fit = {'plots': 844, 'hist': 515}       # a 1440 px window's
     dashboard, spec = spec_from_rows(ROWS, None, fit), export_spec(ROWS, None, fit)
-    left = spec['hconcat'][0]
-    assert left['spacing'] == dashboard['spacing'] - view(dashboard, 'map_view')['height'] == 160
+    left, the_map = spec['hconcat'][0], view(spec, 'map_view')
+    assert the_map['height'] + left['spacing'] == dashboard['spacing']
+    assert left['spacing'] == MAP_GAP
+    assert the_map['height'] > view(dashboard, 'map_view')['height']
     for n in (1, 2, 3):
         assert view(spec, f'hist{n}_view')['layer'] == view(dashboard, f'hist{n}_view')['layer'], n
+
+
+def scale_at(map_view, zoom):
+    """The map's projection scale at a zoom: its expression is arithmetic on
+    the zoom, which Python reads as Vega does."""
+    return eval(map_view['projection']['scale']['expr'], {'__builtins__': {}}, {'zoom': zoom})
+
+
+def test_the_world_grows_with_the_map_and_stands_in_its_middle():
+    """The world fills as much of the taller map as of the dashboard's: its
+    scale grows as the map does, so the Zoom slider reads what it read on the
+    dashboard and draws a world that much larger. And the world stands in the
+    middle of the map.
+    """
+    fit = {'plots': 844, 'hist': 515}
+    dashboard, spec = spec_from_rows(ROWS, None, fit), export_spec(ROWS, None, fit)
+    the_map, on_dashboard = view(spec, 'map_view'), view(dashboard, 'map_view')
+    for zoom in (25, 100, 151.6, 25600):
+        assert scale_at(the_map, zoom) == pytest.approx(
+            scale_at(on_dashboard, zoom) * the_map['height'] / on_dashboard['height']), zoom
+    assert opens(spec)['zoom_log'] == opens(dashboard)['zoom_log']
+    rest = {key: value for key, value in the_map['projection'].items() if key != 'scale'}
+    assert rest == {key: value for key, value in on_dashboard['projection'].items() if key != 'scale'}
+    assert spec['config']['projection']['translate'] == [the_map['width'] // 2, the_map['height'] // 2]
+    # The dashboard's world stays as it was, in the middle of the dashboard's map.
+    assert scale_at(on_dashboard, 100) == 100
+    assert dashboard['config']['projection']['translate'] == [on_dashboard['width'] // 2, on_dashboard['height'] // 2]
 
 
 def test_saving_leaves_the_dashboards_spec_alone():

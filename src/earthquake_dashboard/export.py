@@ -10,8 +10,12 @@ draws what the dashboard showed. Then:
   as drawn.
 - The heatmap stands beside the map and the three histograms, as tall as they are
   together: on the dashboard the room under it holds controls the page has not.
-  The first histogram stands as far below the map as on the dashboard, room for
-  the map's legends to hang into, and no histogram is wider than the map.
+  The first histogram stands where it does on the dashboard, clear of the map's
+  legends, and no histogram is wider than the map.
+- The map's controls stand above the chart, so the map grows down into the room
+  they have under it on the dashboard, and the world grows with it, in its
+  middle: the Zoom slider reads what it read there and draws the world as much
+  larger as the map is taller.
 - The rows stay inline in the spec. A page opened from disk cannot read a file
   beside it: Chrome refuses the request, and the chart draws empty.
 
@@ -51,6 +55,12 @@ RULES = frozenset(rule for _, _, rule in HISTOGRAMS)
 # histogram's axis, labels and title, under its bars: on the dashboard, where Vega
 # measures it, the catalogue's histograms stand 59 px apart.
 HIST_GAP = 60
+
+# px between the map's foot and the first histogram: as far as one histogram's
+# axis texts end above the next histogram, measured in a browser (HIST_GAP less
+# 33 px of labels and title), so the map stands as close to the histograms as
+# they stand to each other.
+MAP_GAP = 27
 
 # The map's controls: the dashboard's two rows, projection over zoom, then spin
 # over its minutes and roll, and tilt over its minutes. Each control a label over
@@ -126,22 +136,32 @@ def export_spec(rows: list[dict], controls: dict | None = None, plot_width: dict
     top_row, hists = spec.pop('vconcat')
     the_map, heat = top_row['hconcat']
     column = hists['vconcat']
-    # The map's legends stand 18 px right of it and hang below its foot, 125 px
-    # on real rows, and a time histogram's last label, centred on its right end,
-    # reaches up to 32 px past it, into the legends' column. On the dashboard
-    # the legends hang into the gap over the histograms, where the rows stand
-    # `spacing` apart, top to top, the top row having no height of its own
-    # under flush bounds. The first histogram stands as far below the map here.
-    below_map = spec['spacing'] - the_map['height']
+    # The first histogram stands where it does on the dashboard, `spacing` below
+    # the map's top: the rows stand that far apart, top to top, the top row
+    # having no height of its own under flush bounds. The map's legends stand
+    # 18 px right of the map and reach as far down from its top as they do
+    # there, 523 to 540 px on the real rows measured, and a time histogram's
+    # last label, centred on its right end, reaches up to 32 px past it, into
+    # the legends' column. On the dashboard the map's controls stand under the
+    # map; here they stand above the chart, so the map grows down into their
+    # room.
+    hist_top, on_dashboard = spec['spacing'], the_map['height']
+    the_map['height'] = hist_top - MAP_GAP
+    # The world grows with the map, filling as much of it as of the
+    # dashboard's: the Zoom slider reads what it read there and draws the world
+    # that much larger. It stands in the middle of the map; the config centres
+    # the projection on the dashboard's.
+    scale = the_map['projection']['scale']
+    scale['expr'] = f"({scale['expr']}) * {the_map['height']} / {on_dashboard}"
+    spec['config']['projection']['translate'][1] = the_map['height'] // 2
     # And no histogram is wider than the map: the heatmap's axis stands 200 px
     # past the map's edge, and at the dashboard's widest a histogram's last label
     # was drawn into it ("Aug 05 03:50" over "100", with felt reports up it).
     for hist in column:
         hist['width'] = min(hist['width'], the_map['width'])
     hists.update(bounds='flush', spacing=HIST_GAP)
-    heat['height'] = (the_map['height'] + below_map
-                      + sum(h['height'] for h in column) + HIST_GAP * (len(column) - 1))
-    left = {'description': 'Map over the histograms', 'bounds': 'flush', 'spacing': below_map,
+    heat['height'] = hist_top + sum(h['height'] for h in column) + HIST_GAP * (len(column) - 1)
+    left = {'description': 'Map over the histograms', 'bounds': 'flush', 'spacing': MAP_GAP,
             'resolve': copy.deepcopy(spec['resolve']), 'vconcat': [the_map, hists]}
     # The column has no width of its own, so under flush bounds the heatmap stands
     # this far from the chart's left edge: past the map and its legends, as on the

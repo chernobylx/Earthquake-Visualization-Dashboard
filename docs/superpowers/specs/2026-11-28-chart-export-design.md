@@ -79,16 +79,32 @@ stay in the spec.
   - *Histograms under the legends.* The map's legends stand 18 px right of the map and hang
     up to about 125 px below its foot. On the dashboard they hang into the gap over the
     histograms, 160 px; here the first histogram stood 60 px below the map, and from a
-    window of about 1500 px up it was wider than the map and hid the legends' last
-    entries. The first histogram now stands as far below the map as on the dashboard. A
-    time histogram's last label, centred on its right end, reaches up to 32 px past it
-    ("Nov 28 20:15"), into the legends' column, so keeping the histograms narrower than
+    window of about 1500 px up it was wider than the map and hid the legends' last entries.
+    The first histogram now stands where it does on the dashboard, 560 px below the map's
+    top. A time histogram's last label, centred on its right end, reaches up to 32 px past
+    it ("Nov 28 20:15"), into the legends' column, so keeping the histograms narrower than
     the map would not have been enough. Flushing the end labels inside the plot was tried
     and dropped: Vega then hid every other label of a 515 px histogram, the end time among
     them. A histogram is also no wider than the map, since the heatmap's axis stands 200 px
     past the map's edge: at the dashboard's widest, with four days of quakes and felt
     reports up the heatmap, histogram 1's last label was drawn 6 px into the heatmap's
     "100".
+
+- **The map fills the room its controls leave** (2026-11-29). Jonathan, on a saved page:
+  "With the map controls above the chart, the map should be taller to fill the empty
+  space." On the dashboard the controls stand under the map, over the histograms; a saved
+  page has them above the chart, and the room under its map stood empty. The map now grows
+  down into it, to `MAP_GAP`, 27 px, above the first histogram: as far as one histogram's
+  axis texts end above the next. The first histogram, the heatmap and the page's height
+  stay as they were. The config centres the projection on the dashboard's 400 px map, so
+  the saved page moves that centre to the middle of the taller map; without the move the
+  world stayed where it was and the new room stood empty under it. Drawn at the
+  dashboard's scale, a globe then only sat in the middle of more room. Shown both,
+  Jonathan chose to grow it: the saved map's scale is the dashboard's times 533 / 400, so
+  the world fills as much of the taller map as of the dashboard's, and the Zoom slider
+  reads what it read there and draws the world a third larger. Opening the slider 0.41
+  higher instead would have kept what a reading means, but shown a number the dashboard
+  never did.
 
 ## Left to the builder
 
