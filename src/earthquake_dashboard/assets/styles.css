@@ -411,6 +411,16 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
     font-size: 12px;
     cursor: pointer;
 }
+/* Dash 4 draws each option as a <label>, which the tiles' small capital labels
+   (.widget label, .field-grid label) would otherwise style: 10 px, upper case,
+   spaced, with a margin. */
+.widget .dash-options-list-option {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 400;
+    letter-spacing: normal;
+    text-transform: none;
+}
 .dash-options-list-option:hover, .dash-dropdown-option:hover {
     background: #2a2239 !important;
 }

@@ -286,8 +286,8 @@ def build_longitude_range():
 # blank field, a dropdown on Any (cleared to None), the whole intensity range.
 # A tile is a heading over a .field-grid of small labels and their fields.
 
-def field(label, control):
-    return [html.Label(label, htmlFor=control.id), control]
+def field(label, control, title=None):
+    return [html.Label(label, htmlFor=control.id, title=title), control]
 
 
 def number_input(id_, placeholder):
@@ -325,8 +325,11 @@ def build_felt_alerts():
                       'value': level} for level in ALERT_LEVELS]
     return [
         html.H5('Felt and alerts',
-            title='PAGER alert level, Did You Feel It? reports and the intensity they '
-                  'add up to. Each keeps only quakes that have them.'),
+            title='A PAGER alert level, a number of Did You Feel It? reports, and the '
+                  'strongest shaking those reports describe (CDI). Each keeps only quakes '
+                  'USGS has rated that way. The table shows a blank alert as green and a '
+                  'blank intensity as 0, so "Green or above" leaves out quakes it shows '
+                  'as green.'),
         html.Div([*field('Alert', choice('alert_dropdown', alert_options)),
                   *field('Felt by', number_input('felt_input', 'min reports'))],
                  className='field-grid'),
@@ -335,7 +338,7 @@ def build_felt_alerts():
             min=CDI_RANGE[0], max=CDI_RANGE[1], step=0.5, value=list(CDI_RANGE), marks=None,
             tooltip={'placement': 'bottom', 'always_visible': True, 'template': 'CDI {value}'},
             id='cdi_range_slider', className='slider'),
-        html.Div('Each keeps only quakes that have them.', className='widget-help'),
+        html.Div('Each keeps only quakes USGS has rated.', className='widget-help'),
     ]
 
 
@@ -343,14 +346,17 @@ def build_event_kind():
     return [
         html.H5('Event',
             title='What kind of event, whether a seismologist has reviewed it, which '
-                  'network located it, and what USGS has published for it.'),
+                  "network's own solution to show, and what USGS has published for it."),
         html.Div([
             *field('Type', choice('eventtype_dropdown', list(EVENT_TYPES))),
             *field('Review', choice('review_dropdown',
                 [{'label': status.title(), 'value': status} for status in REVIEW_STATUSES])),
             *field('Network', choice('catalog_dropdown',
                 [{'label': f'{name} ({code})', 'value': code} for code, name in CATALOGS.items()],
-                searchable=True)),
+                searchable=True),
+                title="That network's own solution for each quake: its magnitude, place and "
+                      'id, which can differ from those shown under Any, and can let in '
+                      'quakes Any leaves out.'),
             *field('Product', choice('product_dropdown',
                 [{'label': name, 'value': code} for code, name in PRODUCT_TYPES.items()])),
         ], className='field-grid'),
@@ -365,7 +371,9 @@ def build_results():
             *field('Order', choice('order_dropdown',
                 [{'label': label, 'value': order} for order, label in ORDERS.items()],
                 value='time', clearable=False)),
-            *field('Limit', number_input('limit_input', f'all, to {LIMIT_CAP:,}')),
+            *field('Limit', number_input('limit_input', 'every match'),
+                   title=f'Blank takes every match, and a fetch of more than {LIMIT_CAP:,} '
+                         'is refused. A limit takes the first that many in this order.'),
         ], className='field-grid'),
         html.Div('A limit takes the first that many in this order, however many match.',
                  className='widget-help'),
@@ -379,7 +387,8 @@ def build_loader_buttons():
     widget.append(html.Button('Preview Count', id='count_button', className='button', n_clicks=0,
         title='Asks USGS how many events match. Downloads nothing.'))
     widget.append(html.Button('Fetch Data', id='load_button', className='button', n_clicks=0,
-        title='Downloads the matching events, up to the 20,000 record limit.'))
+        title=f'Downloads the matching events. With no limit, more than {LIMIT_CAP:,} '
+              'are refused.'))
     widget.append(html.Button('Clear Table', id='clear_button', className='button', n_clicks=0,
         title='Empties the table and resets the count.'))
 

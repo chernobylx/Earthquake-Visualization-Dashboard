@@ -19,8 +19,10 @@ The dashboard and the notebook each build their own controls and call those.
 - Off means not sent: with every new control off, the request equals today's request.
 - Allowed values, verbatim from the API: alert levels `green`, `yellow`, `orange`, `red`;
   review statuses `automatic`, `reviewed`; orders `time`, `time-asc`, `magnitude`,
-  `magnitude-asc`; `limit` 1 to 20000; `minfelt` at least 1; CDI 0 to 12; circle latitude
-  -90 to 90, longitude -180 to 180, radius above 0 and at most 20001.6 km.
+  `magnitude-asc`; `limit` 1 to 20000; CDI 0 to 12; circle latitude -90 to 90, longitude
+  -180 to 180, radius at most 20001.6 km. This app's own, stricter: `minfelt` at least 1
+  (the API takes 0), the radius above 0 (the API takes 0), and `mincdi` no more than
+  `maxcdi`.
 - Lists offered: event types `earthquake`, `quarry blast`, `explosion`, `ice quake`,
   `mining explosion`, `other event`, `landslide`; networks `us ak ci nc hv uw nn uu mb nm
   se pr ok tx av pt at`; products `shakemap dyfi losspager moment-tensor focal-mechanism

@@ -24,10 +24,12 @@ limit, an offset and a sort order, but no control sets them. The API
 
 ## Non-goals
 
-- Parameters that do not change which quakes reach the table: output formats and their
-  options (`format`, `callback`, `jsonerror`, `kmlanimated`, `kmlcolorby`), `nodata`,
-  `offset`, `includeallorigins`, `includeallmagnitudes`, `includearrivals`,
-  `includedeleted`, `includesuperseded`.
+- Output formats and their options (`format`, `callback`, `jsonerror`, `kmlanimated`,
+  `kmlcolorby`), `nodata`, and what a response carries for each event
+  (`includeallorigins`, `includeallmagnitudes`, `includearrivals`, `includesuperseded`).
+- Paging and the catalogue's own housekeeping, which do change which quakes come back
+  but answer no reader's question: `offset` skips the first matches, and
+  `includedeleted` brings in events the catalogue has deleted.
 - Single-event lookups: `eventid`, `productcode`.
 - New columns in the table.
 
@@ -56,11 +58,22 @@ limit, an offset and a sort order, but no control sets them. The API
   -180 to 180, none with -180 to -170, where the other 80 are). So a box that spans the
   whole world, which leaves nothing out, is not sent with a circle, and the circle reaches
   across the line while the longitude slider spans the whole world.
-- **The lists** come from the API's `application.json`, cut to the values seen in the year
-  to 2026-11-30: 7 event types with 10 or more events (earthquake 139,545 to landslide 11;
-  types with 2 or fewer left out), the 17 networks with events (`ld` had none), and 8
-  product types a reader would ask for. The raw lists hold duplicates (`quarry blast`,
-  `quarry_blast`) and internal names, so they are not offered as they come.
+- **The lists** come from the API's `application.json`, each by its own rule: the 7 event
+  types with 10 or more events in the year to 2026-11-30 (earthquake 139,545 to landslide
+  11; types with 2 or fewer left out); 17 networks, USGS's own, the regional networks and
+  the two tsunami warning centres, each with events that year (`ld` had none; the rest,
+  ShakeAlert's `ew` among them with 66, are left out); and 8 product types a reader would
+  ask for. The raw lists hold duplicates (`quarry blast`, `quarry_blast`) and internal
+  names, so they are not offered as they come.
+- **A network** does not narrow the preferred solutions to one network's: `catalog`
+  returns that network's own, with its magnitude, place and id. As reviewed: the Peru
+  quake listed as M6.7 (`us6000ucfm`) comes back from `pt` as M6.9 (`pt26325050`), about
+  40 km away, and so passes a 6.8 minimum the preferred solution does not. The panels
+  say so on hover; the README says so in full.
+- **Alert and intensity against the table.** The table fills a blank alert in as green
+  and a blank intensity as 0, so "Green or above" leaves out quakes the table shows as
+  green, and an intensity range from 0 quakes it shows at 0. The tile's hover text says
+  so.
 - **The limit.** Blank: every match, and a fetch over 20,000 is refused, as today. Set: the
   first that many in the chosen order, even when more match; Preview Count says how many
   match and which the fetch will take. The order also sets the table's first order.

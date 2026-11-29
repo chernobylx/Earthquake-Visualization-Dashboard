@@ -14,15 +14,15 @@ dash.register_page(__name__, path='/', name='Quick start')
 STEPS = [
     ('01', 'Set the query',
      'Date, magnitude, significance, depth and a lat/lon box. Then, if you want them: '
-     'a point and radius, PAGER alert, felt reports, event type, review status, '
-     'network, product, order and a limit, each off until set. Defaults cover the past '
-     '30 days.'),
+     'a point and radius, PAGER alert, felt reports, felt intensity, event type, review '
+     'status, network and product, each off until set, and the order and a limit. '
+     'Defaults cover the past 30 days.'),
     ('02', 'Preview count',
      'Asks USGS how many events match and downloads nothing.'),
     ('03', 'Fetch data',
-     'Pulls the matching records into the table, up to 20,000 per request, and draws '
-     'the linked views from them. The dashboard opens with the default query already '
-     'fetched.'),
+     'Pulls the matching records into the table and draws the linked views from them. '
+     'With no limit, more than 20,000 are refused. The dashboard opens with the default '
+     'query already fetched.'),
     ('04', 'Filter the table',
      'Type into the table’s filter row and the chart redraws from the narrowed rows, '
      'not the full download.'),

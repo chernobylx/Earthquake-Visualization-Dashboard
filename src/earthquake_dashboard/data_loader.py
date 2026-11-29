@@ -164,10 +164,13 @@ def add_significance_parts(df: pd.DataFrame) -> pd.DataFrame:
 
 
 # What the query panels offer beyond the date range and the five min/max pairs.
-# The values are the API's own (https://earthquake.usgs.gov/fdsnws/event/1/). The
-# lists are cut from its application.json to what had events in the year to
-# 2026-11-30: as they come they hold duplicates ('quarry blast', 'quarry_blast')
-# and internal names. See docs/superpowers/specs/2026-11-29-query-composer-filters-design.md.
+# The values are the API's own (https://earthquake.usgs.gov/fdsnws/event/1/), from
+# its application.json, whose lists hold duplicates ('quarry blast',
+# 'quarry_blast') and internal names. Event types: those with 10 or more events
+# in the year to 2026-11-30. Networks: USGS's own, the regional networks and the
+# two tsunami warning centres, each with events in that year; the rest, such as
+# ShakeAlert's 'ew' (66 that year), are left out. Products: eight a reader would
+# ask for. See docs/superpowers/specs/2026-11-29-query-composer-filters-design.md.
 ALERT_LEVELS = ('green', 'yellow', 'orange', 'red')
 REVIEW_STATUSES = ('reviewed', 'automatic')
 ORDERS = {'time': 'Newest first', 'time-asc': 'Oldest first',
@@ -178,6 +181,10 @@ LIMIT_CAP = 20000
 RADIUS_KM_MAX = 20001.6
 EVENT_TYPES = ('earthquake', 'quarry blast', 'explosion', 'ice quake',
                'mining explosion', 'other event', 'landslide')
+# A catalog does not narrow the preferred solutions to one network's: it returns
+# that network's own, with its magnitude, place and id. The Peru quake USGS
+# lists as M6.7 (us6000ucfm) comes back from 'pt' as M6.9 (pt26325050), about
+# 40 km away, so it passes a 6.8 minimum that the preferred solution does not.
 CATALOGS = {
     'us': 'USGS, worldwide', 'ak': 'Alaska', 'ci': 'Southern California',
     'nc': 'Northern California', 'hv': 'Hawaii', 'uw': 'Pacific Northwest',
@@ -244,7 +251,7 @@ class RequestParams:
     maxsig: Optional[int] = None
 
     #Each filter below keeps only events that carry its data: a quake with no
-    #felt reports fails mincdi=0, and one with no PAGER alert fails any level.
+    #DYFI intensity fails mincdi=0, and one with no PAGER alert fails any level.
     #None is not sent (requests leaves it out of the query string).
     minalertlevel: Optional[str] = None #one of ALERT_LEVELS, or higher
     minfelt: Optional[int] = None #at least this many DYFI responses, from 1
@@ -350,8 +357,8 @@ def composer_filters(near=(None, None, None), alert=None, felt=None, cdi=None,
 
     Each control is off, and sends nothing, while it is blank (None, '' or
     spaces); felt reports are off at 0 too, and the intensity range at the
-    whole of CDI_RANGE, since even the whole range keeps only quakes with felt
-    reports. `near` is (latitude, longitude, radius in km): all three or none,
+    whole of CDI_RANGE, since even the whole range keeps only quakes with a DYFI
+    intensity. `near` is (latitude, longitude, radius in km): all three or none,
     a half-filled circle is refused rather than dropped, which would search the
     whole world. Numbers may arrive as text, as an input hands them over.
     """
@@ -444,10 +451,9 @@ class DataLoader:
         #performs a get request using count_url and params
         #returns the number of records that would be returned in a query
         try:
-            #the count endpoint honours 'limit', so sending it makes the count
-            #saturate at the cap and report 20000 for any larger window. Drop it
-            #here: without an honest count the query() guard below can never fire
-            #and an oversized query is silently truncated instead of refused.
+            #The count endpoint honours 'limit': sent one, it counts no further.
+            #Preview Count needs every match ("52,013 events match - Fetch takes
+            #the 500 largest"), so the count leaves the limit out.
             count_params = {k: v for k, v in self.params.sent().items() if k != 'limit'}
             text = fetch(self.count_url, count_params)
         except Exception as e:
@@ -459,7 +465,7 @@ class DataLoader:
     def query(self)->gpd.GeoDataFrame:
         #With no limit every match is asked for, so more than LIMIT_CAP is
         #refused here, saying how many match, rather than cut short at the
-        #newest LIMIT_CAP. With a limit the API takes the first that many in
+        #first LIMIT_CAP in `orderby`'s order. With a limit the API takes the first that many in
         #`orderby`'s order however many match, so there is nothing to count.
         if self.params.limit is None:
             count = self.count()

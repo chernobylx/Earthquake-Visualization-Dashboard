@@ -88,11 +88,16 @@ steps; click **Launch dashboard →**, or **Dashboard** in the rail on the left,
      spans the whole world; with a narrower box, USGS keeps only the circle's own side of
      the line.
    - **Felt and alerts**: a PAGER alert level or above, a minimum number of *Did You Feel
-     It?* reports, and the intensity they add up to. Each keeps only quakes that have
-     that data, so on its whole range the intensity slider sends nothing.
+     It?* reports, and a range for the strongest shaking those reports describe (CDI).
+     Each keeps only quakes USGS has rated that way, so on its whole range the intensity
+     slider sends nothing. The table shows a blank alert as green and a blank intensity
+     as 0, so "Green or above" leaves out quakes the table shows as green.
    - **Event**: the event type (earthquake, quarry blast, explosion and four more), whether
-     a seismologist has reviewed it, the network that located it, and a product USGS has
-     published for it, such as a ShakeMap.
+     a seismologist has reviewed it, a network, and a product USGS has published for it,
+     such as a ShakeMap. A network brings its own solution for each quake: its
+     magnitude, place and id, which can differ from those shown under Any. A quake USGS
+     lists as M6.7 came back from the Pacific Tsunami Warning Center as M6.9, so a
+     network can also let in quakes that Any leaves out.
    - **Results**: the order, and a limit. With a limit, a fetch takes the first that many in
      that order however many match: the 500 largest, say.
 2. Click **Preview Count** to see how many events match, without downloading them. A
@@ -280,8 +285,8 @@ separate significance record. Such a score is below its own alert part, so `dyfi
 is held at 0 and not left far below it.
 
 A single request is capped at 20,000 records by the API. With no limit set, a fetch
-counts first and refuses more than that, rather than keep the newest 20,000; with a
-limit, it takes that many in the order chosen.
+counts first and refuses more than that, rather than keep the first 20,000 in the
+order chosen; with a limit, it takes that many in that order.
 
 ## Known limitations
 

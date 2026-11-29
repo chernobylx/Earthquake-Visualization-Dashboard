@@ -51,7 +51,9 @@ def test_a_default_request_sends_none_of_the_new_filters():
     ({'maxcdi': 12.5}, 'maxcdi'),
     ({'mincdi': 6, 'maxcdi': 3}, 'mincdi'),
     ({'latitude': 91, 'longitude': 0, 'maxradiuskm': 100}, 'latitude'),
+    ({'latitude': -91, 'longitude': 0, 'maxradiuskm': 100}, 'latitude'),
     ({'latitude': 0, 'longitude': 181, 'maxradiuskm': 100}, 'longitude'),
+    ({'latitude': 0, 'longitude': -181, 'maxradiuskm': 100}, 'longitude'),
     ({'latitude': 0, 'longitude': 0, 'maxradiuskm': 0}, 'maxradiuskm'),
     ({'latitude': 0, 'longitude': 0, 'maxradiuskm': 20002}, 'maxradiuskm'),
     ({'latitude': 0, 'longitude': 0, 'maxradius': 181}, 'maxradius'),
@@ -60,7 +62,10 @@ def test_a_default_request_sends_none_of_the_new_filters():
     ({'maxradiuskm': 100}, 'circle'),
     ({'latitude': 0, 'longitude': 0, 'maxradiuskm': 10, 'maxradius': 1}, 'maxradius'),
 ])
-def test_a_value_the_api_would_refuse_is_refused_first(kwargs, named):
+def test_a_value_the_api_or_this_app_refuses_is_refused_before_sending(kwargs, named):
+    """Most are the API's own rules. Three are this app's, though the API
+    takes them: minfelt 0 (the panels' felt 0 is off), an intensity range
+    upside down and a radius of 0, which match nothing."""
     with pytest.raises(InvalidParamError, match=named):
         RequestParams(**kwargs).validate()
 
@@ -72,6 +77,7 @@ def test_a_value_the_api_would_refuse_is_refused_first(kwargs, named):
     {'limit': 1}, {'limit': LIMIT_CAP}, {'minfelt': 1},
     {'mincdi': CDI_RANGE[0], 'maxcdi': CDI_RANGE[1]}, {'mincdi': 4, 'maxcdi': 4},
     {'latitude': -90, 'longitude': 180, 'maxradiuskm': 20001.6},
+    {'latitude': 90, 'longitude': -180, 'maxradiuskm': 1},
     {'latitude': 35.7, 'longitude': 139.7, 'maxradius': 5},
     {'eventtype': 'quarry blast'}, {'catalog': 'ak'}, {'producttype': 'shakemap'},
 ])
@@ -80,8 +86,8 @@ def test_every_value_the_api_takes_passes(kwargs):
 
 
 def test_the_lists_offered_are_those_seen_in_use():
-    """Cut from the API's application.json to what had events in the year to
-    2026-11-30; see the design."""
+    """From the API's application.json, by the rules written beside them in
+    data_loader; see the design."""
     assert ALERT_LEVELS == ('green', 'yellow', 'orange', 'red')
     assert REVIEW_STATUSES == ('reviewed', 'automatic')
     assert list(ORDERS) == ['time', 'time-asc', 'magnitude', 'magnitude-asc']
@@ -119,8 +125,8 @@ def test_a_half_filled_circle_is_refused_not_sent_as_the_world(near):
 
 
 def test_the_intensity_range_is_sent_once_it_is_narrowed():
-    """Even the whole range keeps only quakes with felt reports: one week's 494
-    quakes became 64. So the whole range sends nothing."""
+    """Even the whole range keeps only quakes with a DYFI intensity: one week's
+    494 quakes became 64. So the whole range sends nothing."""
     assert composer_filters(cdi=list(CDI_RANGE)) == {}
     assert composer_filters(cdi=[0.0, 12.0]) == {}
     assert composer_filters(cdi=(2, 12)) == {'mincdi': 2.0, 'maxcdi': 12.0}
@@ -180,6 +186,8 @@ def test_the_count_says_what_a_fetch_would_take():
     assert describe_count(52013, RequestParams(limit=20000, orderby='time-asc')) == (
         '52,013 events match - Fetch takes the 20,000 oldest')
     assert describe_count(400, RequestParams(limit=500, orderby='magnitude')) == '400 events match'
+    # As many as one request returns is not over the cap.
+    assert describe_count(LIMIT_CAP, RequestParams()) == '20,000 events match'
 
 
 # --- a circle across the date line ------------------------------------------
@@ -259,6 +267,12 @@ def test_with_no_limit_a_fetch_over_the_cap_is_refused_and_says_why(usgs):
     assert [method for method, _ in fake.calls] == ['count']
 
 
+def test_with_no_limit_exactly_the_cap_is_fetched(usgs):
+    fake = usgs(LIMIT_CAP)
+    DataLoader(RequestParams()).query()
+    assert [method for method, _ in fake.calls] == ['count', 'query']
+
+
 def test_with_no_limit_a_fetch_asks_for_every_match_up_to_the_cap(usgs):
     fake = usgs(6)
     DataLoader(RequestParams()).query()
@@ -327,7 +341,7 @@ def usgs_reachable() -> bool:
 
 
 # The catalogue is revised over time, so these assert what every event returned
-# must be, and that some came back, never how many.
+# must be and that some came back, never how many the catalogue holds.
 needs_usgs = pytest.mark.skipif(not usgs_reachable(), reason='USGS API unreachable')
 MONTH = {'starttime': '2026-10-01 00:00:00', 'endtime': '2026-11-01 00:00:00'}
 

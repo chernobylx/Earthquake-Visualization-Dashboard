@@ -119,6 +119,22 @@ def test_a_fraction_of_a_report_or_a_limit_says_why_it_cannot_query(monkeypatch)
         assert dashboard.update_data_table(1, ASKED, *controls)[2][1] == said
 
 
+@pytest.mark.parametrize('near, felt, limit, said', [
+    ((91, 0, 100), None, None, 'latitude must be from -90 to 90'),
+    ((0, -181, 100), None, None, 'longitude must be from -180 to 180'),
+    ((0, 0, -5), None, None, 'maxradiuskm must be more than 0'),
+    ((None, None, None), -5, None, 'minfelt must be at least 1'),
+    ((None, None, None), None, 0, 'limit must be from 1 to 20000'),
+])
+def test_preview_count_and_fetch_say_why_usgs_would_refuse(monkeypatch, near, felt, limit, said):
+    """Refused by RequestParams.validate(), after composer_filters() let them
+    through, and before any request."""
+    monkeypatch.setattr(dashboard, 'DataLoader', NoRequest)
+    controls = with_new(*near, None, felt, [0, 12], None, None, None, None, 'time', limit)
+    assert dashboard.count_earthquakes(1, *controls)[1].startswith(f"Can't query: {said}")
+    assert dashboard.update_data_table(1, ASKED, *controls)[2][1].startswith(f"Can't query: {said}")
+
+
 def test_each_list_offers_the_apis_own_values():
     assert offered('alert_dropdown') == list(ALERT_LEVELS)
     assert offered('eventtype_dropdown') == list(EVENT_TYPES)

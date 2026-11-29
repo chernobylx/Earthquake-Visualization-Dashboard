@@ -355,7 +355,7 @@ def _(
             longitude,
             mo.md("**Near a point.** Blank searches the box alone."),
             mo.hstack([near_latitude, near_longitude, near_radius], justify="start", gap=1, wrap=True),
-            mo.md("**Felt and alerts.** Each keeps only quakes that have them."),
+            mo.md("**Felt and alerts.** Each keeps only quakes USGS has rated."),
             mo.hstack([alert, felt], justify="start", gap=1, wrap=True),
             cdi,
             mo.md("**Event.**"),
