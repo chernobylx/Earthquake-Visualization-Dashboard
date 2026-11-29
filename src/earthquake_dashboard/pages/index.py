@@ -45,7 +45,8 @@ GROUPS = [
     ('The views', [
         ('Map', 'Pick what sets each point’s size, colour, opacity, shape and fill, how '
                 'much contrast each gets, and how small or faint a point may be; a '
-                'point outside a brush turns grey and fades by half'),
+                'point outside a brush turns grey and fades to the Filtered opacity, '
+                'a half until you move it and gone at 0'),
         ('Histograms', 'Three, each over a variable you pick with its own bin '
                        'count, which the Freedman–Diaconis rule sets until you '
                        'move it; they open on time, magnitude and depth. Grey bars '

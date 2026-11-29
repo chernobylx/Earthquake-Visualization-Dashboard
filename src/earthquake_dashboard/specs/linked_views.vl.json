@@ -35,7 +35,7 @@
       {"name": "DEFAULTS", "value": {
         "PROJECTION": "orthographic", "zoom_log": 0.6, "rotate0_deg": 0, "rotate0_min": 0, "rotate1_deg": 0, "rotate1_min": 0, "rotate2_deg": 0,
         "CANVAS": "#09070e", "BORDER": "#b58ce8", "GRATICULE": "#4c78a8", "WATER_H": 240, "WATER_S": 30, "WATER_L": 13, "LAND_H": 262, "LAND_S": 24, "LAND_L": 24, "COLOR_SCHEME": "turbo",
-        "SIZE_VAR": "mag", "SIZE_EXP_LOG": 0, "SIZE_EXP_OFF": false, "SIZE_MIN": 0.3, "COLOR_VAR": "mmi", "COLOR_EXP_LOG": 0, "COLOR_EXP_OFF": false, "COLOR_MIN": 0.2, "OPACITY_VAR": "cdi", "OPACITY_EXP_LOG": 0, "OPACITY_EXP_OFF": false, "OPACITY_MIN": 0.01, "SHAPE_VAR": "alert", "FILL_VAR": "sig",
+        "SIZE_VAR": "mag", "SIZE_EXP_LOG": 0, "SIZE_EXP_OFF": false, "SIZE_MIN": 0.3, "COLOR_VAR": "mmi", "COLOR_EXP_LOG": 0, "COLOR_EXP_OFF": false, "COLOR_MIN": 0.2, "OPACITY_VAR": "cdi", "OPACITY_EXP_LOG": 0, "OPACITY_EXP_OFF": false, "OPACITY_MIN": 0.01, "SHAPE_VAR": "alert", "FILL_VAR": "sig", "FILTERED_OPACITY": 0.5,
         "HIST1": "time", "hist1_bins": 32, "LOG_COUNTS": true,
         "HIST2": "mag", "hist2_bins": 10,
         "HIST3": "depth", "hist3_bins": 10,
@@ -258,6 +258,11 @@
         "options": ["always", "none", "tsunami", "is_sig", "mag", "depth", "sig", "cdi", "felt", "mmi", "mag_sig", "pager_sig", "dyfi_sig"],
         "labels": ["Always", "None", "Tsunami", "Significant", "Magnitude", "Depth", "Significance", "CDI", "Felt reports", "MMI", "Mag sig", "Pager sig", "DYFI sig"]
       }
+    },
+    {
+      "name": "FILTERED_OPACITY",
+      "expr": "DEFAULTS.FILTERED_OPACITY",
+      "bind": {"input": "range", "name": "Filtered opacity", "min": 0, "max": 1, "step": 0.05, "element": "#point_controls"}
     },
     {
       "name": "HIST1",
@@ -743,7 +748,7 @@
                     },
                     "value": {"expr": "datum.fill_level"}
                   },
-                  "value": {"expr": "datum.fill_level / 2"}
+                  "value": {"expr": "datum.fill_level * FILTERED_OPACITY"}
                 },
                 "strokeOpacity": {
                   "condition": {
@@ -757,7 +762,7 @@
                     },
                     "value": {"expr": "datum.outline_level"}
                   },
-                  "value": {"expr": "datum.outline_level / 2"}
+                  "value": {"expr": "datum.outline_level * FILTERED_OPACITY"}
                 },
                 "shape": {
                   "field": "shape_value",

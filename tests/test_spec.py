@@ -294,7 +294,7 @@ def test_a_built_spec_opens_its_controls_through_the_same_table():
     opens = constants_of(spec)['DEFAULTS']
     assert (opens['PROJECTION'], opens['SIZE_EXP_OFF'], opens['COLOR_MIN']) == ('mercator', True, 0)
     bound = [param for param in spec['params'] if 'bind' in param]
-    assert len(bound) == len(opens) == 48
+    assert len(bound) == len(opens) == 49
     for param in bound:
         assert param['expr'] == f"DEFAULTS.{param['name']}", param['name']
         assert param['value'] == opens[param['name']], param['name']
@@ -1092,14 +1092,15 @@ def test_a_picker_chooses_how_much_of_each_point_is_filled():
     for key in ('test', 'field', 'type', 'scale'):
         assert outline['condition'][key] == colour['condition'][key], key
     assert outline['condition']['legend'] is None
-    # Inside every brush at its own level, outside one at half of it.
+    # Inside every brush at its own level, outside one at the filtered opacity
+    # of it.
     brushed = {'and': [{'param': b} for b in BRUSHES]}
     assert enc['fillOpacity'] == {
         'condition': {'test': brushed, 'value': {'expr': 'datum.fill_level'}},
-        'value': {'expr': 'datum.fill_level / 2'}}
+        'value': {'expr': 'datum.fill_level * FILTERED_OPACITY'}}
     assert enc['strokeOpacity'] == {
         'condition': {'test': brushed, 'value': {'expr': 'datum.outline_level'}},
-        'value': {'expr': 'datum.outline_level / 2'}}
+        'value': {'expr': 'datum.outline_level * FILTERED_OPACITY'}}
 
 
 def test_the_outline_is_one_width():
@@ -1333,17 +1334,34 @@ def test_contrast_is_measured_from_the_bottom_of_a_range_below_zero():
         "format(datum.cell_value + heatColourShift, NUMBER_FORMAT))")
 
 
-def test_a_point_outside_a_brush_is_half_as_opaque():
-    """Greyed out and faded: its fill opacity halves, on top of whatever
-    opacity the picked variable gives it. For a hollow point it is the
-    outline's that halves.
+def test_a_point_outside_a_brush_fades_to_the_filtered_opacity():
+    """Greyed out and faded: its fill opacity is multiplied by the Filtered
+    opacity slider, on top of whatever opacity the picked variable gives it.
+    For a hollow point it is the outline's.
     """
     enc = layer(load_template(), 'map_points')['encoding']
     for channel, level in (('fillOpacity', 'fill_level'), ('strokeOpacity', 'outline_level')):
         inside = enc[channel]['condition']
         assert sorted(t['param'] for t in inside['test']['and']) == sorted(BRUSHES)
         assert inside['value'] == {'expr': f'datum.{level}'}
-        assert enc[channel]['value'] == {'expr': f'datum.{level} / 2'}
+        assert enc[channel]['value'] == {'expr': f'datum.{level} * FILTERED_OPACITY'}
+
+
+def test_the_filtered_opacity_is_a_slider_by_the_points():
+    """Jonathan asked for it: how faint a point outside a brush is drawn, from
+    gone at 0 to as opaque as one inside at 1. It opens at a half, the fade
+    the chart always had.
+    """
+    spec = load_template()
+    params = params_of(spec)
+    assert params['FILTERED_OPACITY']['value'] == 0.5
+    assert params['FILTERED_OPACITY']['bind'] == {
+        'input': 'range', 'name': 'Filtered opacity', 'min': 0, 'max': 1, 'step': 0.05,
+        'element': '#point_controls'}
+    # Under Point fill, in the fourth column of the Points block, which had
+    # two rows to spare.
+    names = [p['name'] for p in spec['params']]
+    assert names.index('FILTERED_OPACITY') == names.index('FILL_VAR') + 1
 
 
 def test_a_quake_with_a_blank_value_stays_on_the_map():
@@ -1765,7 +1783,7 @@ CONTAINERS = {
     '#point_controls': ['SIZE_VAR', 'SIZE_EXP_LOG', 'SIZE_EXP_OFF', 'SIZE_MIN',
                         'COLOR_VAR', 'COLOR_EXP_LOG', 'COLOR_EXP_OFF', 'COLOR_MIN',
                         'OPACITY_VAR', 'OPACITY_EXP_LOG', 'OPACITY_EXP_OFF', 'OPACITY_MIN',
-                        'SHAPE_VAR', 'FILL_VAR'],
+                        'SHAPE_VAR', 'FILL_VAR', 'FILTERED_OPACITY'],
     '#heat_contrast_controls': ['HEAT_EXP_LOG', 'HEAT_EXP_OFF'],
     '#colour_controls': ['CANVAS', 'BORDER', 'GRATICULE', 'WATER_H', 'WATER_S', 'WATER_L',
                          'LAND_H', 'LAND_S', 'LAND_L', 'COLOR_SCHEME'],
