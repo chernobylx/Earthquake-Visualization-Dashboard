@@ -33,7 +33,9 @@ const READ = `(() => {
 const failures = [];
 const fail = text => failures.push(text);
 // Tall enough to hold the whole page: a drag has to land on what it is aimed at.
-const HEIGHT = 2600;
+// At 2600 px it held the page until the Query card took a second row of tiles,
+// which put the first histogram at 2612 px.
+const HEIGHT = 3400;
 const page = await openPage({ port: 9338, width: 1366, height: HEIGHT, scale: 1 });
 const read = async () => JSON.parse(await page.evalJs(READ));
 const drag = async (x0, y0, x1, y1) => {
