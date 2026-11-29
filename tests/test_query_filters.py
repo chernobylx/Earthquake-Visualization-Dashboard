@@ -136,6 +136,27 @@ def test_each_control_that_is_set_sends_its_parameter():
         'orderby': 'magnitude', 'limit': 500}
 
 
+@pytest.mark.parametrize('felt, limit', [(10, 500), ('10', '500'), (10.0, 500.0), ('10.0', '5e2')])
+def test_felt_reports_and_a_limit_are_sent_as_whole_numbers(felt, limit):
+    """USGS refuses minfelt=10.0 (HTTP 400, 'Bad minfelt value'), and in
+    Python 10.0 == 10, so the type is what is checked. A widget may hand over
+    a float."""
+    sent = composer_filters(felt=felt, limit=limit)
+    assert sent == {'minfelt': 10, 'limit': 500}
+    assert type(sent['minfelt']) is int and type(sent['limit']) is int
+
+
+@pytest.mark.parametrize('kwargs, named', [
+    ({'felt': 2.5}, 'felt reports must be a whole number'),
+    ({'felt': '0.5'}, 'felt reports must be a whole number'),
+    ({'limit': 2.5}, 'limit must be a whole number'),
+    ({'limit': '99.9'}, 'limit must be a whole number'),
+])
+def test_a_fraction_of_a_report_or_of_a_limit_is_refused_not_rounded(kwargs, named):
+    with pytest.raises(InvalidParamError, match=named):
+        composer_filters(**kwargs)
+
+
 def test_a_number_that_is_not_one_is_refused():
     with pytest.raises(InvalidParamError, match='limit must be a number'):
         composer_filters(limit='many')
@@ -279,6 +300,13 @@ def test_count_and_fetch_send_a_circle_without_the_world_box(usgs):
     for _, sent in fake.calls:
         assert 'minlongitude' not in sent and 'maxlongitude' not in sent
         assert sent['maxradiuskm'] == 1000
+
+
+def test_the_request_spells_felt_reports_and_a_limit_as_whole_numbers(usgs):
+    fake = usgs(52013)
+    DataLoader(RequestParams(**composer_filters(felt=10.0, limit='500'))).query()
+    [(_, sent)] = fake.calls
+    assert (str(sent['minfelt']), str(sent['limit'])) == ('10', '500')
 
 
 def test_count_and_fetch_send_the_box_when_there_is_no_circle(usgs):

@@ -285,10 +285,14 @@ def field(label, control):
     return [html.Label(label, htmlFor=control.id), control]
 
 
-def number_input(id_, placeholder, step='any'):
-    # No min or max: a value out of range reaches RequestParams.validate(), whose
-    # reason the count then shows, where a browser would quietly blank it.
-    return dcc.Input(id=id_, type='number', step=step, value=None, placeholder=placeholder,
+def number_input(id_, placeholder):
+    # No min, max or step: a browser blanks a value that misses one, and Dash
+    # then sends None, so a filter would be dropped while the field still shows
+    # it. Out of range or a fraction, the value reaches composer_filters() and
+    # RequestParams.validate(), whose reason Matching Events then shows. What
+    # the browser cannot read as a number at all still arrives blank, so
+    # styles.css marks such a field.
+    return dcc.Input(id=id_, type='number', step='any', value=None, placeholder=placeholder,
                      className='text_input', debounce=True)
 
 
@@ -319,7 +323,7 @@ def build_felt_alerts():
             title='PAGER alert level, Did You Feel It? reports and the intensity they '
                   'add up to. Each keeps only quakes that have them.'),
         html.Div([*field('Alert', choice('alert_dropdown', alert_options)),
-                  *field('Felt by', number_input('felt_input', 'min reports', step=1))],
+                  *field('Felt by', number_input('felt_input', 'min reports'))],
                  className='field-grid'),
         html.Label('Felt intensity', htmlFor='cdi_range_slider', className='field-label'),
         dcc.RangeSlider(
@@ -356,7 +360,7 @@ def build_results():
             *field('Order', choice('order_dropdown',
                 [{'label': label, 'value': order} for order, label in ORDERS.items()],
                 value='time', clearable=False)),
-            *field('Limit', number_input('limit_input', f'all, to {LIMIT_CAP:,}', step=1)),
+            *field('Limit', number_input('limit_input', f'all, to {LIMIT_CAP:,}')),
         ], className='field-grid'),
         html.Div('A limit takes the first that many in this order, however many match.',
                  className='widget-help'),

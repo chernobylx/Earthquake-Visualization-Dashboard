@@ -85,6 +85,33 @@ def test_each_new_control_opens_off():
     assert control('order_dropdown').value == 'time'
 
 
+def test_every_number_field_hands_over_whatever_is_typed():
+    """A browser blanks a value that misses a field's step, and Dash then sends
+    None: Felt by 2.5 with step 1 was dropped while the field still read 2.5.
+    With any step the value arrives, and the server says what is wrong."""
+    for id_ in ('near_latitude', 'near_longitude', 'near_radius', 'felt_input', 'limit_input'):
+        field = control(id_)
+        assert field.step == 'any' and getattr(field, 'min', None) is None, id_
+        assert getattr(field, 'max', None) is None, id_
+
+
+class NoRequest:
+    """A DataLoader that fails the test if it is asked anything."""
+
+    def __init__(self, params):
+        raise AssertionError('a refused query reached USGS')
+
+
+def test_a_fraction_of_a_report_or_a_limit_says_why_it_cannot_query(monkeypatch):
+    monkeypatch.setattr(dashboard, 'DataLoader', NoRequest)
+    felt = with_new(None, None, None, None, 2.5, [0, 12], None, None, None, None, 'time', None)
+    limit = with_new(None, None, None, None, None, [0, 12], None, None, None, None, 'time', 2.5)
+    for controls, reason in ((felt, 'felt reports'), (limit, 'limit')):
+        said = f"Can't query: {reason} must be a whole number"
+        assert dashboard.count_earthquakes(1, *controls)[1] == said
+        assert dashboard.update_data_table(1, *controls)[2][1] == said
+
+
 def test_each_list_offers_the_apis_own_values():
     assert offered('alert_dropdown') == list(ALERT_LEVELS)
     assert offered('eventtype_dropdown') == list(EVENT_TYPES)

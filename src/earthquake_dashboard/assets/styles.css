@@ -451,6 +451,10 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
     color: inherit;
     font: inherit;
 }
+/* A number field holding what the browser cannot read as a number ("1-2")
+   hands Dash nothing, so the query runs without it; the field says so. It
+   has no min, max or step, so nothing else makes it invalid. */
+.field-grid .dash-input-container:has(input:invalid) { border-color: var(--accent); }
 .field-grid input[type='number']::-webkit-outer-spin-button,
 .field-grid input[type='number']::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .field-grid input[type='number'] { -moz-appearance: textfield; }

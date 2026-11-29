@@ -334,6 +334,15 @@ def _number(value, name: str) -> float:
         raise InvalidParamError(f'{name} must be a number') from None
 
 
+def _whole(value, name: str) -> int:
+    """`value` as an int: 3.0 is 3, and 2.5 is refused rather than rounded.
+    USGS refuses minfelt=10.0, so the int is what is sent."""
+    number = _number(value, name)
+    if not number.is_integer():
+        raise InvalidParamError(f'{name} must be a whole number')
+    return int(number)
+
+
 def composer_filters(near=(None, None, None), alert=None, felt=None, cdi=None,
                      eventtype=None, reviewstatus=None, catalog=None, producttype=None,
                      orderby=None, limit=None) -> dict:
@@ -354,8 +363,8 @@ def composer_filters(near=(None, None, None), alert=None, felt=None, cdi=None,
         latitude, longitude, radius = near
         sent.update(latitude=_number(latitude, 'latitude'), longitude=_number(longitude, 'longitude'),
                     maxradiuskm=_number(radius, 'the radius'))
-    if not _blank(felt) and _number(felt, 'felt reports') != 0:
-        sent['minfelt'] = int(_number(felt, 'felt reports'))
+    if not _blank(felt) and _whole(felt, 'felt reports') != 0:
+        sent['minfelt'] = _whole(felt, 'felt reports')
     if cdi is not None:
         low, high = (_number(end, 'intensity') for end in cdi)
         if (low, high) != CDI_RANGE:
@@ -366,7 +375,7 @@ def composer_filters(near=(None, None, None), alert=None, felt=None, cdi=None,
         if not _blank(value):
             sent[name] = value
     if not _blank(limit):
-        sent['limit'] = int(_number(limit, 'limit'))
+        sent['limit'] = _whole(limit, 'limit')
     return sent
 
 
