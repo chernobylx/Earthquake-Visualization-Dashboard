@@ -13,15 +13,27 @@ from dash import (
     dash_table,
     dcc,
     html,
+    no_update,
 )
 from dash.exceptions import PreventUpdate
 
 from earthquake_dashboard.data_loader import (
+    ALERT_LEVELS,
+    CATALOGS,
+    CDI_RANGE,
     DEFAULT_WINDOW_DAYS,
     DT_FORMAT,
+    EVENT_TYPES,
     HIDDEN_COLUMNS,
+    LIMIT_CAP,
+    ORDERS,
+    PRODUCT_TYPES,
+    REVIEW_STATUSES,
     DataLoader,
+    InvalidParamError,
     RequestParams,
+    composer_filters,
+    describe_count,
     utc_today,
 )
 from earthquake_dashboard.export import export_download
@@ -124,8 +136,9 @@ def build_loader_output():
 
 
 def build_loader_control_panel():
-    # Exactly eight children: .control-panel maps position to grid area through
-    # :nth-child(1..8), so adding or removing one reshuffles the whole panel.
+    # .control-panel fits as many 190 px tiles to a row as the width takes
+    # (auto-fit), so a tile goes where it falls in this order; the buttons and
+    # the count stay last.
     return [
         html.Div(build_date_range(), id='date_range', className='widget date-widget'),
         html.Div(build_mag_range(), id='mag_range', className='widget slider-widget'),
@@ -133,6 +146,10 @@ def build_loader_control_panel():
         html.Div(build_depth_range(), id='depth_range', className='widget slider-widget'),
         html.Div(build_latitude_range(), id='latitude_range', className='widget slider-widget'),
         html.Div(build_longitude_range(), id='longitude_range', className='widget slider-widget'),
+        html.Div(build_near_point(), id='near_point', className='widget'),
+        html.Div(build_felt_alerts(), id='felt_alerts', className='widget'),
+        html.Div(build_event_kind(), id='event_kind', className='widget'),
+        html.Div(build_results(), id='results', className='widget'),
         html.Div(build_loader_buttons(), id='loader_button_widget', className='widget button-widget'),
         html.Div([html.H5('Matching Events'), 'Press Preview Count'],
                  id='count_output', className='widget output-widget'),
@@ -259,10 +276,96 @@ def build_longitude_range():
 
 
 
+# The filters added on 2026-11-29 (docs/superpowers/specs/2026-11-29-query-
+# composer-filters-design.md). Each is off, and sends nothing, until it is set: a
+# blank field, a dropdown on Any (cleared to None), the whole intensity range.
+# A tile is a heading over a .field-grid of small labels and their fields.
+
+def field(label, control):
+    return [html.Label(label, htmlFor=control.id), control]
+
+
+def number_input(id_, placeholder, step='any'):
+    # No min or max: a value out of range reaches RequestParams.validate(), whose
+    # reason the count then shows, where a browser would quietly blank it.
+    return dcc.Input(id=id_, type='number', step=step, value=None, placeholder=placeholder,
+                     className='text_input', debounce=True)
+
+
+def choice(id_, options, value=None, clearable=True, searchable=False):
+    return dcc.Dropdown(id=id_, options=options, value=value, placeholder='Any',
+                        clearable=clearable, searchable=searchable)
+
+
+def build_near_point():
+    return [
+        html.H5('Near a point',
+            title='Quakes within a radius of a point. With the latitude and longitude box, '
+                  'a quake must be in both; the circle can cross the date line.'),
+        html.Div([*field('Lat', number_input('near_latitude', '-90 to 90')),
+                  *field('Lon', number_input('near_longitude', '-180 to 180')),
+                  *field('Km', number_input('near_radius', 'radius'))],
+                 className='field-grid'),
+        html.Div('Blank searches the box alone.', className='widget-help'),
+    ]
+
+
+def build_felt_alerts():
+    alert_options = [{'label': 'Red' if level == 'red' else f'{level.title()} or above',
+                      'value': level} for level in ALERT_LEVELS]
+    return [
+        html.H5('Felt and alerts',
+            title='PAGER alert level, Did You Feel It? reports and the intensity they '
+                  'add up to. Each keeps only quakes that have them.'),
+        html.Div([*field('Alert', choice('alert_dropdown', alert_options)),
+                  *field('Felt by', number_input('felt_input', 'min reports', step=1))],
+                 className='field-grid'),
+        html.Label('Felt intensity', htmlFor='cdi_range_slider', className='field-label'),
+        dcc.RangeSlider(
+            min=CDI_RANGE[0], max=CDI_RANGE[1], step=0.5, value=list(CDI_RANGE), marks=None,
+            tooltip={'placement': 'bottom', 'always_visible': True, 'template': 'CDI {value}'},
+            id='cdi_range_slider', className='slider'),
+        html.Div('Each keeps only quakes that have them.', className='widget-help'),
+    ]
+
+
+def build_event_kind():
+    return [
+        html.H5('Event',
+            title='What kind of event, whether a seismologist has reviewed it, which '
+                  'network located it, and what USGS has published for it.'),
+        html.Div([
+            *field('Type', choice('eventtype_dropdown', list(EVENT_TYPES))),
+            *field('Review', choice('review_dropdown',
+                [{'label': status.title(), 'value': status} for status in REVIEW_STATUSES])),
+            *field('Network', choice('catalog_dropdown',
+                [{'label': f'{name} ({code})', 'value': code} for code, name in CATALOGS.items()],
+                searchable=True)),
+            *field('Product', choice('product_dropdown',
+                [{'label': name, 'value': code} for code, name in PRODUCT_TYPES.items()])),
+        ], className='field-grid'),
+    ]
+
+
+def build_results():
+    return [
+        html.H5('Results',
+            title='Which events a fetch takes, and the order the table first lists them in.'),
+        html.Div([
+            *field('Order', choice('order_dropdown',
+                [{'label': label, 'value': order} for order, label in ORDERS.items()],
+                value='time', clearable=False)),
+            *field('Limit', number_input('limit_input', f'all, to {LIMIT_CAP:,}', step=1)),
+        ], className='field-grid'),
+        html.Div('A limit takes the first that many in this order, however many match.',
+                 className='widget-help'),
+    ]
+
+
 def build_loader_buttons():
     widget = []
-    # No heading here: .button-widget is a three-row grid holding exactly these
-    # three buttons, so a fourth child would spill into an implicit row.
+    # No heading here: .button-widget wraps these three buttons onto as many
+    # lines as the tile's width needs.
     widget.append(html.Button('Preview Count', id='count_button', className='button', n_clicks=0,
         title='Asks USGS how many events match. Downloads nothing.'))
     widget.append(html.Button('Fetch Data', id='load_button', className='button', n_clicks=0,
@@ -403,9 +506,9 @@ def table_columns(df) -> list[dict]:
             if col not in HIDDEN_COLUMNS]
 
 
-@callback(
-    Output('data_table', 'data', allow_duplicate=True),
-    Output('data_table', 'columns'),
+# What both query callbacks read: every control on the Query card, in the order
+# query_params() takes them.
+QUERY_STATES = [
     State('date_range_picker', 'start_date'),
     State('date_range_picker', 'end_date'),
     State('mag_range_slider', 'value'),
@@ -413,45 +516,72 @@ def table_columns(df) -> list[dict]:
     State('depth_range_slider', 'value'),
     State('latitude_range_slider', 'value'),
     State('longitude_range_slider', 'value'),
+    State('near_latitude', 'value'),
+    State('near_longitude', 'value'),
+    State('near_radius', 'value'),
+    State('alert_dropdown', 'value'),
+    State('felt_input', 'value'),
+    State('cdi_range_slider', 'value'),
+    State('eventtype_dropdown', 'value'),
+    State('review_dropdown', 'value'),
+    State('catalog_dropdown', 'value'),
+    State('product_dropdown', 'value'),
+    State('order_dropdown', 'value'),
+    State('limit_input', 'value'),
+]
+
+
+def query_params(start_date, end_date, magrange, sigrange, depthrange, latrange, lonrange,
+                 near_latitude, near_longitude, near_radius, alert, felt, cdi,
+                 eventtype, review, catalog, product, order, limit) -> RequestParams:
+    """The request the Query card's controls make. Raises InvalidParamError,
+    with the reason, for one USGS or this app would refuse."""
+    if not start_date or not end_date:
+        raise InvalidParamError('Pick a start and an end date')
+    day = '%Y-%m-%d'
+    params = RequestParams(
+        starttime=datetime.strptime(start_date, day).strftime(DT_FORMAT),
+        endtime=datetime.strptime(end_date, day).strftime(DT_FORMAT),
+        minmagnitude=magrange[0], maxmagnitude=magrange[1],
+        minsig=sigrange[0], maxsig=sigrange[1],
+        mindepth=depthrange[0], maxdepth=depthrange[1],
+        minlatitude=latrange[0], maxlatitude=latrange[1],
+        minlongitude=lonrange[0], maxlongitude=lonrange[1],
+        **composer_filters(near=(near_latitude, near_longitude, near_radius), alert=alert,
+                           felt=felt, cdi=cdi, eventtype=eventtype, reviewstatus=review,
+                           catalog=catalog, producttype=product, orderby=order, limit=limit))
+    params.validate()
+    return params
+
+
+def count_says(text):
+    """What Matching Events shows."""
+    return [html.H5('Matching Events'), text]
+
+
+@callback(
+    Output('data_table', 'data', allow_duplicate=True),
+    Output('data_table', 'columns'),
+    Output('count_output', 'children', allow_duplicate=True),
     Input('load_button', 'n_clicks'),
+    *QUERY_STATES,
     # Runs when the page opens as well as on Fetch Data, so the dashboard
     # arrives with its default query already loaded. The table's data is also
     # written by Clear Table, and Dash runs a callback with a shared output at
     # page load only under this name.
     prevent_initial_call='initial_duplicate',
 )
-def update_data_table(start_date, 
-                        end_date,
-                        magrange,
-                        sigrange,
-                        depthrange,
-                        latrange,
-                        lonrange,
-                        n_clicks):
+def update_data_table(n_clicks, *controls):
     # No check on n_clicks: it is 0 on the call Dash makes as the page opens,
-    # which is the proactive load.
-    format = "%Y-%m-%d"
-    start_time = datetime.strptime(start_date, format)
-    start_time = datetime.strftime(start_time, DT_FORMAT)
-    end_time = datetime.strptime(end_date, format)
-    end_time = datetime.strftime(end_time, DT_FORMAT)
-
-    params = RequestParams(starttime=start_time, 
-                           endtime=end_time, 
-                           minmagnitude=magrange[0], 
-                           maxmagnitude=magrange[1],
-                           minsig=sigrange[0],
-                           maxsig=sigrange[1],
-                           mindepth=depthrange[0],
-                           maxdepth=depthrange[1],
-                           minlatitude=latrange[0],
-                           maxlatitude=latrange[1],
-                           minlongitude=lonrange[0],
-                           maxlongitude=lonrange[1])
-    dl = DataLoader(params)
-    dl.query()
+    # which is the proactive load. A query that cannot be made says why under
+    # Matching Events, and the table keeps the rows it had.
+    try:
+        dl = DataLoader(query_params(*controls))
+        dl.query()
+    except InvalidParamError as error:
+        return no_update, no_update, count_says(f"Can't query: {error.message}")
     df = dl.preprocess()
-    return df.to_dict('records'), table_columns(df)
+    return df.to_dict('records'), table_columns(df), no_update
 
 @callback(
     Output('data_table', 'data', allow_duplicate=True),
@@ -469,51 +599,18 @@ def clear_output(n_clicks):
 
 @callback(
     Output('count_output', 'children', allow_duplicate=True),
-    State('date_range_picker', 'start_date'),
-    State('date_range_picker', 'end_date'),
-    State('mag_range_slider', 'value'),
-    State('sig_range_slider', 'value'),
-    State('depth_range_slider', 'value'),
-    State('latitude_range_slider', 'value'),
-    State('longitude_range_slider', 'value'),
     Input('count_button', 'n_clicks'),
-    prevent_initial_call = True
+    *QUERY_STATES,
+    prevent_initial_call=True,
 )
-def count_earthquakes(start_date, 
-                        end_date,
-                        magrange,
-                        sigrange,
-                        depthrange,
-                        latrange,
-                        lonrange,
-                        n_clicks):
-    if not n_clicks or n_clicks==0:
+def count_earthquakes(n_clicks, *controls):
+    if not n_clicks:
         raise PreventUpdate
-    else:
-        format = "%Y-%m-%d"
-        start_time = datetime.strptime(start_date, format)
-        start_time = datetime.strftime(start_time, DT_FORMAT)
-        end_time = datetime.strptime(end_date, format)
-        end_time = datetime.strftime(end_time, DT_FORMAT)
-
-        params = RequestParams(starttime=start_time, 
-                               endtime=end_time, 
-                               minmagnitude=magrange[0], 
-                               maxmagnitude=magrange[1],
-                               minsig=sigrange[0],
-                               maxsig=sigrange[1],
-                               mindepth=depthrange[0],
-                               maxdepth=depthrange[1],
-                               minlatitude=latrange[0],
-                               maxlatitude=latrange[1],
-                               minlongitude=lonrange[0],
-                               maxlongitude=lonrange[1])
-        dl = DataLoader(params)
-        n = dl.count()
-        msg = f'{n:,} events match'
-        if n > 20000:
-            msg = f'{n:,} events match - over the 20,000 limit, narrow your filters'
-        return [html.H5('Matching Events'), msg] 
+    try:
+        params = query_params(*controls)
+    except InvalidParamError as error:
+        return count_says(f"Can't query: {error.message}")
+    return count_says(describe_count(DataLoader(params).count(), params))
 
 
 clientside_callback(

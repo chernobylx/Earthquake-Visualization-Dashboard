@@ -163,6 +163,35 @@ def add_significance_parts(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
+# What the query panels offer beyond the date range and the five min/max pairs.
+# The values are the API's own (https://earthquake.usgs.gov/fdsnws/event/1/). The
+# lists are cut from its application.json to what had events in the year to
+# 2026-11-30: as they come they hold duplicates ('quarry blast', 'quarry_blast')
+# and internal names. See docs/superpowers/specs/2026-11-29-query-composer-filters-design.md.
+ALERT_LEVELS = ('green', 'yellow', 'orange', 'red')
+REVIEW_STATUSES = ('reviewed', 'automatic')
+ORDERS = {'time': 'Newest first', 'time-asc': 'Oldest first',
+          'magnitude': 'Largest first', 'magnitude-asc': 'Smallest first'}
+CDI_RANGE = (0, 12)
+# The most events the API returns for one query.
+LIMIT_CAP = 20000
+RADIUS_KM_MAX = 20001.6
+EVENT_TYPES = ('earthquake', 'quarry blast', 'explosion', 'ice quake',
+               'mining explosion', 'other event', 'landslide')
+CATALOGS = {
+    'us': 'USGS, worldwide', 'ak': 'Alaska', 'ci': 'Southern California',
+    'nc': 'Northern California', 'hv': 'Hawaii', 'uw': 'Pacific Northwest',
+    'nn': 'Nevada', 'uu': 'Utah', 'mb': 'Montana', 'nm': 'New Madrid',
+    'se': 'Southeastern US', 'pr': 'Puerto Rico', 'ok': 'Oklahoma', 'tx': 'Texas',
+    'av': 'Alaska volcanoes', 'pt': 'Pacific Tsunami Warning Center',
+    'at': 'National Tsunami Warning Center'}
+PRODUCT_TYPES = {
+    'shakemap': 'ShakeMap', 'dyfi': 'Did You Feel It?', 'losspager': 'PAGER',
+    'moment-tensor': 'Moment tensor', 'focal-mechanism': 'Focal mechanism',
+    'finite-fault': 'Finite fault', 'oaf': 'Aftershock forecast',
+    'ground-failure': 'Ground failure'}
+
+
 #A custom error class for validating GeoJSONRequestParams
 class InvalidParamError(Exception):
     def __init__(self, message: str):
@@ -200,16 +229,30 @@ class RequestParams:
     maxradiuskm: Optional[float] = None #radius in km, must be in [0, 200001.6]
     maxradius: Optional[float] = None #radius in degress, must be in [0, 180]
 
-    #requests are limited to a max of 20000 records
-    limit: int = 20000
+    #Up to how many events a query returns, in `orderby`'s order, at most
+    #LIMIT_CAP. None: every match, which DataLoader.query() refuses over
+    #LIMIT_CAP rather than cut short.
+    limit: Optional[int] = None
     offset: int = 1
-    orderby: str = 'time' #
+    orderby: str = 'time' #one of ORDERS
 
     mindepth: float = -100
     maxdepth: float = 1000
 
     minsig: Optional[int] = None
     maxsig: Optional[int] = None
+
+    #Each filter below keeps only events that carry its data: a quake with no
+    #felt reports fails mincdi=0, and one with no PAGER alert fails any level.
+    #None is not sent (requests leaves it out of the query string).
+    minalertlevel: Optional[str] = None #one of ALERT_LEVELS, or higher
+    minfelt: Optional[int] = None #at least this many DYFI responses, from 1
+    mincdi: Optional[float] = None #DYFI community intensity, within CDI_RANGE
+    maxcdi: Optional[float] = None
+    eventtype: Optional[str] = None #e.g. one of EVENT_TYPES
+    reviewstatus: Optional[str] = None #one of REVIEW_STATUSES
+    catalog: Optional[str] = None #e.g. one of CATALOGS
+    producttype: Optional[str] = None #e.g. one of PRODUCT_TYPES
 
     def validate(self):
         try:
@@ -225,13 +268,107 @@ class RequestParams:
             for param in ['latitude', 'longitude', 'magnitude', 'sig', 'depth']:
                 if (self.__getattribute__(f'min{param}') is not None) and (self.__getattribute__(f'max{param}') is not None):
                    assert self.__getattribute__(f'min{param}') < self.__getattribute__(f'max{param}'), f'min{param} must be less than max{param}'
-                   
+
+            if self.limit is not None:
+                assert 1 <= self.limit <= LIMIT_CAP, f'limit must be from 1 to {LIMIT_CAP}'
+            assert self.orderby in ORDERS, f'orderby must be one of {", ".join(ORDERS)}'
+            if self.minalertlevel is not None:
+                assert self.minalertlevel in ALERT_LEVELS, \
+                    f'minalertlevel must be one of {", ".join(ALERT_LEVELS)}'
+            if self.reviewstatus is not None:
+                assert self.reviewstatus in REVIEW_STATUSES, \
+                    f'reviewstatus must be one of {", ".join(REVIEW_STATUSES)}'
+            if self.minfelt is not None:
+                assert self.minfelt >= 1, 'minfelt must be at least 1'
+            for name in ('mincdi', 'maxcdi'):
+                value = getattr(self, name)
+                if value is not None:
+                    assert CDI_RANGE[0] <= value <= CDI_RANGE[1], \
+                        f'{name} must be from {CDI_RANGE[0]} to {CDI_RANGE[1]}'
+            if (self.mincdi is not None) and (self.maxcdi is not None):
+                assert self.mincdi <= self.maxcdi, 'mincdi must not be more than maxcdi'
+
+            #A circle is a centre and one radius, or none of them.
+            radii = [r for r in (self.maxradiuskm, self.maxradius) if r is not None]
+            assert len(radii) < 2, 'maxradius and maxradiuskm cannot be used together'
+            parts = (self.latitude is not None, self.longitude is not None, bool(radii))
+            assert all(parts) or not any(parts), \
+                'a circle needs latitude, longitude and maxradiuskm or maxradius'
+            if all(parts):
+                assert -90 <= self.latitude <= 90, 'latitude must be from -90 to 90'
+                assert -180 <= self.longitude <= 180, 'longitude must be from -180 to 180'
+                if self.maxradiuskm is not None:
+                    assert 0 < self.maxradiuskm <= RADIUS_KM_MAX, \
+                        f'maxradiuskm must be more than 0 and at most {RADIUS_KM_MAX}'
+                if self.maxradius is not None:
+                    assert 0 < self.maxradius <= 180, 'maxradius must be more than 0 and at most 180'
+
         except AssertionError as e:
             raise InvalidParamError(str(e)) from e
         else:
             return True
 
 
+
+
+def _blank(value) -> bool:
+    return value is None or (isinstance(value, str) and not value.strip())
+
+
+def _number(value, name: str) -> float:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        raise InvalidParamError(f'{name} must be a number') from None
+
+
+def composer_filters(near=(None, None, None), alert=None, felt=None, cdi=None,
+                     eventtype=None, reviewstatus=None, catalog=None, producttype=None,
+                     orderby=None, limit=None) -> dict:
+    """The RequestParams keywords the query panels' optional controls ask for.
+
+    Each control is off, and sends nothing, while it is blank (None, '' or
+    spaces); felt reports are off at 0 too, and the intensity range at the
+    whole of CDI_RANGE, since even the whole range keeps only quakes with felt
+    reports. `near` is (latitude, longitude, radius in km): all three or none,
+    a half-filled circle is refused rather than dropped, which would search the
+    whole world. Numbers may arrive as text, as an input hands them over.
+    """
+    sent = {}
+    blanks = [_blank(part) for part in near]
+    if not all(blanks):
+        if any(blanks):
+            raise InvalidParamError('Near a point needs a latitude, a longitude and a radius')
+        latitude, longitude, radius = near
+        sent.update(latitude=_number(latitude, 'latitude'), longitude=_number(longitude, 'longitude'),
+                    maxradiuskm=_number(radius, 'the radius'))
+    if not _blank(felt) and _number(felt, 'felt reports') != 0:
+        sent['minfelt'] = int(_number(felt, 'felt reports'))
+    if cdi is not None:
+        low, high = (_number(end, 'intensity') for end in cdi)
+        if (low, high) != CDI_RANGE:
+            sent.update(mincdi=low, maxcdi=high)
+    for name, value in (('minalertlevel', alert), ('eventtype', eventtype),
+                        ('reviewstatus', reviewstatus), ('catalog', catalog),
+                        ('producttype', producttype), ('orderby', orderby)):
+        if not _blank(value):
+            sent[name] = value
+    if not _blank(limit):
+        sent['limit'] = int(_number(limit, 'limit'))
+    return sent
+
+
+def describe_count(n: int, params: 'RequestParams') -> str:
+    """What Preview Count says of `n` matching events, and of what a fetch with
+    `params` then takes."""
+    matched = '1 event matches' if n == 1 else f'{n:,} events match'
+    if params.limit is not None and n > params.limit:
+        # 'Largest first' -> 'largest'
+        order = ORDERS[params.orderby].split()[0].lower()
+        return f'{matched} - Fetch takes the {params.limit:,} {order}'
+    if params.limit is None and n > LIMIT_CAP:
+        return f'{matched} - over the {LIMIT_CAP:,} limit, narrow your filters or set a limit'
+    return matched
 
 
 # Being polite to USGS: the answer to a request is kept for ten minutes, and the
@@ -299,15 +436,21 @@ class DataLoader:
             return self.body['count']
     
     def query(self)->gpd.GeoDataFrame:
-        try: 
-            COUNT = self.count()
-            assert COUNT <= 20000, "Queries cannot exceed 20,000 records"
-            text = fetch(self.query_url, self.params.__dict__)
+        #With no limit every match is asked for, so more than LIMIT_CAP is
+        #refused here, saying how many match, rather than cut short at the
+        #newest LIMIT_CAP. With a limit the API takes the first that many in
+        #`orderby`'s order however many match, so there is nothing to count.
+        if self.params.limit is None:
+            count = self.count()
+            if count > LIMIT_CAP:
+                raise InvalidParamError(describe_count(count, self.params))
+        params = dict(self.params.__dict__, limit=self.params.limit or LIMIT_CAP)
+        try:
+            text = fetch(self.query_url, params)
         except Exception as e:
             raise Exception(str(e)) from e
-        else:
-            self.gdf = gpd.read_file(StringIO(text))
-            return self.gdf
+        self.gdf = gpd.read_file(StringIO(text))
+        return self.gdf
     
     def preprocess(self):
         self.gdf['lon'] = self.gdf.geometry.x

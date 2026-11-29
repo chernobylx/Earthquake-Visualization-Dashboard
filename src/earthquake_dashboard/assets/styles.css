@@ -418,6 +418,47 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
     background: #2f2542 !important;
     color: var(--lilac) !important;
 }
+
+/* The Query card's later tiles: each small label over its field, the field as
+   wide as the tile. Beside its label a field had room for about seven
+   characters once a dropdown's clear button and arrow took theirs, too few for
+   "Green or above" or "Alaska (ak)". A label keeps the headings' type with a
+   smaller gap. */
+.field-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+}
+.field-grid label { margin: 6px 0 0; }
+.field-grid label:first-child { margin-top: 0; }
+.widget .field-label { display: block; margin: 12px 0 4px; }
+.field-grid .text_input { width: 100%; min-width: 0; padding: 6px 8px; }
+.field-grid .dash-dropdown { min-width: 0; }
+/* Dash 4 wraps a number field in a box with its own white - and + buttons,
+   which crowd a narrow field; typing is how these are set. Chrome adds spinners
+   of its own as well. */
+.field-grid .dash-input-stepper { display: none; }
+/* The field inside the box draws a box of its own unless told not to, and
+   Dash's stylesheet, loaded after this one, wins a tie. */
+.field-grid .dash-input-container .dash-input-element {
+    width: 100%;
+    min-width: 0;
+    padding: 0 !important;
+    border: 0 !important;
+    outline: none;
+    box-shadow: none !important;
+    background: transparent !important;
+    color: inherit;
+    font: inherit;
+}
+.field-grid input[type='number']::-webkit-outer-spin-button,
+.field-grid input[type='number']::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.field-grid input[type='number'] { -moz-appearance: textfield; }
+/* As tall as a number field: the trigger's min-height leaves out its padding. */
+.field-grid .dash-dropdown-trigger { box-sizing: border-box; min-height: 30px; padding: 5px 8px !important; }
+.field-grid + .widget-help { margin-top: 9px; }
+/* The slider's end labels hang below its track. */
+.field-label + .dash-slider-container { margin-bottom: 26px; }
 /* Dash puts a search box above long option lists. */
 .dash-dropdown-content input {
     background: var(--field) !important;

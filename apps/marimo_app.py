@@ -50,7 +50,7 @@ app = marimo.App(
     # because no cell has a position. marimo decodes a data: URI instead
     # (_runtime/layout/layout.py:63). apps/layouts/marimo_app.grid.json stays the
     # editable source; re-run `pixi run layout` after rearranging cells.
-    layout_file="data:application/json;base64,eyJ0eXBlIjoiZ3JpZCIsImRhdGEiOnsiY29sdW1ucyI6MzAsInJvd0hlaWdodCI6MjAsIm1heFdpZHRoIjo1MDAwLCJib3JkZXJlZCI6ZmFsc2UsImNlbGxzIjpbeyJwb3NpdGlvbiI6bnVsbH0seyJwb3NpdGlvbiI6WzAsMCwxNCw4XSwic2lkZSI6ImxlZnQifSx7InBvc2l0aW9uIjpudWxsfSx7InBvc2l0aW9uIjpbMCw4LDgsMThdfSx7InBvc2l0aW9uIjpudWxsfSx7InBvc2l0aW9uIjpbMCwyNiw0LDJdfSx7InBvc2l0aW9uIjpbNCwyNiw0LDJdfSx7InBvc2l0aW9uIjpbOCw4LDIyLDI0XX0seyJwb3NpdGlvbiI6WzAsMzIsMzAsMTJdfSx7InBvc2l0aW9uIjpbMCw0NCwzMCwxMF19LHsicG9zaXRpb24iOm51bGx9LHsicG9zaXRpb24iOm51bGx9LHsicG9zaXRpb24iOlszLDU0LDI1LDQ0XSwic2Nyb2xsYWJsZSI6dHJ1ZX1dfX0=",
+    layout_file="data:application/json;base64,eyJ0eXBlIjoiZ3JpZCIsImRhdGEiOnsiY29sdW1ucyI6MzAsInJvd0hlaWdodCI6MjAsIm1heFdpZHRoIjo1MDAwLCJib3JkZXJlZCI6ZmFsc2UsImNlbGxzIjpbeyJwb3NpdGlvbiI6bnVsbH0seyJwb3NpdGlvbiI6WzAsMCwxNCw4XSwic2lkZSI6ImxlZnQifSx7InBvc2l0aW9uIjpudWxsfSx7InBvc2l0aW9uIjpbMCw4LDgsNTRdfSx7InBvc2l0aW9uIjpudWxsfSx7InBvc2l0aW9uIjpbMCw2Miw4LDNdfSx7InBvc2l0aW9uIjpbMCw2NSw4LDJdfSx7InBvc2l0aW9uIjpbOCw4LDIyLDI0XX0seyJwb3NpdGlvbiI6WzAsNjcsMzAsMTJdfSx7InBvc2l0aW9uIjpbMCw3OSwzMCwxMF19LHsicG9zaXRpb24iOm51bGx9LHsicG9zaXRpb24iOm51bGx9LHsicG9zaXRpb24iOlszLDg5LDI1LDQ0XSwic2Nyb2xsYWJsZSI6dHJ1ZX1dfX0=",
 
 )
 
@@ -65,12 +65,21 @@ def _():
     import pandas as pd
 
     from earthquake_dashboard.data_loader import (
+        ALERT_LEVELS,
+        CATALOGS,
         COL_TYPES,
         DEFAULT_WINDOW_DAYS,
         DT_FORMAT,
+        EVENT_TYPES,
         HIDDEN_COLUMNS,
+        ORDERS,
+        PRODUCT_TYPES,
+        REVIEW_STATUSES,
         DataLoader,
+        InvalidParamError,
         RequestParams,
+        composer_filters,
+        describe_count,
         utc_today,
         vega_parse,
     )
@@ -175,14 +184,23 @@ def _():
     REQUIRED_COLS = list(COL_TYPES)
 
     return (
+        ALERT_LEVELS,
+        CATALOGS,
         DEFAULT_WINDOW_DAYS,
         DT_FORMAT,
         DataLoader,
         DataVisualizer,
+        EVENT_TYPES,
         HIDDEN_COLUMNS,
+        InvalidParamError,
         NUMERIC_COLS,
+        ORDERS,
+        PRODUCT_TYPES,
+        REVIEW_STATUSES,
         RequestParams,
         REQUIRED_COLS,
+        composer_filters,
+        describe_count,
         get_chart,
         get_df,
         mo,
@@ -205,7 +223,18 @@ def _(mo):
 
 
 @app.cell
-def _(DEFAULT_WINDOW_DAYS, mo, timedelta, utc_today):
+def _(
+    ALERT_LEVELS,
+    CATALOGS,
+    DEFAULT_WINDOW_DAYS,
+    EVENT_TYPES,
+    ORDERS,
+    PRODUCT_TYPES,
+    REVIEW_STATUSES,
+    mo,
+    timedelta,
+    utc_today,
+):
     # --- query controls -------------------------------------------------
     # Nothing here hits the network. Cells that do are gated on the buttons
     # below, so dragging a slider never fires a request.
@@ -235,12 +264,55 @@ def _(DEFAULT_WINDOW_DAYS, mo, timedelta, utc_today):
     longitude = mo.ui.range_slider(
         start=-180, stop=180, step=1, value=[-180, 180], label="Longitude", show_value=True
     )
+
+    # The filters added on 2026-11-29 (see the design in docs/superpowers/specs).
+    # Each is off, and sends nothing, until it is set: a blank number, a
+    # dropdown left empty, the whole intensity range. A number given no bounds
+    # opens blank; a value out of range is refused with its reason.
+    near_latitude = mo.ui.number(step=0.01, label="Latitude")
+    near_longitude = mo.ui.number(step=0.01, label="Longitude")
+    near_radius = mo.ui.number(step=1, label="Radius (km)")
+    alert = mo.ui.dropdown(
+        {("Red" if _l == "red" else f"{_l.title()} or above"): _l for _l in ALERT_LEVELS},
+        allow_select_none=True, label="PAGER alert",
+    )
+    felt = mo.ui.number(step=1, label="Felt by, at least")
+    cdi = mo.ui.range_slider(
+        start=0, stop=12, step=0.5, value=[0, 12], label="Felt intensity", show_value=True
+    )
+    event_type = mo.ui.dropdown(list(EVENT_TYPES), allow_select_none=True, label="Type")
+    review = mo.ui.dropdown(
+        {_s.title(): _s for _s in REVIEW_STATUSES}, allow_select_none=True, label="Review"
+    )
+    network = mo.ui.dropdown(
+        {f"{_n} ({_c})": _c for _c, _n in CATALOGS.items()},
+        allow_select_none=True, searchable=True, label="Network",
+    )
+    product = mo.ui.dropdown(
+        {_n: _c for _c, _n in PRODUCT_TYPES.items()}, allow_select_none=True, label="Product"
+    )
+    order = mo.ui.dropdown(
+        {_label: _o for _o, _label in ORDERS.items()}, value="Newest first", label="Order"
+    )
+    limit = mo.ui.number(step=1, label="Limit")
     return (
+        alert,
+        cdi,
         depth,
         end_date,
+        event_type,
+        felt,
         latitude,
+        limit,
         longitude,
         magnitude,
+        near_latitude,
+        near_longitude,
+        near_radius,
+        network,
+        order,
+        product,
+        review,
         significance,
         start_date,
     )
@@ -248,12 +320,24 @@ def _(DEFAULT_WINDOW_DAYS, mo, timedelta, utc_today):
 
 @app.cell
 def _(
+    alert,
+    cdi,
     depth,
     end_date,
+    event_type,
+    felt,
     latitude,
+    limit,
     longitude,
     magnitude,
     mo,
+    near_latitude,
+    near_longitude,
+    near_radius,
+    network,
+    order,
+    product,
+    review,
     significance,
     start_date,
 ):
@@ -269,6 +353,16 @@ def _(
             depth,
             latitude,
             longitude,
+            mo.md("**Near a point.** Blank searches the box alone."),
+            mo.hstack([near_latitude, near_longitude, near_radius], justify="start", gap=1, wrap=True),
+            mo.md("**Felt and alerts.** Each keeps only quakes that have them."),
+            mo.hstack([alert, felt], justify="start", gap=1, wrap=True),
+            cdi,
+            mo.md("**Event.**"),
+            mo.hstack([event_type, review], justify="start", gap=1, wrap=True),
+            mo.hstack([network, product], justify="start", gap=1, wrap=True),
+            mo.md("**Results.** A limit takes the first that many in this order."),
+            mo.hstack([order, limit], justify="start", gap=1, wrap=True),
             mo.hstack([count_button, fetch_button], justify="start", gap=1),
         ]
     )
@@ -280,19 +374,34 @@ def _(
 def _(
     DT_FORMAT,
     RequestParams,
+    alert,
+    cdi,
+    composer_filters,
     depth,
     end_date,
+    event_type,
+    felt,
     latitude,
+    limit,
     longitude,
     magnitude,
+    near_latitude,
+    near_longitude,
+    near_radius,
+    network,
+    order,
+    product,
+    review,
     significance,
     start_date,
 ):
     from datetime import datetime as _dt
 
     def current_params():
-        """The widget values as a validated RequestParams."""
-        return RequestParams(
+        """The widget values as a validated RequestParams. Raises
+        InvalidParamError, with the reason, for a query USGS or this app would
+        refuse."""
+        params = RequestParams(
             starttime=_dt.combine(start_date.value, _dt.min.time()).strftime(DT_FORMAT),
             endtime=_dt.combine(end_date.value, _dt.min.time()).strftime(DT_FORMAT),
             minmagnitude=magnitude.value[0],
@@ -305,28 +414,46 @@ def _(
             maxlatitude=latitude.value[1],
             minlongitude=longitude.value[0],
             maxlongitude=longitude.value[1],
+            **composer_filters(
+                near=(near_latitude.value, near_longitude.value, near_radius.value),
+                alert=alert.value, felt=felt.value, cdi=cdi.value,
+                eventtype=event_type.value, reviewstatus=review.value,
+                catalog=network.value, producttype=product.value,
+                orderby=order.value, limit=limit.value,
+            ),
         )
+        params.validate()
+        return params
 
     return (current_params,)
 
 
 @app.cell
-def _(DataLoader, count_button, current_params, mo):
+def _(
+    DataLoader,
+    InvalidParamError,
+    count_button,
+    current_params,
+    describe_count,
+    mo,
+):
     # Gated on the button: marimo re-runs this cell whenever any input changes,
     # so without the guard every slider drag would query the API.
     mo.stop(not count_button.value, mo.md("*Press **Preview count** to check the query.*"))
 
-    _n = DataLoader(current_params()).count()
-    mo.md(
-        f"**{_n:,} events match.**"
-        + ("  \n:warning: over the 20,000 record limit — narrow the query." if _n > 20000 else "")
-    )
+    try:
+        _params = current_params()
+        _said = describe_count(DataLoader(_params).count(), _params)
+    except InvalidParamError as _error:
+        _said = f":warning: Can't query: {_error.message}"
+    mo.md(f"**{_said}**")
     return
 
 
 @app.cell
 def _(
     DataLoader,
+    InvalidParamError,
     build_chart,
     current_params,
     fetch_button,
@@ -340,8 +467,12 @@ def _(
     # state rather than being returned, stopping no longer destroys it.
     mo.stop(not fetch_button.value, mo.md("*Press **Fetch data** to download.*"))
 
-    _loader = DataLoader(current_params())
-    _loader.query()
+    # A query that cannot be made says why, and the table keeps what it had.
+    try:
+        _loader = DataLoader(current_params())
+        _loader.query()
+    except InvalidParamError as _error:
+        mo.stop(True, mo.md(f":warning: **Can't query: {_error.message}**"))
     _frame = _loader.preprocess()
     set_df(_frame)
 

@@ -13,7 +13,10 @@ dash.register_page(__name__, path='/', name='Quick start')
 
 STEPS = [
     ('01', 'Set the query',
-     'Date, magnitude, significance, depth and a lat/lon box. Defaults cover the past 30 days.'),
+     'Date, magnitude, significance, depth and a lat/lon box. Then, if you want them: '
+     'a point and radius, PAGER alert, felt reports, event type, review status, '
+     'network, product, order and a limit, each off until set. Defaults cover the past '
+     '30 days.'),
     ('02', 'Preview count',
      'Asks USGS how many events match and downloads nothing.'),
     ('03', 'Fetch data',

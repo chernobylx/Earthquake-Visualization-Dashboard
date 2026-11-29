@@ -184,8 +184,9 @@ def test_opening_the_page_fetches_the_default_query(monkeypatch):
             return pd.DataFrame({'time': [pd.Timestamp('2026-11-01', tz='UTC')], 'mag': [5.1]})
 
     monkeypatch.setattr(dashboard, 'DataLoader', Loader)
-    rows, columns = dashboard.update_data_table(
-        '2026-10-26', '2026-11-26', [2.5, 10], [0, 3000], [-10, 800], [-90, 90], [-180, 180], 0)
+    rows, columns, _count = dashboard.update_data_table(
+        0, '2026-10-26', '2026-11-26', [2.5, 10], [0, 3000], [-10, 800], [-90, 90], [-180, 180],
+        None, None, None, None, None, [0, 12], None, None, None, None, 'time', None)
     assert asked.get('queried') and len(rows) == 1
     assert asked['params'].minmagnitude == 2.5
     assert [c['id'] for c in columns] == ['time', 'mag']
@@ -293,8 +294,7 @@ def test_the_query_card_carries_the_catalog_status():
     """Whether the catalog is live, the window asked for and how many quakes
     are loaded stand in the Query card's banner, not in the site's nav.
 
-    They are the card's first child and not the panel's ninth: the panel maps
-    its eight children to grid areas by position.
+    They are the card's first child, above the panel, not a tile in it.
     """
     loader = dashboard.build_loader()
     assert [getattr(c, 'id', None) or c.className for c in loader] == [
@@ -304,4 +304,4 @@ def test_the_query_card_carries_the_catalog_status():
     live, span, count = status.children
     assert live.className == 'status-live' and live.children[-1] == 'catalog live'
     assert (span.id, count.id) == ('header_range', 'header_count')
-    assert len(loader[1].children) == 8
+    assert 'catalog live' not in str(loader[1].children)

@@ -80,11 +80,26 @@ steps; click **Launch dashboard →**, or **Dashboard** in the rail on the left,
 1. Set your query in the **Query** card: date range, magnitude, significance, depth,
    latitude, and longitude. It opens on the last thirty days, read in UTC each time the
    page loads. Both dates count as 00:00 UTC, so the end bound sits on tomorrow — an end
-   date of today would stop before today's events.
-2. Click **Preview Count** to see how many events match, without downloading them.
+   date of today would stop before today's events. Four more tiles reach further into the
+   [USGS API](https://earthquake.usgs.gov/fdsnws/event/1/), each filter off until you set
+   it:
+   - **Near a point**: a latitude, a longitude and a radius in km. With the box, a quake
+     must be in both. The circle can cross the date line, which the box cannot.
+   - **Felt and alerts**: a PAGER alert level or above, a minimum number of *Did You Feel
+     It?* reports, and the intensity they add up to. Each keeps only quakes that have
+     that data, so on its whole range the intensity slider sends nothing.
+   - **Event**: the event type (earthquake, quarry blast, explosion and four more), whether
+     a seismologist has reviewed it, the network that located it, and a product USGS has
+     published for it, such as a ShakeMap.
+   - **Results**: the order, and a limit. With a limit, a fetch takes the first that many in
+     that order however many match: the 500 largest, say.
+2. Click **Preview Count** to see how many events match, without downloading them. A
+   query the API or the app would refuse says why there instead, such as a circle missing
+   its radius.
 3. Click **Fetch Data** to load the records into the **Loaded records** table. The
    **Linked views** chart draws itself from them; filtering the table narrows what it
-   draws.
+   draws. With no limit, more than 20,000 matches are refused, and the table keeps the
+   rows it had.
 
 The dashboard does step 3 for you when it opens: it arrives with the default query
 already loaded and charted, so the steps above are for changing the query. To be polite
@@ -258,7 +273,9 @@ M6.8 Kumamoto earthquake of July 2026 has a red alert and a `sig` of 723, fixed 
 separate significance record. Such a score is below its own alert part, so `dyfi_sig`
 is held at 0 and not left far below it.
 
-A single request is capped at 20,000 records by the API.
+A single request is capped at 20,000 records by the API. With no limit set, a fetch
+counts first and refuses more than that, rather than keep the newest 20,000; with a
+limit, it takes that many in the order chosen.
 
 ## Known limitations
 
