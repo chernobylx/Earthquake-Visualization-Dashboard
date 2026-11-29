@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Both query panels send ten more of the USGS API's parameters, each off until set.
+**Goal:** Both query panels send eleven more of the USGS API's parameters, and let the order and the limit be set, each off until set.
 
 **Architecture:** `data_loader.py` gains the new `RequestParams` fields and their checks,
 `composer_filters()` (controls' values to request keywords, off states left out),
@@ -106,7 +106,7 @@ asks no count. `count()` still drops `limit`.
       invalid query shows "Can't query: ..." under Matching Events and Fetch leaves the
       table (`no_update`); the count message comes from `describe_count`. Update the
       eight-tile test and the stale comments.
-- [ ] Run; fail. Implement tiles, CSS (`.field-grid`: label column and field column),
+- [ ] Run; fail. Implement tiles, CSS (`.field-grid`: as built, each label over its field),
       callbacks. Run `pixi run check`; pass. Commit.
 
 ### Task 5: The notebook's controls

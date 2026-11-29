@@ -72,12 +72,18 @@ limit, an offset and a sort order, but no control sets them. The API
 ## Layout
 
 - Dashboard: four tiles after Longitude: Near a point, Felt and alerts, Event, Results.
-  Each is a two-column grid of a small label and its field, so a tile stays about as
-  tall as the date tile. The card's grid fits tiles to the width (`auto-fit`, 190 px at
-  least), so twelve tiles make two rows at 1440 and 1920 px. The panel's comments and a
-  test still say its eight tiles map to grid areas by position; that CSS went in the
-  redesign (`b0c898c`), and both are corrected.
-- Notebook: the same controls in the query panel, whose grid cell grows to hold them.
+  As built, each puts a small label over its field, the field as wide as the tile. A
+  label beside its field was tried first, to keep a tile as short as the date tile, and
+  dropped: beside the label a dropdown had room for about seven characters once its
+  clear button and arrow took theirs, so "Green or above" read "Green ...". The new row
+  is about 290 px tall, the first 214. The card's grid fits tiles to the width
+  (`auto-fit`, 190 px at least), so twelve tiles make two rows from 1366 to 1920 px. The
+  panel's comments and a test still said its eight tiles map to grid areas by position;
+  that CSS went in the redesign (`b0c898c`), and both are corrected.
+- Notebook: the same controls in the query panel, its rows wrapping in the narrow
+  column. The panel's grid cell grows from 18 rows to 54 (360 px to 1,080), the count
+  and fetch messages each take the column's width, and the cells under it move down 35
+  rows, 700 px, which leaves blank space beside the panel under the table.
 
 ## Errors
 
