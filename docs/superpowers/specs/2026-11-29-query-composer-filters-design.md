@@ -87,9 +87,15 @@ limit, an offset and a sort order, but no control sets them. The API
   panel's comments and a test still said its eight tiles map to grid areas by position;
   that CSS went in the redesign (`b0c898c`), and both are corrected.
 - Notebook: the same controls in the query panel, its rows wrapping in the narrow
-  column. The panel's grid cell grows from 18 rows to 54 (360 px to 1,080), the count
-  and fetch messages each take the column's width, and the cells under it move down 35
-  rows, 700 px, which leaves blank space beside the panel under the table.
+  column. The panel's grid cell grows from 18 rows to 55 (360 px to 1,100), and the count
+  and fetch messages each take the column's width. As reviewed: at 1280 px the panel's
+  content is 1,097 px tall, so 54 rows cut 9 px off its buttons; and a refusal runs to
+  three 28 px lines at 1280 px ("Can't query: 50,958 events match - over the 20,000
+  limit, ..."), of which the fetch cell's 2 rows showed one. The count and fetch cells
+  are now 5 rows each, which hold three lines. The cells under them move down 41 rows,
+  820 px, which leaves blank space beside the panel under the table. Under about
+  1,260 px the panel's content outgrows its cell again; at 1920 px the panel's buttons
+  stand 283 px above its foot, so the count's answer lands below a 1,000 px window.
 
 ## Errors
 
