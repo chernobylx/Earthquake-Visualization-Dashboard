@@ -651,7 +651,9 @@
                   "calculate": "asin(clamp(sin(datum.lat * PI / 180) * sin(-rotate1 * PI / 180) + cos(datum.lat * PI / 180) * cos(-rotate1 * PI / 180) * cos((datum.lon + rotate0) * PI / 180), -1, 1)) * 180 / PI",
                   "as": "transformed_lat"
                 },
-                {"filter": "datum.transformed_lat >= horizonLat"},
+                {"calculate": "datum.transformed_lat >= horizonLat", "as": "facing"},
+                {"calculate": "datum.facing ? datum.lon : -rotate0", "as": "map_lon"},
+                {"calculate": "datum.facing ? datum.lat : -rotate1", "as": "map_lat"},
                 {
                   "calculate": "utcFormat(toDate(datum.time), '%Y-%m-%d %H:%M:%S') + ' UTC'",
                   "as": "_utc_time"
@@ -680,11 +682,18 @@
                 {"calculate": "isValid(fillFixed) ? 1 - fillFixed : fillByFlag && datum[FILL_VAR] === true ? 0 : 1", "as": "outline_level"}
               ],
               "params": [{"name": "BRUSH_MAP", "select": {"type": "interval"}}],
-              "mark": {"type": "point", "filled": true, "strokeWidth": 1.5, "cursor": "pointer"},
+              "mark": {
+                "type": "point",
+                "filled": true,
+                "strokeWidth": 1.5,
+                "cursor": {"expr": "datum.facing ? 'pointer' : 'default'"},
+                "tooltip": {"expr": "datum.facing ? {\"Location\": isValid(datum[\"place\"]) ? datum[\"place\"] : \"\"+datum[\"place\"], \"Time (UTC)\": isValid(datum[\"_utc_time\"]) ? datum[\"_utc_time\"] : \"\"+datum[\"_utc_time\"], \"Magnitude\": format(datum[\"mag\"], \"\"), \"Depth (km)\": format(datum[\"depth\"], \"\"), \"Significance\": format(datum[\"sig\"], \"\"), \"Latitude\": format(datum[\"lat\"], \".4f\"), \"Longitude\": format(datum[\"lon\"], \".4f\"), \"USGS\": isValid(datum[\"url\"]) ? datum[\"url\"] : \"\"+datum[\"url\"]} : null"}
+              },
               "encoding": {
-                "latitude": {"field": "lat", "type": "quantitative"},
-                "longitude": {"field": "lon", "type": "quantitative"},
+                "latitude": {"field": "map_lat", "type": "quantitative"},
+                "longitude": {"field": "map_lon", "type": "quantitative"},
                 "size": {
+                  "condition": {"test": "!datum.facing", "value": 0},
                   "field": "size_value",
                   "type": "quantitative",
                   "scale": {"type": "pow", "zero": false, "exponent": {"expr": "SIZE_EXP"}, "range": [{"expr": "SIZE_MIN * POINT_AREA"}, {"expr": "POINT_AREA"}]},
@@ -746,9 +755,9 @@
                         {"param": "BRUSH_HIST3"}
                       ]
                     },
-                    "value": {"expr": "datum.fill_level"}
+                    "value": {"expr": "datum.facing ? datum.fill_level : 0"}
                   },
-                  "value": {"expr": "datum.fill_level * FILTERED_OPACITY"}
+                  "value": {"expr": "datum.facing ? datum.fill_level * FILTERED_OPACITY : 0"}
                 },
                 "strokeOpacity": {
                   "condition": {
@@ -760,9 +769,9 @@
                         {"param": "BRUSH_HIST3"}
                       ]
                     },
-                    "value": {"expr": "datum.outline_level"}
+                    "value": {"expr": "datum.facing ? datum.outline_level : 0"}
                   },
-                  "value": {"expr": "datum.outline_level * FILTERED_OPACITY"}
+                  "value": {"expr": "datum.facing ? datum.outline_level * FILTERED_OPACITY : 0"}
                 },
                 "order": {
                   "condition": {
@@ -784,17 +793,7 @@
                   "scale": {"domain": {"expr": "SHAPE_VAR === 'alert' ? ['green', 'yellow', 'orange', 'red'] : ['no', 'yes']"}},
                   "legend": {"title": {"signal": "VAR_LABEL[SHAPE_VAR]"}}
                 },
-                "href": {"field": "url", "type": "nominal"},
-                "tooltip": [
-                  {"field": "place", "type": "nominal", "title": "Location"},
-                  {"field": "_utc_time", "type": "nominal", "title": "Time (UTC)"},
-                  {"field": "mag", "type": "quantitative", "title": "Magnitude"},
-                  {"field": "depth", "type": "quantitative", "title": "Depth (km)"},
-                  {"field": "sig", "type": "quantitative", "title": "Significance"},
-                  {"field": "lat", "type": "quantitative", "title": "Latitude", "format": ".4f"},
-                  {"field": "lon", "type": "quantitative", "title": "Longitude", "format": ".4f"},
-                  {"field": "url", "type": "nominal", "title": "USGS"}
-                ]
+                "href": {"field": "url", "type": "nominal", "condition": {"test": "!datum.facing", "value": null}}
               }
             }
           ]

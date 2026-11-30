@@ -355,8 +355,23 @@ def test_the_saved_spec_is_laid_out_to_be_read():
     # And a line runs past 100 columns only to hold a record or one long value.
     for line in lines:
         if len(line) > 100:
-            body = line.strip().rstrip(',')
-            assert body.startswith('{') or body.count('": ') <= 1, line[:120]
+            assert holds_a_record_or_one_value(line.strip().rstrip(',')), line[:120]
+
+
+def holds_a_record_or_one_value(body):
+    """A line of laid-out JSON: a record of plain values, one member with a
+    plain value, or a plain value."""
+    try:
+        value = json.loads(body)
+    except ValueError:
+        member = json.loads('{' + body + '}')
+        if len(member) != 1:
+            return False
+        value = next(iter(member.values()))
+        return not isinstance(value, (dict, list))
+    if isinstance(value, dict):
+        return all(not isinstance(item, (dict, list)) for item in value.values())
+    return not isinstance(value, list)
 
 
 def test_no_text_in_the_rows_can_end_the_script():

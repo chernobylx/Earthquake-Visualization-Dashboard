@@ -35,7 +35,9 @@ others.
   and the land's each by a hue, a saturation and a lightness slider). These are the
   chart's own controls rather than the app's, so moving one redraws at once with no
   trip to the server. On the orthographic, gnomonic and stereographic projections the
-  far side of the globe is hidden rather than drawn through.
+  far side of the globe is hidden rather than drawn through. Its quakes stay in the map's
+  scales, so the legends hold still as the globe turns, but are drawn clear and at no
+  size, with no tooltip or link; the histograms and the heatmap leave them out.
 - **Every point identifies its event** — hover an earthquake for its place, its instant
   to the second in UTC, magnitude, depth, significance and coordinates to four
   decimals; click it to open its record on earthquake.usgs.gov in a new tab.

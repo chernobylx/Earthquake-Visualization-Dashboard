@@ -107,8 +107,10 @@ loader.load = (uri, options) => {
   return fetched.get(uri);
 };
 
-/** A fresh view of `compiled`, run once with `signals` set. */
-async function open(compiled, signals = {}) {
+/** A fresh view of `compiled`, run once with `signals` set over BASE, or over
+ * nothing for the section that checks what the chart opens on. */
+async function open(compiled, signals = {}, { asOpened = false } = {}) {
+  signals = asOpened ? signals : { ...BASE, ...signals };
   const quiet = { ...logger, warn() {} };
   const view = new vega.View(vega.parse(compiled), { renderer: 'none', loader, logger: quiet });
   // Once before anything is set. A control takes its opening value from the
@@ -273,6 +275,12 @@ const CAMERA = { PROJECTION: 'equirectangular', rotate0_deg: 0, rotate1_deg: 0, 
 // quake lacks, on a scheme that brightens all the way up, and a yes-or-no fill.
 // What the chart opens on is the template's business, and has its own section.
 const FLAT = { ...CAMERA, COLOR_VAR: 'sig', HEAT_COLOR: 'sig', COLOR_SCHEME: 'magma', OPACITY_VAR: 'mag', SHAPE_VAR: 'tsunami', FILL_VAR: 'is_sig' };
+// Under every section's own settings, the picks those sections were written
+// against, where the chart opened until Jonathan's defaults of 2026-11-30. A
+// section about behaviour then reads the same whatever the chart opens on.
+const BASE = { HIST2: 'mag', HIST3: 'depth', HEAT_X: 'time', HEAT_Y: 'depth', HEAT_X_LOG: false,
+  HEAT_Y_LOG: false, HEAT_COLOR: 'mmi', CELL_METRIC: 'mean', HEAT_EXP_LOG: 0, COLOR_VAR: 'mmi',
+  OPACITY_VAR: 'cdi', FILL_VAR: 'sig', FILTERED_OPACITY: 0.5 };
 
 console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
 
@@ -510,12 +518,13 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
     }
   }
   { // The colour floor: how far down its scheme the colour scale starts. It
-    // opens at 0.2, leaving out the darkest fifth; at 0 the lowest quake is
-    // darker, further up it is lighter, and at 1 every quake has one colour.
+    // opens at 0, the whole scheme (at 0.2, leaving out the darkest fifth,
+    // until 2026-11-30); lower, the lowest quake is darker, further up it is
+    // lighter, and at 1 every quake has one colour.
     const floor = spec.params.find(p => p.name === 'COLOR_MIN');
     if (!floor) fail('there is no colour floor');
     else {
-      if (opensAt(floor) !== 0.2 || floor.bind.min !== 0 || floor.bind.max !== 1 || floor.bind.step !== 0.01) fail(`the colour floor opens at ${opensAt(floor)} and runs from ${floor.bind.min} to ${floor.bind.max} by ${floor.bind.step}`);
+      if (opensAt(floor) !== 0 || floor.bind.min !== 0 || floor.bind.max !== 1 || floor.bind.step !== 0.01) fail(`the colour floor opens at ${opensAt(floor)} and runs from ${floor.bind.min} to ${floor.bind.max} by ${floor.bind.step}`);
       const shades = () => points().map(p => brightness(p.fill)).filter(Number.isFinite);
       const seen = {};
       await set(view, { COLOR_VAR: 'mag', COLOR_SCHEME: 'magma' });
@@ -527,7 +536,7 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
       if (!(seen[0].darkest < seen[0.2].darkest && seen[0.2].darkest < seen[0.6].darkest))
         fail(`the darkest quake's brightness is ${seen[0].darkest.toFixed(1)}, ${seen[0.2].darkest.toFixed(1)} and ${seen[0.6].darkest.toFixed(1)} at a colour floor of 0, 0.2 and 0.6: it should rise`);
       if (seen[1].kinds !== 1 || seen[0.2].kinds < 2) fail(`at a colour floor of 1 the quakes have ${seen[1].kinds} colours, and ${seen[0.2].kinds} at 0.2`);
-      await set(view, { COLOR_MIN: 0.2 });
+      await set(view, { COLOR_MIN: opensAt(floor) });
       say(`colour floor: the darkest quake's brightness is ${seen[0].darkest.toFixed(1)} at 0, ${seen[0.2].darkest.toFixed(1)} at 0.2 and ${seen[0.6].darkest.toFixed(1)} at 0.6; one colour at 1`);
     }
   }
@@ -766,19 +775,22 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
       }
       await set(plain, { [slider]: 0, [off]: false });
     }
-    // With no quake on the side of the globe that faces the reader nothing is
-    // coloured, the points' scale has no range, and Vega labelled its two ends:
-    // "Infinity" printed on "-Infinity" at the middle of a black bar. Nothing
-    // to show is shown as nothing: no label, and no bar.
+    // With no quake on the side of the globe that faces the reader, nothing was
+    // coloured, the points' scale had no range, and Vega labelled its two ends:
+    // "Infinity" printed on "-Infinity" at the middle of a black bar. Since
+    // 2026-11-30 the map keeps the far side unseen, so its scales hold every
+    // quake however the globe turns: nothing is drawn, and every legend still
+    // reads the quakes' own range, its colour bar filled.
     const far = spec.datasets.eq.map((r, n) => ({ ...r, lon: 150 + (n % 40), lat: (n % 30) - 15 }));
     const away = await open(compile({ ...spec, datasets: { eq: far } }), { PROJECTION: 'orthographic', rotate0_deg: 0, rotate1_deg: 0, rotate2_deg: 0 });
-    if (items(away, 'map_points').length) fail(`${items(away, 'map_points').length} quakes between 150 and 190 east are drawn on a globe facing 0`);
+    const farDrawn = items(away, 'map_points').filter(p => Math.max(p.fillOpacity, p.strokeOpacity) > 0).length;
+    if (items(away, 'map_points').length !== far.length || farDrawn) fail(`of ${far.length} quakes between 150 and 190 east, the map holds ${items(away, 'map_points').length} and draws ${farDrawn} on a globe facing 0`);
     for (const step of [0, 1]) {
       await set(away, { COLOR_EXP_LOG: step });
       for (const legend of pointLegends(away)) {
         const read = texts(legend[4], 'legend-label').filter(t => t.trim());
         if (read.some(t => /Infinity|NaN/.test(t)) || crowded(legend[4]).length) fail(`with no quake in view, slider ${step}: the legend ${legend[0]} reads ${read.join(' ')}`);
-        walk(legend[4], n => { if (n.role === 'legend-gradient' && n.items[0].fill !== 'transparent') fail(`with no quake in view, slider ${step}: the colour bar is filled ${JSON.stringify(n.items[0].fill).slice(0, 60)}`); });
+        walk(legend[4], n => { if (n.role === 'legend-gradient' && n.items[0].fill?.gradient !== 'linear') fail(`with no quake in view, slider ${step}: the colour bar is filled ${JSON.stringify(n.items[0].fill).slice(0, 60)}, not with the scale`); });
       }
     }
     say(`every colour legend with a range shows ${fewest} labels or more, none drawn over another and none left out without a cause, each where the template worked it out: ${counted} legends with a range over ${tried} settings, ${turned} turns of the globe and three new sets of rows; ${boxed} settings with a "No contrast" box ticked show none; nothing in view leaves the points' colour legend bare`);
@@ -951,12 +963,13 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   const most = key => Math.max(...points().map(i => i[key]));
   const near = (a, b) => Math.abs(a - b) < 1e-6;
   const LARGEST = 361;
-  if (!near(least('opacity'), 0.01) || !near(most('opacity'), 1)) fail(`opacity opens running ${least('opacity')} to ${most('opacity')}, not 0.01 to 1`);
+  const floorOf = name => opensAt(spec.params.find(p => p.name === name));
+  if (!near(least('opacity'), floorOf('OPACITY_MIN')) || !near(most('opacity'), 1)) fail(`opacity opens running ${least('opacity')} to ${most('opacity')}, not ${floorOf('OPACITY_MIN')} to 1`);
   for (const floor of [0.4, 0, 1]) {
     await set(view, { OPACITY_MIN: floor });
     if (!near(least('opacity'), floor) || !near(most('opacity'), 1)) fail(`OPACITY_MIN = ${floor}: opacity runs ${least('opacity')} to ${most('opacity')}`);
   }
-  if (!near(least('size'), 0.3 * LARGEST) || !near(most('size'), LARGEST)) fail(`size opens running ${least('size')} to ${most('size')}, not ${0.3 * LARGEST} to ${LARGEST}`);
+  if (!near(least('size'), floorOf('SIZE_MIN') * LARGEST) || !near(most('size'), LARGEST)) fail(`size opens running ${least('size')} to ${most('size')}, not ${floorOf('SIZE_MIN') * LARGEST} to ${LARGEST}`);
   // Whatever sets the size: magnitude, where nothing is near zero; pager_sig,
   // where most quakes are zero; depth, which is handed over as a negative.
   for (const variable of spec.params.find(p => p.name === 'SIZE_VAR').bind.options) {
@@ -983,27 +996,29 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   say(`floors: the faintest quake is drawn at OPACITY_MIN, the smallest at SIZE_MIN x ${LARGEST}, by any variable; the legends reach ${bottom.toFixed(0)} px down at most`);
 }
 
-{ // As it opens: colour by measured shaking on turbo, opacity by reported
-  // shaking, shape by alert, fill by significance.
-  const view = await open(compiled, CAMERA);
+{ // As it opens, where Jonathan set it on 2026-11-30: colour by significance
+  // on turbo, opacity by measured shaking, shape by alert, and fill by
+  // Significant, so a significant quake is filled and any other an outline.
+  const view = await open(compiled, CAMERA, { asOpened: true });
   const points = items(view, 'map_points');
   if (points.length !== ROWS) fail(`the chart opens with ${points.length} of ${ROWS} quakes drawn`);
   const titles = legendTitles(view);
-  const wanted = ['MMI (measured)', 'Magnitude', 'PAGER alert', 'CDI (reported)', 'Quakes per cell', 'MMI (measured)'];
+  const wanted = ['Significance', 'Magnitude', 'PAGER alert', 'MMI (measured)', 'Quakes per cell', 'Significance'];
   if (JSON.stringify([...titles].sort()) !== JSON.stringify([...wanted].sort())) fail(`the chart opens with legends ${titles.join(' | ')}`);
-  // A quake with no MMI is grey; the rest are coloured, and not all alike.
+  // A quake with no significance would be grey; the rest are coloured, and not all alike.
   const grey = points.filter(p => p.fill === 'grey');
-  if (grey.length !== ROWS - having('mmi') || grey.some(p => p.datum.mmi != null)) fail(`${grey.length} points open grey; ${ROWS - having('mmi')} quakes have no MMI`);
+  if (grey.length !== ROWS - having('sig') || grey.some(p => p.datum.sig != null)) fail(`${grey.length} points open grey; ${ROWS - having('sig')} quakes have no significance`);
   const hues = new Set(points.filter(p => p.fill !== 'grey').map(p => p.fill));
-  // Turbo runs blue to red: the lowest MMI is bluer than it is red, the highest redder.
+  // From a floor of 0 Vega's turbo starts all but black, #23171b, before its
+  // blues, and ends red: the least significant quake is near black, the most
+  // redder than it is blue.
   const rgb = fill => /rgb\((\d+), (\d+), (\d+)\)/.exec(fill).slice(1).map(Number);
-  const ranked = points.filter(p => p.datum.mmi != null).sort((a, b) => a.datum.mmi - b.datum.mmi);
+  const ranked = points.filter(p => p.datum.sig != null).sort((a, b) => a.datum.sig - b.datum.sig);
   const [low, high] = [rgb(ranked[0].fill), rgb(ranked.at(-1).fill)];
-  if (hues.size < 50 || !(low[2] > low[0] && high[0] > high[2])) fail(`the opening colours do not run blue to red: lowest MMI ${ranked[0].fill}, highest ${ranked.at(-1).fill}`);
-  // Every quake has its outline, and its fill is as solid as its score is high.
-  if (points.some(p => p.strokeOpacity !== 1)) fail('the chart opens with a quake that has no outline');
-  const bySig = [...points].sort((a, b) => a.datum.sig - b.datum.sig);
-  if (bySig[0].fillOpacity !== 0 || bySig.at(-1).fillOpacity !== 1) fail(`the fill opens from ${bySig[0].fillOpacity} to ${bySig.at(-1).fillOpacity}, not 0 to 1 by significance`);
+  if (hues.size < 50 || !(Math.max(...low) < 64 && high[0] > high[2])) fail(`the opening colours do not run from near black to red: lowest significance ${ranked[0].fill}, highest ${ranked.at(-1).fill}`);
+  // A significant quake is filled, with no outline; any other is an outline.
+  const amiss = points.filter(p => p.datum.is_sig ? !(p.fillOpacity === 1 && p.strokeOpacity === 0) : !(p.fillOpacity === 0 && p.strokeOpacity === 1));
+  if (amiss.length || !points.some(p => p.datum.is_sig) || points.every(p => p.datum.is_sig)) fail(`the chart opens with ${amiss.length} quakes not filled as significant or outlined as not`);
   const shapes = new Set(points.map(p => `${p.datum.alert} ${p.shape}`));
   if (shapes.size !== 4) fail(`the chart opens with shapes ${[...shapes].join(', ')}, not one to an alert level`);
   // Each histogram opens with as many bins as the Freedman-Diaconis rule
@@ -1274,31 +1289,50 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   say(`coloured layers match their grey totals bin for bin in ${compared} settings`);
 }
 
-{ // The far side of the globe is left out of every coloured view, and only there.
+{ // The far side of the globe is left out of every coloured view but the map,
+  // which keeps it unseen, so the map's scales and legends hold every quake
+  // however the globe turns (Jonathan, 2026-11-30). An unseen quake is drawn
+  // clear and at no size, in the middle of the view, and is no link, tooltip
+  // or pointer.
   const facing = (r, rotate0, rotate1) => {
     const rad = Math.PI / 180;
     const s = Math.sin(r.lat * rad) * Math.sin(-rotate1 * rad) +
       Math.cos(r.lat * rad) * Math.cos(-rotate1 * rad) * Math.cos((r.lon + rotate0) * rad);
     return Math.asin(Math.min(1, Math.max(-1, s))) / rad;
   };
+  const SCALES = ['size', 'map_view_opacity', 'color', 'stroke', 'shape'];
   const report = [];
+  let domains = null;
   for (const [projection, rotate0, rotate1, horizon] of
-    [['orthographic', 0, 0, 0], ['orthographic', 60, -20, 0], ['gnomonic', 0, 0, 30], ['mercator', 60, -20, -90]]) {
+    [['orthographic', 0, 0, 0], ['orthographic', 60, -20, 0], ['orthographic', 200, 30, 0],
+     ['gnomonic', 0, 0, 30], ['stereographic', 120, 10, -52], ['mercator', 60, -20, -90]]) {
     const view = await open(compiled, { ...FLAT, PROJECTION: projection, rotate0_deg: rotate0, rotate1_deg: rotate1 });
+    const where = `${projection} at ${rotate0}, ${rotate1}`;
     const seen = (...columns) => spec.datasets.eq.filter(r =>
       facing(r, rotate0, rotate1) >= horizon && columns.every(c => r[c] != null)).length;
     const got = {
-      map_points: items(view, 'map_points').length, hist1_filtered: rowsIn(view, 'hist1_filtered'),
-      hist2_filtered: rowsIn(view, 'hist2_filtered'), hist3_filtered: rowsIn(view, 'hist3_filtered'),
-      heat_filtered: rowsIn(view, 'heat_filtered'),
+      hist1_filtered: rowsIn(view, 'hist1_filtered'), hist2_filtered: rowsIn(view, 'hist2_filtered'),
+      hist3_filtered: rowsIn(view, 'hist3_filtered'), heat_filtered: rowsIn(view, 'heat_filtered'),
     };
-    const want = { map_points: seen(), hist1_filtered: seen('time'), hist2_filtered: seen('mag'),
+    const want = { hist1_filtered: seen('time'), hist2_filtered: seen('mag'),
       hist3_filtered: seen('depth'), heat_filtered: seen('time', 'depth') };
     for (const name of Object.keys(want))
-      if (got[name] !== want[name]) fail(`${projection} at ${rotate0}, ${rotate1}: ${name} holds ${got[name]} quakes, ${want[name]} face the viewer`);
-    report.push(`${projection} ${rotate0},${rotate1}: ${got.map_points}`);
+      if (got[name] !== want[name]) fail(`${where}: ${name} holds ${got[name]} quakes, ${want[name]} face the viewer`);
+    const points = items(view, 'map_points');
+    if (points.length !== spec.datasets.eq.length) fail(`${where}: the map holds ${points.length} quakes of ${spec.datasets.eq.length}`);
+    const shown = points.filter(p => Math.max(p.fillOpacity, p.strokeOpacity) > 0);
+    if (shown.length !== seen()) fail(`${where}: the map shows ${shown.length} quakes, ${seen()} face the viewer`);
+    const unseen = points.filter(p => !(Math.max(p.fillOpacity, p.strokeOpacity) > 0));
+    const answers = unseen.filter(p => p.tooltip != null || p.href != null || p.cursor !== 'default' || p.size !== 0);
+    if (answers.length) fail(`${where}: ${answers.length} unseen quakes still answer the mouse, the first with tooltip ${JSON.stringify(answers[0].tooltip)}, href ${answers[0].href}, cursor ${answers[0].cursor}, size ${answers[0].size}`);
+    if (unseen.length && !unseen.every(p => Number.isFinite(p.x) && Number.isFinite(p.y))) fail(`${where}: an unseen quake is drawn at no place`);
+    if (shown.some(p => p.tooltip == null || p.cursor !== 'pointer')) fail(`${where}: a quake in view has no tooltip or no pointer`);
+    const now = JSON.stringify(SCALES.map(name => view.scale(name).domain()));
+    if (domains === null) domains = now;
+    else if (now !== domains) fail(`${where}: the map's scales read ${now}, not ${domains} as at first`);
+    report.push(`${projection} ${rotate0},${rotate1}: ${shown.length} shown of ${points.length}`);
   }
-  say(`quakes in view of ${ROWS}: ${report.join('; ')}`);
+  say(`quakes in view of ${ROWS}, the map's five scales the same at every turn: ${report.join('; ')}`);
 }
 
 { // The heatmap: any pair of variables, any grid, any statistic.
@@ -1442,16 +1476,18 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   await set(view, { COLOR_SCHEME: 'viridis' });
   if (cellFills() === before) fail('the colour scheme did not change the heatmap');
   // And their floor.
-  const floored = cellFills();
-  await set(view, { COLOR_MIN: 0 });
+  const floored = cellFills(), opened = view.signal('COLOR_MIN');
+  await set(view, { COLOR_MIN: opened === 0 ? 0.2 : 0 });
   if (cellFills() === floored) fail('the colour floor did not change the heatmap');
-  await set(view, { COLOR_MIN: 0.2 });
-  if (cellFills() !== floored) fail('the colour floor back at 0.2 did not put the heatmap back');
+  await set(view, { COLOR_MIN: opened });
+  if (cellFills() !== floored) fail(`the colour floor back at ${opened} did not put the heatmap back`);
   say(`heatmap colour: ${options.length} variables, each cell at the mean of its quakes; legend by magnitude reads ${read}`);
 }
 
-{ // Log axes: bins of equal width in sign(v) * log(1 + |v|).
-  const view = await open(compiled, { ...FLAT, HEAT_X: 'depth', HEAT_Y: 'felt', heat_x_bins: 12, heat_y_bins: 8 });
+{ // Log axes: bins of equal width in sign(v) * log(1 + |v|). Both boxes start
+  // unticked here; the chart opens with them ticked.
+  const view = await open(compiled, { ...FLAT, HEAT_X: 'depth', HEAT_Y: 'felt', heat_x_bins: 12, heat_y_bins: 8,
+    HEAT_X_LOG: false, HEAT_Y_LOG: false });
   const rows = spec.datasets.eq;
   const T = v => (v < 0 ? -1 : 1) * Math.log(1 + Math.abs(v)), U = t => (t < 0 ? -1 : 1) * (Math.exp(Math.abs(t)) - 1), same_ = v => v;
   const span = (v, f) => { const xs = rows.map(r => r[v]).filter(x => x != null).map(f); const lo = Math.min(...xs); return [lo, (Math.max(...xs) - lo) || 1]; };
@@ -1565,10 +1601,11 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   const view = await open(compiled);
   const land = () => items(view, 'land')[0].fill, water = () => items(view, 'water')[0].fill;
   const before = [land(), view.background()];
-  // They open within one step of 255 of the colours their inputs had.
+  // They open on the colours Jonathan set on 2026-11-30: the water at a hue
+  // of 230, saturation 100 and lightness 95, the land at 200, 75 and 90.
   const near = (fill, r, g, b) => { const m = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(fill); return !!m && [r, g, b].every((c, i) => Math.abs(+m[i + 1] - c) <= 1); };
-  if (!near(water(), 0x17, 0x17, 0x2b)) fail(`the water opens filled ${water()}, not #17172b`);
-  if (!near(land(), 0x3a, 0x2f, 0x4d)) fail(`the land opens filled ${land()}, not #3a2f4d`);
+  if (!near(water(), 229, 234, 255)) fail(`the water opens filled ${water()}, not rgb(229, 234, 255)`);
+  if (!near(land(), 210, 236, 249)) fail(`the land opens filled ${land()}, not rgb(210, 236, 249)`);
   for (const [name, read] of [['WATER', water], ['LAND', land]]) {
     const opens = Object.fromEntries(['H', 'S', 'L'].map(part => [`${name}_${part}`, view.signal(`${name}_${part}`)]));
     const at = async signals => { await set(view, { ...opens, ...signals }); return read(); };
