@@ -76,8 +76,8 @@ layout = html.Div([
     html.P('Quick start', className='guide-eyebrow'),
     html.H1('Query the USGS catalog, then brush it from any angle.'),
     html.P('Every view shares one set of Vega-Lite selections, so a brush drawn on the map '
-           'or any histogram filters all the others. Capped at 20,000 records per '
-           'request.', className='guide-lede'),
+           'or any histogram filters all the others. A fetch loads up to 20,000 records; '
+           'with no limit set, a query matching more is refused.', className='guide-lede'),
 
     html.Div([
         html.Div([

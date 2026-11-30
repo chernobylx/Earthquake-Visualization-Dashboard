@@ -191,7 +191,8 @@ def build_date_range():
 def build_mag_range():
     widget = []
     widget.append(html.H5('Magnitude',
-        title="Filters the event's preferred magnitude, usually moment magnitude."))
+        title="Filters the event's preferred magnitude, usually moment magnitude; with a "
+              "network picked, that network's own."))
     widget.append(
         dcc.RangeSlider(
             min=0,

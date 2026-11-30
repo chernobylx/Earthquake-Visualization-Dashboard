@@ -81,10 +81,10 @@ class TestDataLoader:
 
 
 class TestCountDoesNotSendLimit:
-    #The USGS count endpoint honours 'limit', so sending it makes the count
-    #saturate at the cap: any larger window reports exactly 20,000 and the
-    #query() guard can never fire. Offline test -- it inspects the outgoing
-    #request rather than the live catalogue.
+    #The USGS count endpoint honours 'limit': sent one, it counts no further
+    #(with limit=500, at most 500), and Preview Count needs every match.
+    #Offline test -- it inspects the outgoing request rather than the live
+    #catalogue.
     def test_count_omits_limit(self, monkeypatch):
         sent = {}
 
