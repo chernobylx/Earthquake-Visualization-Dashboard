@@ -121,10 +121,13 @@ query from memory, so reloading the page or fetching an unchanged query costs US
 nothing. A quake newer than that shows up once the ten minutes have passed.
 
 The controls in the **Linked views** card belong to the chart itself and redraw it as you
-move them. Each group sits by the view it changes: the points' over the map; the
-camera's directly under it, so the map stays in view while they move; the heatmap's
-directly under the heatmap, which is as tall as the map; each histogram's beside that
-histogram; and the colours' in the chart's bottom right corner. The map opens on the
+move them. Each group sits by the view it changes: the points' over the map, and the
+heatmap's beside them, over the heatmap, out to the chart's right edge; the camera's
+directly under the map, so the map stays in view while they move; each histogram's
+beside that histogram; and the colours' in the chart's bottom right corner. The
+heatmap's stand in four columns as the points' do: each axis's picker over its bins and
+its log box, and the colour's picker over its statistic, its contrast and its "No
+contrast" box. The map opens on the
 naturalEarth1 projection at a zoom of 0.6, spun 180 degrees to centre the Pacific; spin
 runs from 0 to 360. Spin and tilt each
 have a minutes slider under their degrees, for aiming at high zoom; a bin slider always
@@ -169,7 +172,7 @@ scale from 0 to the fullest cell with no brush, so a brush darkens the cells it 
 and leaves the legend alone; the statistic picker has nothing to do then. It opens on the maximum `sig` of
 each cell, over MMI across and depth down, both on log axes, and at a contrast of -0.1. It shares the
 points' colour scheme and floor, and no longer follows the points' colour picker. It has a
-contrast slider and a "No contrast" box of its own, in a strip under its other controls.
+contrast slider and a "No contrast" box of its own, under its colour picker and statistic.
 A box for each of its axes bins that axis evenly in sign(v) × log(1 + |v|) instead of
 in v, which spreads out a variable crowded near zero, such as depth or felt reports,
 and still has a place for zeros and for depths, which the chart holds as negatives.
@@ -404,7 +407,7 @@ exercised directly by the test suite, without standing up a server.
 | `docs/make_figures.mjs` / `docs/make_marimo_figure.mjs` | Regenerate those images by driving the running apps with headless Chrome |
 | `docs/cdp.mjs` | The DevTools Protocol client both figure scripts share |
 | `docs/check_linked_views.mjs` | Runs the Dash chart's spec headlessly under the Vega versions it ships to, and fails if a control or a brush stops working |
-| `docs/check_layout.mjs` | Loads the running app in headless Chrome and fails if a group of controls laid over the chart covers another, covers a plot, or leaves the chart |
+| `docs/check_layout.mjs` | Loads the running app in headless Chrome and fails if a group of controls laid over the chart covers another, covers a plot, or leaves the chart, or if the points' or the heatmap's controls above the chart are out of their columns, reach over the chart, or the heatmap's do not stand beside the points' out to the chart's right edge |
 | `docs/check_brush.mjs` | Loads the running app in headless Chrome, drags the mouse over the map and then a histogram, and fails if the points left coloured are not the ones inside the box, or if a brush empties another view |
 | `docs/check_export.mjs` | Saves the chart as two pages from synthetic rows, as from 1920 and 1440 px windows, opens each from disk in headless Chrome, and fails unless it draws with no warning, only the map's controls, above the chart and lined up with the map, the map grown into the room they leave, with the globe grown as much and in its middle, the heatmap as tall as the map and the histograms, nothing over the map's legends or any axis, and no axis label hidden |
 | `docs/check_bins.mjs` | Loads the running app in headless Chrome and fails if a histogram does not open with the Freedman–Diaconis rule's bins, or a bin slider moved by hand is not kept through a redraw |

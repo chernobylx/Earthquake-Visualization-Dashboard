@@ -406,21 +406,27 @@ def build_visualizer():
     # Dash only ever sends new rows.
     #
     # Each group of controls sits by the view it changes: the points' over the
-    # map; the camera's under it, in a gap the chart leaves; the heatmap's under
-    # the heatmap; each histogram's beside it; the colours' in the bottom right
-    # corner. All but the first are laid over the chart, which is one SVG and
-    # cannot hold them. assets/chart_fit.js reads where each view was drawn and
-    # styles.css lines the groups up with them.
+    # map and the heatmap's beside them, over the heatmap; the camera's under
+    # the map, in a gap the chart leaves; each histogram's beside it; the
+    # colours' in the bottom right corner. All but the first two are laid over
+    # the chart, which is one SVG and cannot hold them. assets/chart_fit.js
+    # reads where each view was drawn and styles.css lines the groups up with
+    # them.
     return [
         html.Div(build_visualizer_control_panel(), id='visualizer_control_panel',
                  className='control-panel', **{'data-section': 'Linked views'}),
         html.Div([
             html.Div('No rows to chart. Fetch Data, or loosen the table filter.',
                      className='chart-empty'),
-            html.Div(
+            # Above the chart, in the flow of the page: the points' controls over
+            # the map and the heatmap's beside them, out to the chart's right
+            # edge, where there is room for both to stand four deep.
+            html.Div([
                 html.Div(control_group('Points', 'point_controls', 'paired-controls'),
                          className='over-map'),
-                className='chart-top'),
+                html.Div(control_group('Heatmap', 'heat_controls', 'paired-controls'),
+                         className='over-heat'),
+            ], className='chart-top'),
             # The chart, and everything laid over it. This wrapper is what those
             # are positioned against.
             html.Div([
@@ -444,16 +450,9 @@ def build_visualizer():
                     opt={'renderer': 'svg', 'actions': False, 'bind': '#chart_controls'},
                 ),
                 html.Div(id='map_controls', className='map-controls'),
-                # No title: each control already says "Heatmap", and the block
-                # has to fit above the histograms' rows.
-                html.Div(html.Div(id='heat_controls', className='paired-controls'),
-                         className='under-heat'),
-                # The heatmap's contrast, in a strip of its own: under its other
-                # controls, in the first histogram's row, which is empty there.
-                html.Div(id='heat_contrast_controls', className='heat-contrast'),
-                # One row per histogram, beside it and as tall: its variable and
-                # its bins, and beside the first the box that sets all three's
-                # counts to a log scale.
+                # One row per histogram, beside it and as tall: its variable, its
+                # bins, and the boxes that put its axis and its counts on log
+                # scales.
                 *[html.Div(id=f'hist{n}_controls', className=f'beside-hist beside-hist{n}')
                   for n in (1, 2, 3)],
                 html.Div(control_group('Colours', 'colour_controls',
@@ -481,9 +480,11 @@ def control_group(name, container_id, layout):
     fills it. A 'paired-controls' container fills column by column, so the
     second control of each pair in the template lands under the first: a bin
     slider under its selector, a minutes slider under its degrees. It is two
-    rows deep, but for the points' controls, which the stylesheet makes four:
-    a picker, its contrast, the box that turns the contrast off and its floor.
-    'swatch-controls', the colours, fills row by row instead, three narrow
+    rows deep, but for the points' and the heatmap's, which the stylesheet
+    makes four: the points' a picker, its contrast, the box that turns the
+    contrast off and its floor; the heatmap's an axis's picker, its bins and
+    its log box, and the colour's picker, its statistic, its contrast and the
+    box. 'swatch-controls', the colours, fills row by row instead, three narrow
     columns across: three swatches, the water's three sliders, the land's, and
     the scale across the last row.
     """

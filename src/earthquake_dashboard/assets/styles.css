@@ -560,8 +560,9 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
 
 /* ---- the chart's own controls ------------------------------------------
    vega-embed draws one .vega-bind per bound param and wires it straight to
-   the view. The template names a container for each group: the camera's go
-   under the map, the rest into the blocks below. #chart_controls is where a
+   the view. The template names a container for each group: the points' and
+   the heatmap's go above the chart, the camera's under the map, the rest into
+   the blocks below. #chart_controls is where a
    param that names none would land; display: contents lets each of those sit
    in the Linked views grid as a cell of its own. */
 /* The help and the chart's Save as HTML share a row, so in a window 960 px or
@@ -578,20 +579,20 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
     min-width: 0;
 }
 .chart-controls .vega-bind:hover { background: #1d1826; }
-:is(.chart-controls, .paired-controls, .beside-hist, .map-controls, .heat-contrast) .vega-bind label {
+:is(.chart-controls, .paired-controls, .beside-hist, .map-controls) .vega-bind label {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 6px 4px;
 }
-:is(.chart-controls, .paired-controls, .beside-hist, .map-controls, .heat-contrast) .vega-bind-name {
+:is(.chart-controls, .paired-controls, .beside-hist, .map-controls) .vega-bind-name {
     grid-column: 1 / -1;
     font-size: 10px;
     letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--ink-4);
 }
-:is(.chart-controls, .paired-controls, .beside-hist, .map-controls, .heat-contrast) input[type='range'] {
+:is(.chart-controls, .paired-controls, .beside-hist, .map-controls) input[type='range'] {
     width: 100%;
     margin: 0;
     accent-color: var(--lilac-2);
@@ -600,14 +601,14 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
     padding: 0;
 }
 /* The live value vega-embed prints after each slider. */
-:is(.chart-controls, .paired-controls, .beside-hist, .map-controls, .heat-contrast) input[type='range'] + span {
+:is(.chart-controls, .paired-controls, .beside-hist, .map-controls) input[type='range'] + span {
     /* No wider than the longest number it shows, so the slider gets the rest. */
     min-width: 3ch;
     text-align: right;
     font-size: 11px;
     color: var(--ink-2);
 }
-:is(.chart-controls, .paired-controls, .beside-hist, .map-controls, .heat-contrast) select {
+:is(.chart-controls, .paired-controls, .beside-hist, .map-controls) select {
     grid-column: 1 / -1;
     width: 100%;
     background: var(--field);
@@ -618,7 +619,7 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
     font-size: 12px;
     padding: 6px 9px;
 }
-:is(.chart-controls, .paired-controls, .beside-hist, .map-controls, .heat-contrast) select:hover { border-color: #46395d; }
+:is(.chart-controls, .paired-controls, .beside-hist, .map-controls) select:hover { border-color: #46395d; }
 :is(.chart-controls, .paired-controls) input[type='color'] {
     grid-column: 1 / -1;
     width: 100%;
@@ -630,7 +631,7 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
     cursor: pointer;
 }
 :is(.chart-controls, .paired-controls) input[type='color']:hover { border-color: #46395d; }
-:is(.chart-controls, .paired-controls, .beside-hist, .heat-contrast) input[type='checkbox'] {
+:is(.chart-controls, .paired-controls, .beside-hist) input[type='checkbox'] {
     width: 16px;
     height: 16px;
     margin: 0;
@@ -691,9 +692,48 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
 #point_controls:has([name='OPACITY_EXP_OFF']:checked) .vega-bind:has([name='OPACITY_EXP_LOG']) { opacity: 0.4; }
 
 /* Over the chart, in the flow of the page: the points' controls, as wide as
-   the map and over it. */
-.chart-top { margin-bottom: 10px; }
-.over-map { margin-left: var(--map-left); width: var(--map-width); }
+   the map and over it, and the heatmap's beside them, from 36 px past the
+   map's right edge to the chart's, over the map's legends and the heatmap.
+   That is about 600 px at any window width, room for four columns as wide as
+   the points'. Before the chart is measured, the chart's right edge is taken
+   to be the heatmap's legends' 112 px past the heatmap. */
+.chart-top { display: flex; align-items: flex-start; margin-bottom: 10px; }
+.over-map { margin-left: var(--map-left); width: var(--map-width); flex: none; }
+.over-heat {
+    margin-left: 36px;
+    width: calc(var(--chart-right, calc(var(--heat-left) + var(--heat-width) + 112px))
+                - var(--map-left) - var(--map-width) - 36px);
+    flex: none;
+}
+/* Four columns four deep, as the points' are: each axis's picker over its
+   bins and its log box, then the colour's picker over its statistic, its
+   contrast and the box that turns the contrast off. The opacity's picker, its
+   statistic and its contrast fill the fourth column. */
+#heat_controls {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: repeat(4, auto);
+    align-items: start;
+}
+#heat_controls .vega-bind:has([name='HEAT_X'])               { grid-area: 1 / 1; }
+#heat_controls .vega-bind:has([name='heat_x_bins'])          { grid-area: 2 / 1; }
+#heat_controls .vega-bind:has([name='HEAT_X_LOG'])           { grid-area: 3 / 1; }
+#heat_controls .vega-bind:has([name='HEAT_Y'])               { grid-area: 1 / 2; }
+#heat_controls .vega-bind:has([name='heat_y_bins'])          { grid-area: 2 / 2; }
+#heat_controls .vega-bind:has([name='HEAT_Y_LOG'])           { grid-area: 3 / 2; }
+#heat_controls .vega-bind:has([name='HEAT_COLOR'])           { grid-area: 1 / 3; }
+#heat_controls .vega-bind:has([name='CELL_METRIC'])          { grid-area: 2 / 3; }
+#heat_controls .vega-bind:has([name='HEAT_EXP_LOG'])         { grid-area: 3 / 3; }
+#heat_controls .vega-bind:has([name='HEAT_EXP_OFF'])         { grid-area: 4 / 3; }
+#heat_controls .vega-bind:has([name='HEAT_OPACITY'])         { grid-area: 1 / 4; }
+#heat_controls .vega-bind:has([name='HEAT_OPACITY_METRIC'])  { grid-area: 2 / 4; }
+#heat_controls .vega-bind:has([name='HEAT_OPACITY_EXP_LOG']) { grid-area: 3 / 4; }
+/* As the points': a readout as wide as "-0.3" or "100", a box's name beside
+   it, and a ticked box greys out the slider it overrides. */
+#heat_controls input[type='range'] + span { width: 4ch; min-width: 0; }
+#heat_controls .vega-bind:has(input[type='checkbox']) .vega-bind-name { grid-column: auto; }
+#heat_controls .vega-bind:has(input[type='checkbox']) label { cursor: pointer; }
+#heat_controls:has([name='HEAT_EXP_OFF']:checked) .vega-bind:has([name='HEAT_EXP_LOG']) { opacity: 0.4; }
 
 /* Everything else is laid over the chart. It is one SVG, so nothing can be put
    inside it; the template leaves room instead -- the histograms start a
@@ -734,22 +774,6 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
 .map-controls .vega-bind:has([name$='_min']) input[type='range'] + span { width: 28px; }
 .map-controls .vega-bind:has([name='rotate2_deg'], [name='zoom_log']) input[type='range'] + span { width: 34px; }
 
-/* The heatmap's, directly under it: clear of its axis, as wide as its plot. */
-.under-heat {
-    top: calc(var(--heat-top) + var(--heat-height) + 46px);
-    left: var(--heat-left);
-    /* To the chart's right edge, past the heatmap's legends: at a narrow
-       window the heatmap alone is too narrow for four columns of controls. */
-    width: calc(var(--chart-right, calc(var(--heat-left) + var(--heat-width))) - var(--heat-left));
-}
-/* Three columns of a picker over what goes with it, and a narrow fourth for
-   the two log boxes. */
-#heat_controls { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; }
-/* The strip sits in the gap between the heatmap and the first histogram's
-   controls, which is two rows tall. A name that wrapped would make it a
-   third; if one ever does not fit, it is cut short instead. */
-#heat_controls .vega-bind-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
 /* Each histogram's, directly beside it and as tall: its variable and its
    bins, each in the middle of two rows, and in a third column the boxes that
    put its axis and its counts on a log scale, Log X over Log counts, each name
@@ -778,26 +802,6 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
 .beside-hist input[type='range'] { width: 100px; }
 .beside-hist input[type='range'] + span { width: 22px; min-width: 0; }
 
-/* The heatmap's contrast and the box that turns it off, in a strip of their
-   own: under the heatmap's other controls, in the row of the first histogram,
-   over the colours and as wide as they are. That row is empty there; the
-   heatmap's own strip has no room for a third row above the histograms. */
-.heat-contrast {
-    left: var(--chart-right, 100%);
-    top: var(--hist1-top);
-    height: var(--hist1-height);
-    width: 272px;
-    transform: translateX(calc(-100% - 12px));
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0 12px;
-    align-items: center;
-}
-.heat-contrast .vega-bind { min-width: 0; padding: 0; }
-.heat-contrast input[type='range'] + span { width: 4ch; min-width: 0; }
-.heat-contrast .vega-bind:has(input[type='checkbox']) .vega-bind-name { grid-column: auto; }
-.heat-contrast .vega-bind:has(input[type='checkbox']) label { cursor: pointer; }
-.heat-contrast:has([name='HEAT_EXP_OFF']:checked) .vega-bind:has([name='HEAT_EXP_LOG']) { opacity: 0.4; }
 
 /* The colours', in the bottom right corner: four rows of three, all one width.
    The canvas's, the borders' and the graticule's inputs; the water's hue,

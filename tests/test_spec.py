@@ -996,19 +996,20 @@ def test_a_contrast_slider_moves_in_powers_of_ten_and_a_box_turns_it_off():
 
 def test_the_heatmap_has_a_contrast_of_its_own():
     """The same pair the points' colour has, a slider in powers of ten and a
-    box that turns the contrast off, for the cells alone. They stand in a strip
-    of their own, under the heatmap's other controls.
+    box that turns the contrast off, for the cells alone. They stand with the
+    heatmap's other controls above the chart, under its colour's picker and
+    statistic, and are named as the points' colour contrast is.
     """
     spec = load_template()
     params = params_of(spec)
     names = [p['name'] for p in spec['params']]
     assert params['HEAT_EXP_LOG']['value'] == -0.1
     assert params['HEAT_EXP_LOG']['bind'] == {
-        'input': 'range', 'name': 'Heatmap contrast', 'min': -1, 'max': 1, 'step': 0.1,
-        'element': '#heat_contrast_controls'}
+        'input': 'range', 'name': 'Colour contrast', 'min': -1, 'max': 1, 'step': 0.1,
+        'element': '#heat_controls'}
     assert params['HEAT_EXP_OFF']['value'] is False
     assert params['HEAT_EXP_OFF']['bind'] == {
-        'input': 'checkbox', 'name': 'No contrast', 'element': '#heat_contrast_controls'}
+        'input': 'checkbox', 'name': 'No contrast', 'element': '#heat_controls'}
     assert params['HEAT_EXP'] == {'name': 'HEAT_EXP', 'expr': 'HEAT_EXP_OFF ? 0 : pow(10, HEAT_EXP_LOG)'}
     at = names.index('HEAT_EXP_LOG')
     assert names[at:at + 3] == ['HEAT_EXP_LOG', 'HEAT_EXP_OFF', 'HEAT_EXP']
@@ -1537,16 +1538,16 @@ def test_the_heatmap_picks_both_axes_and_their_bins():
     assert layer(spec, 'heat_view')['height'] == 400
 
 
-def test_the_heatmap_controls_have_short_names():
-    """Four columns of them share a strip no wider than the heatmap and its
-    legends, which is about 350 px in a 1200 px window, and a name that wraps
-    makes the strip taller than the gap it sits in. They stand under the
-    heatmap, and the two pickers of its axes say whose they all are.
+def test_the_heatmap_controls_are_named_as_the_points_are():
+    """They stand above the chart beside the points', in columns as wide, and
+    a name wraps there as the points' do: no longer than theirs.
     """
     params = params_of(load_template())
     names = [params[name]['bind']['name'] for name in CONTAINERS['#heat_controls']]
-    assert names == ['Heatmap X', 'X bins', 'Heatmap Y', 'Y bins', 'Colour', 'Statistic', 'Log X', 'Log Y']
-    assert max(map(len, names)) <= 9
+    assert names == ['Heatmap X', 'X bins', 'Heatmap Y', 'Y bins', 'Colour', 'Statistic', 'Log X', 'Log Y',
+                     'Colour contrast', 'No contrast']
+    points = [params[name]['bind']['name'] for name in CONTAINERS['#point_controls']]
+    assert max(map(len, names)) <= max(map(len, points))
 
 
 def test_heatmap_opacity_is_the_count_in_each_cell():
@@ -2027,12 +2028,11 @@ CONTAINERS = {
     '#hist2_controls': ['HIST2', 'hist2_bins', 'HIST2_X_LOG', 'HIST2_COUNTS_LOG'],
     '#hist3_controls': ['HIST3', 'hist3_bins', 'HIST3_X_LOG', 'HIST3_COUNTS_LOG'],
     '#heat_controls': ['HEAT_X', 'heat_x_bins', 'HEAT_Y', 'heat_y_bins', 'HEAT_COLOR', 'CELL_METRIC',
-                       'HEAT_X_LOG', 'HEAT_Y_LOG'],
+                       'HEAT_X_LOG', 'HEAT_Y_LOG', 'HEAT_EXP_LOG', 'HEAT_EXP_OFF'],
     '#point_controls': ['SIZE_VAR', 'SIZE_EXP_LOG', 'SIZE_EXP_OFF', 'SIZE_MIN',
                         'COLOR_VAR', 'COLOR_EXP_LOG', 'COLOR_EXP_OFF', 'COLOR_MIN',
                         'OPACITY_VAR', 'OPACITY_EXP_LOG', 'OPACITY_EXP_OFF', 'OPACITY_MIN',
                         'SHAPE_VAR', 'FILL_VAR', 'FILTERED_OPACITY'],
-    '#heat_contrast_controls': ['HEAT_EXP_LOG', 'HEAT_EXP_OFF'],
     '#colour_controls': ['CANVAS', 'BORDER', 'GRATICULE', 'WATER_H', 'WATER_S', 'WATER_L',
                          'LAND_H', 'LAND_S', 'LAND_L', 'COLOR_SCHEME'],
 }

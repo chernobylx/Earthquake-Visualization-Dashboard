@@ -22,6 +22,12 @@
 // only if the stylesheet starts it where it should. It moves each contrast
 // slider and ticks each box, and counts what the quakes are drawn in.
 //
+// And the heatmap's controls, beside the points' above the chart, from the
+// map's right edge to the chart's: four columns, each axis's picker over its
+// bins and its log box, the colour's picker over its statistic, its contrast
+// and the box that turns that off. They stood under the heatmap, two rows
+// between its axis and the histograms, until there was no room for more.
+//
 // And it reads the places chart_fit.js stored for the stylesheet against where
 // each view stands, on a page nobody has touched and again after the window is
 // resized. The script once took the stage's place, then set the map's width,
@@ -58,7 +64,7 @@ const RESIZE = (process.env.RESIZE || '1366,1000').split(',').map(Number);
 // by 1160 the colours are still 5 px short of their gap. So: from 1200.
 const RAIL_FROM = 1200;
 // Laid over the chart, so each must stay inside it...
-const OVER = ['.map-controls', '.under-heat', '.heat-contrast', '.beside-hist1', '.beside-hist2', '.beside-hist3', '.bottom-right'];
+const OVER = ['.map-controls', '.beside-hist1', '.beside-hist2', '.beside-hist3', '.bottom-right'];
 // ...and what none of them may cover: each other and the plots.
 const INSET = 12;   // px between the colours and the chart's right and bottom edges
 const PLOTS = ['map', 'heat', 'hist1', 'hist2', 'hist3'].map(v => `.linked-views svg .${v}_view_group path.background`);
@@ -115,19 +121,23 @@ const PICKS = [['SHAPE_VAR', 'Alert'], ['SIZE_VAR', 'Pager sig'], ['SIZE_VAR', '
 // A box, ticked or cleared as a hand would.
 const tick = name => `(() => { document.querySelector('input[type="checkbox"][name="${name}"]').click(); return true; })()`;
 const TICKS = ['HEAT_X_LOG', 'HEAT_Y_LOG'];
-// The heatmap's controls: a picker over its bin slider for each axis, the
-// colour's variable over its statistic, and the two log boxes.
-const HEAT_COLUMNS = [['HEAT_X', 'heat_x_bins'], ['HEAT_Y', 'heat_y_bins'], ['HEAT_COLOR', 'CELL_METRIC'], ['HEAT_X_LOG', 'HEAT_Y_LOG']];
+// The heatmap's controls, a column each: an axis's picker over its bins and
+// its log box, twice, and the colour's picker over its statistic, its contrast
+// and the box that turns the contrast off.
+const HEAT_COLUMNS = [['HEAT_X', 'heat_x_bins', 'HEAT_X_LOG'], ['HEAT_Y', 'heat_y_bins', 'HEAT_Y_LOG'],
+  ['HEAT_COLOR', 'CELL_METRIC', 'HEAT_EXP_LOG', 'HEAT_EXP_OFF']];
 const HEAT_GRID = `(() => {
-  const out = {};
+  const box = el => { const b = el.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); };
+  const at = {}, wide = {};
   for (const name of ${JSON.stringify(HEAT_COLUMNS.flat())}) {
     const el = document.querySelector('#heat_controls [name="' + name + '"]');
-    const b = el && el.closest('.vega-bind').getBoundingClientRect();
-    out[name] = b ? [b.left, b.top, b.right, b.bottom].map(Math.round) : null;
+    at[name] = el ? box(el.closest('.vega-bind')) : null;
     // A picker too narrow to read is no picker.
-    if (el && el.tagName === 'SELECT') out[name].push(Math.round(el.getBoundingClientRect().width));
+    if (el && el.tagName === 'SELECT') wide[name] = Math.round(el.getBoundingClientRect().width);
   }
-  return JSON.stringify(out);
+  const block = document.querySelector('.over-heat'), points = document.querySelector('.over-map');
+  return JSON.stringify({ at, wide, block: block && box(block), points: points && box(points),
+    chart: box(document.querySelector('.linked-views svg')) });
 })()`;
 // A dropdown set to the option with this value.
 const choose = (name, value) => `(() => {
@@ -323,24 +333,40 @@ try {
         fail(`the Query banner reads "${frame.live}", "${frame.span}", "${frame.count}"`);
     }
 
+    // The heatmap's block: above the chart, clear of the points' block and to
+    // its right, out to the chart's right edge; each column a picker over what
+    // goes with it, as the points' are.
     const heat = JSON.parse(await page.evalJs(HEAT_GRID));
-    const absent = HEAT_COLUMNS.flat().filter(name => !heat[name]);
-    if (absent.length) fail(`the heatmap's controls lack ${absent.join(', ')}`);
-    else HEAT_COLUMNS.forEach(([upper, lower], i) => {
-      const [top, under] = [heat[upper], heat[lower]];
-      // By their feet: a box is shorter than a picker, and each row is set on its bottom edge.
-      if (top[3] !== heat.HEAT_X[3] || under[3] !== heat.heat_x_bins[3]) fail(`${upper} and ${lower} are not on the two rows of the heatmap's controls`);
-      if (under[0] !== top[0] || under[1] < top[3]) fail(`${lower} is not under ${upper}: ${under.slice(0, 4).join(',')} against ${top.slice(0, 4).join(',')}`);
-      if (i && top[0] < heat[HEAT_COLUMNS[i - 1][0]][2]) fail(`${upper} is not to the right of ${HEAT_COLUMNS[i - 1][0]}`);
-      for (const name of [upper, lower]) if (heat[name].length > 4 && heat[name][4] < 70) fail(`the ${name} picker is ${heat[name][4]} px wide`);
-    });
+    const absent = HEAT_COLUMNS.flat().filter(name => !heat.at[name]);
+    if (absent.length || !heat.block || !heat.points) fail(`the heatmap's controls lack ${[...absent, ...(heat.block ? [] : ['their block'])].join(', ')}`);
+    else {
+      const [block, points, chart] = [heat.block, heat.points, heat.chart];
+      if (block[3] > chart[1]) fail(`the heatmap's controls reach ${block[3] - chart[1]} px over the chart`);
+      if (block[0] < points[2] + 30) fail(`the heatmap's controls start ${block[0] - points[2]} px right of the points', not 36`);
+      if (Math.abs(block[2] - chart[2]) > 2) fail(`the heatmap's controls end ${chart[2] - block[2]} px short of the chart's right edge`);
+      if (block[1] !== points[1]) fail(`the heatmap's controls stand at ${block[1]}, the points' at ${points[1]}`);
+      HEAT_COLUMNS.forEach((column, i) => {
+        const [head, ...under] = column.map(name => heat.at[name]);
+        if (head[1] !== heat.at.HEAT_X[1]) fail(`${column[0]} is not on the top row of the heatmap's controls`);
+        if (i && head[0] < heat.at[HEAT_COLUMNS[i - 1][0]][2]) fail(`${column[0]} is not to the right of ${HEAT_COLUMNS[i - 1][0]}`);
+        under.forEach((box, j) => {
+          const above = j ? under[j - 1] : head;
+          if (box[0] !== head[0] || box[1] < above[3]) fail(`${column[j + 1]} is not under ${column[j]}: ${box.join(',')} against ${above.join(',')}`);
+        });
+        for (const name of column) if (heat.at[name][2] > block[2] + 1) fail(`${name} reaches past the heatmap's controls`);
+      });
+      for (const [name, px] of Object.entries(heat.wide)) if (px < 100) fail(`the ${name} picker is ${px} px wide`);
+      console.log(`  ${width} px: the heatmap's controls ${block[2] - block[0]} x ${block[3] - block[1]} px, ${block[0] - points[2]} px right of the points', `
+        + `pickers ${Object.values(heat.wide).join(', ')} px wide`);
+    }
 
     const before = JSON.parse(await page.evalJs(DRAWN));
     if (before.past > 0) fail(`"${before.what}" is drawn ${before.past} px outside the chart`);
-    // The heatmap's own contrast, in the strip under its other controls: the
-    // slider recolours the cells, the box makes them one colour, no plot moves.
-    // Before any picker is touched, while the cells are still in many colours.
-    if (!(await page.evalJs(`!!document.querySelector('.heat-contrast input[type="range"][name="HEAT_EXP_LOG"]') && !!document.querySelector('.heat-contrast input[type="checkbox"][name="HEAT_EXP_OFF"]')`))) fail('the heatmap has no contrast slider or no box');
+    // The heatmap's own contrast, in its block under the colour's picker and
+    // statistic: the slider recolours the cells, the box makes them one colour,
+    // no plot moves. Before any picker is touched, while the cells are still in
+    // many colours.
+    if (!(await page.evalJs(`!!document.querySelector('#heat_controls input[type="range"][name="HEAT_EXP_LOG"]') && !!document.querySelector('#heat_controls input[type="checkbox"][name="HEAT_EXP_OFF"]')`))) fail('the heatmap has no contrast slider or no box');
     else {
       const cells = () => page.evalJs(`[...document.querySelectorAll('.linked-views svg .heat_filtered_marks path')].map(p => p.getAttribute('fill')).join('|')`);
       const still = async what => { const after = JSON.parse(await page.evalJs(DRAWN)); if (after.plots.join(' ') !== before.plots.join(' ')) fail(`${what} moved a plot: ${before.plots.join(' ')} -> ${after.plots.join(' ')}`); if (after.past > 0) fail(`${what}: "${after.what}" is drawn ${after.past} px outside the chart`); };
