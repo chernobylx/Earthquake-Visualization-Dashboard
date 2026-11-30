@@ -68,7 +68,7 @@
           "sig": "Significance",
           "lat": "Latitude",
           "lon": "Longitude",
-          "cdi": "CDI (reported)",
+          "cdi": "CDI (or MMI)",
           "felt": "Felt reports",
           "mmi": "MMI (or CDI)",
           "mag_sig": "Magnitude sig.",

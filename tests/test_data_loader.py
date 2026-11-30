@@ -304,21 +304,25 @@ def test_dyfi_sig():
     assert parts()['dyfi_sig'].dtype == 'float64'
 
 
-def test_blank_cdi_and_felt_are_zero():
+def test_a_blank_felt_is_zero():
     df = parts()
-    same(df['cdi'], [0, 3.1, 9.0, 0, 4.2, 0, 2.0, 0])
-    assert df['cdi'].dtype == 'float64'
     assert list(df['felt']) == [0, 12, 5000, 0, 39, 1, 0, 0]
     assert df['felt'].dtype == 'int64'
 
 
-def test_a_blank_mmi_takes_the_cdi():
-    # cdi here is 0, 3.1, 9, 0, 4.2, 0, 2, 0 once its own blanks are filled.
-    # The two are on the same Modified Mercalli scale, so a blank mmi takes the
-    # cdi: 4.2 and 2 where people reported shaking, 0 where USGS sent no cdi
-    # either. An mmi USGS did send is kept, whatever the cdi.
-    same(parts()['mmi'], [0, 4.4, 9.1, 6.0, 4.2, 3.2, 2.0, 0])
-    assert parts()['mmi'].dtype == 'float64'
+def test_cdi_and_mmi_each_fill_the_others_blank():
+    """The two are on the same Modified Mercalli scale: what people reported
+    and what instruments read. So a blank one takes the other's value, as USGS
+    sent it, and where USGS sent neither both are 0. One USGS did send is kept,
+    whatever the other.
+
+    USGS sent cdi    -    3.1  9    -    4.2  0    2    -
+    and mmi          -    4.4  9.1  6    -    3.2  -    -
+    """
+    df = parts()
+    same(df['cdi'], [0, 3.1, 9.0, 6.0, 4.2, 0, 2.0, 0])
+    same(df['mmi'], [0, 4.4, 9.1, 6.0, 4.2, 3.2, 2.0, 0])
+    assert df['cdi'].dtype == df['mmi'].dtype == 'float64'
 
 
 def test_is_sig_is_above_600():
