@@ -168,16 +168,43 @@ READS = [
 ]
 
 
-def test_both_buttons_read_every_control_into_its_own_parameter():
+def on_the_server(button):
+    """The callbacks a press of `button` runs in Python, not in the browser."""
     from dash._callback import GLOBAL_CALLBACK_LIST
+    return [c for c in GLOBAL_CALLBACK_LIST
+            if not c.get('clientside_function') and any(i['id'] == button for i in c['inputs'])]
+
+
+def test_both_buttons_read_every_control_into_its_own_parameter():
     states = [(id_, prop) for id_, prop, _ in READS]
     assert [(s.component_id, s.component_property) for s in dashboard.QUERY_STATES] == states
     assert list(inspect.signature(dashboard.query_params).parameters) == [
         name for _, _, name in READS]
     assert len(READS) == len(OPENING)
     for button, first in (('load_button', []), ('count_button', [])):
-        [read] = [c for c in GLOBAL_CALLBACK_LIST if any(i['id'] == button for i in c['inputs'])]
+        [read] = on_the_server(button)
         assert [(s['id'], s['property']) for s in read['state']] == first + states, button
+
+
+def test_either_button_empties_matching_events_as_it_is_pressed():
+    """The browser empties the box on the press, so nothing an earlier query
+    left there stands while USGS answers this one; the button's own callback
+    then says what USGS answered. The fetch Dash makes as the page opens is no
+    press, and leaves the prompt where it is."""
+    import json
+    import re
+
+    from dash._callback import GLOBAL_CALLBACK_LIST, GLOBAL_INLINE_SCRIPTS
+    [empty] = [c for c in GLOBAL_CALLBACK_LIST if c.get('clientside_function')
+               and c['output'].split('@')[0] == 'count_output.children']
+    assert sorted((i['id'], i['property']) for i in empty['inputs']) == [
+        ('count_button', 'n_clicks'), ('load_button', 'n_clicks')]
+    assert empty['state'] == []
+    assert empty['prevent_initial_call'] is True
+    name = empty['clientside_function']['function_name']
+    [script] = [s for s in GLOBAL_INLINE_SCRIPTS if name in s]
+    returned = re.search(r'return (\[.*\]);', script, re.S)
+    assert returned and json.loads(returned.group(1)) == [H5, '']
 
 
 def test_every_control_read_is_on_the_card_with_that_property():

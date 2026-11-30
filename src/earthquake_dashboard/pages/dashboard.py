@@ -1,3 +1,4 @@
+import json
 import re
 from datetime import datetime, timedelta, timezone
 
@@ -17,6 +18,7 @@ from dash import (
     no_update,
 )
 from dash.exceptions import PreventUpdate
+from plotly.utils import PlotlyJSONEncoder
 
 from earthquake_dashboard.data_loader import (
     ALERT_LEVELS,
@@ -666,6 +668,19 @@ def count_earthquakes(n_clicks, *controls):
     except InvalidParamError as error:
         return refusal(error)
     return count_says(describe_count(matched, params))
+
+
+# A press of Preview Count or Fetch Data empties Matching Events in the browser
+# at once, so nothing an earlier query left there stands while USGS answers this
+# one; the button's own callback above then says what USGS answered. The fetch
+# Dash makes as the page opens is no press, and leaves the prompt.
+clientside_callback(
+    f'function () {{ return {json.dumps(count_says(""), cls=PlotlyJSONEncoder)}; }}',
+    Output('count_output', 'children', allow_duplicate=True),
+    Input('count_button', 'n_clicks'),
+    Input('load_button', 'n_clicks'),
+    prevent_initial_call=True,
+)
 
 
 @callback(

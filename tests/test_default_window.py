@@ -197,8 +197,10 @@ def test_the_fetch_callback_is_allowed_to_run_when_the_page_opens():
     with a shared output at page load only if told to by name.
     """
     from dash._callback import GLOBAL_CALLBACK_LIST
-    fetch = [c for c in GLOBAL_CALLBACK_LIST
-             if any(i['id'] == 'load_button' for i in c['inputs'])]
+    # The one in Python; the browser's, which empties Matching Events on a
+    # press, must not run as the page opens.
+    fetch = [c for c in GLOBAL_CALLBACK_LIST if not c.get('clientside_function')
+             and any(i['id'] == 'load_button' for i in c['inputs'])]
     assert len(fetch) == 1
     # Dash records 'initial_duplicate' as "do not prevent the initial call".
     assert fetch[0]['prevent_initial_call'] is False

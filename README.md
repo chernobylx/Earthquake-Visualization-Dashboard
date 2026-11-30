@@ -103,9 +103,10 @@ steps; click **Launch dashboard →**, or **Dashboard** in the rail on the left,
      leaves out.
    - **Results**: the order, and a limit. With a limit, a fetch takes the first that many in
      that order however many match: the 500 largest, say.
-2. Click **Preview Count** to see how many events match, without downloading them. A
-   query the API or the app would refuse says why there instead, such as a circle missing
-   its radius.
+2. Click **Preview Count** to see how many events match, without downloading them.
+   **Matching Events** empties as you click, so no earlier count stands there while USGS
+   answers; Fetch Data empties it the same way. A query the API or the app would refuse
+   says why there instead, such as a circle missing its radius.
 3. Click **Fetch Data** to load the records into the **Loaded records** table. The
    **Linked views** chart draws itself from them; filtering the table narrows what it
    draws. After a fetch, **Matching Events** says how many match the query fetched, as
