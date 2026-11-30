@@ -354,9 +354,9 @@ def build_event_kind():
             *field('Network', choice('catalog_dropdown',
                 [{'label': f'{name} ({code})', 'value': code} for code, name in CATALOGS.items()],
                 searchable=True),
-                title="That network's own solution for each quake: its magnitude, place and "
-                      'id, which can differ from those shown under Any, and can let in '
-                      'quakes Any leaves out.'),
+                title="That network's own solution for each quake: its magnitude, time, depth "
+                      'and coordinates, which can differ from those shown under Any, and can '
+                      'let in quakes Any leaves out.'),
             *field('Product', choice('product_dropdown',
                 [{'label': name, 'value': code} for code, name in PRODUCT_TYPES.items()])),
         ], className='field-grid'),

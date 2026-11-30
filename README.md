@@ -95,9 +95,10 @@ steps; click **Launch dashboard →**, or **Dashboard** in the rail on the left,
    - **Event**: the event type (earthquake, quarry blast, explosion and four more), whether
      a seismologist has reviewed it, a network, and a product USGS has published for it,
      such as a ShakeMap. A network brings its own solution for each quake: its
-     magnitude, place and id, which can differ from those shown under Any. A quake USGS
-     lists as M6.7 came back from the Pacific Tsunami Warning Center as M6.9, so a
-     network can also let in quakes that Any leaves out.
+     magnitude, time, depth and coordinates, which can differ from those shown under Any
+     (the place name stays the same). A quake USGS lists as M6.7 came back from the
+     Pacific Tsunami Warning Center as M6.9, so a network can also let in quakes that Any
+     leaves out.
    - **Results**: the order, and a limit. With a limit, a fetch takes the first that many in
      that order however many match: the 500 largest, say.
 2. Click **Preview Count** to see how many events match, without downloading them. A

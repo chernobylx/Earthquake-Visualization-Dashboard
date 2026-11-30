@@ -64,8 +64,9 @@ def test_a_default_request_sends_none_of_the_new_filters():
 ])
 def test_a_value_the_api_or_this_app_refuses_is_refused_before_sending(kwargs, named):
     """Most are the API's own rules. Three are this app's, though the API
-    takes them: minfelt 0 (the panels' felt 0 is off), an intensity range
-    upside down and a radius of 0, which match nothing."""
+    takes them: minfelt 0, which USGS reads as any felt count (the panels'
+    felt 0 sends nothing), and an intensity range upside down or a radius of
+    0, which match nothing."""
     with pytest.raises(InvalidParamError, match=named):
         RequestParams(**kwargs).validate()
 

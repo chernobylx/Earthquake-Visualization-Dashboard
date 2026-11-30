@@ -182,7 +182,8 @@ RADIUS_KM_MAX = 20001.6
 EVENT_TYPES = ('earthquake', 'quarry blast', 'explosion', 'ice quake',
                'mining explosion', 'other event', 'landslide')
 # A catalog does not narrow the preferred solutions to one network's: it returns
-# that network's own, with its magnitude, place and id. The Peru quake USGS
+# that network's own, with its magnitude, time, depth, coordinates and id (the
+# place name stays the same). The Peru quake USGS
 # lists as M6.7 (us6000ucfm) comes back from 'pt' as M6.9 (pt26325050), about
 # 40 km away, so it passes a 6.8 minimum that the preferred solution does not.
 CATALOGS = {
@@ -318,10 +319,11 @@ class RequestParams:
 
     def sent(self) -> dict:
         """The parameters a request with these params sends; requests leaves
-        out the None ones. Sent with any longitude box, USGS keeps only a
+        out the None ones. Sent with any longitude range, USGS keeps only a
         circle's own side of the date line (Fiji, -18, 178, 1,000 km: 119 quakes
-        alone, 39 with the box -180 to 180), so a box that spans the whole world,
-        which leaves nothing out, stays home when there is a circle."""
+        alone, 39 with longitudes -180 to 180), so a longitude range that spans the
+        whole world, which leaves nothing out, stays home when there is a circle.
+        The latitude range cuts no circle and is sent."""
         sent = dict(self.__dict__)
         if self.latitude is not None and (self.minlongitude, self.maxlongitude) == (-180, 180):
             del sent['minlongitude'], sent['maxlongitude']

@@ -55,9 +55,10 @@ limit, an offset and a sort order, but no control sets them. The API
   circle is how to search across the date line, which the box's slider cannot. As
   reviewed: sent with any longitude box, the whole world's included, USGS keeps only the
   circle's own side of the line (Fiji, 1,000 km, September 2026: 119 quakes alone, 39 with
-  -180 to 180, none with -180 to -170, where the other 80 are). So a box that spans the
-  whole world, which leaves nothing out, is not sent with a circle, and the circle reaches
-  across the line while the longitude slider spans the whole world.
+  -180 to 180, none with -180 to -170, where the other 80 are). So the longitude range,
+  when it spans the whole world and so leaves nothing out, is not sent with a circle, and
+  the circle reaches across the line while the longitude slider spans the whole world.
+  The latitude range cuts no circle and is sent as before.
 - **The lists** come from the API's `application.json`, each by its own rule: the 7 event
   types with 10 or more events in the year to 2026-11-30 (earthquake 139,545 to landslide
   11; types with 2 or fewer left out); 17 networks, USGS's own, the regional networks and
@@ -66,10 +67,11 @@ limit, an offset and a sort order, but no control sets them. The API
   ask for. The raw lists hold duplicates (`quarry blast`, `quarry_blast`) and internal
   names, so they are not offered as they come.
 - **A network** does not narrow the preferred solutions to one network's: `catalog`
-  returns that network's own, with its magnitude, place and id. As reviewed: the Peru
-  quake listed as M6.7 (`us6000ucfm`) comes back from `pt` as M6.9 (`pt26325050`), about
-  40 km away, and so passes a 6.8 minimum the preferred solution does not. The panels
-  say so on hover; the README says so in full.
+  returns that network's own, with its magnitude, time, depth, coordinates and id; the
+  place name stays the same. As reviewed: the Peru quake listed as M6.7 (`us6000ucfm`)
+  comes back from `pt` as M6.9 (`pt26325050`), about 40 km away, and so passes a 6.8
+  minimum the preferred solution does not. The dashboard says so on hover; the README
+  says so in full.
 - **Alert and intensity against the table.** The table fills a blank alert in as green
   and a blank intensity as 0, so "Green or above" leaves out quakes the table shows as
   green, and an intensity range from 0 quakes it shows at 0. The tile's hover text says
@@ -129,3 +131,8 @@ limit, an offset and a sort order, but no control sets them. The API
 so does a fetch with no limit when more than 20,000 match. Both panels show the reason
 where the count stands, and a fetch that fails leaves the table as it was. Until now an
 invalid query raised inside the callback, and the page showed nothing.
+
+A fraction in Felt by or Limit, as reviewed: the dashboard's number fields take any step,
+since a browser blanks a value that misses one and Dash then sends nothing, so the
+dashboard refuses 2.5 ("felt reports must be a whole number"). The notebook's number
+fields step by 1 and show 3 for a typed 2.5, which is what they send.
