@@ -169,9 +169,12 @@ def test_what_the_layers_of_a_view_share_is_written_once():
     carries a histogram's brush plots another field, so it sits beside that pair.
 
     Bars are grey unless a layer colours them, which is the chart's config to
-    say. No axis asks for overlapping labels to be thinned: Vega-Lite does that
-    unasked on every axis here. (The colour legends turn Vega's thinning off;
-    they thin their own labels, by colour_labels().)
+    say. Vega-Lite thins overlapping labels unasked on every axis here, by
+    dropping every other one. Only an axis that labels both ends of its range
+    asks for more: greedily, keeping the first and each that clears the last
+    kept, which never drops an end's label: the heatmap's two, and a
+    histogram's with Log X ticked. (The colour legends turn Vega's thinning
+    off; they thin their own labels, by colour_labels().)
     """
     spec = load_template()
     assert layer(spec, 'map_view')['projection'] == {
@@ -204,7 +207,8 @@ def test_what_the_layers_of_a_view_share_is_written_once():
             for value in node:
                 collect(value)
     collect(spec)
-    assert axes and not any('labelOverlap' in axis for axis in axes)
+    asked = [axis['labelOverlap'] for axis in axes if 'labelOverlap' in axis]
+    assert asked == ['greedy', 'greedy'] + [{'expr': f"hist{n}Log ? 'greedy' : true"} for n in (1, 2, 3) for _ in range(2)]
     assert 'labelOverlap' not in json.dumps(spec['config'])
 
 
@@ -251,7 +255,9 @@ CONSTANTS = {
     'LEGEND_FORMAT': ',.5~r',              # a colour legend's middle and top, when it adds them
     'LEGEND_MID_SLACK': 0.1,               # of the bar: how far from its middle the middle label may stand
     'DAY_MS': 86400000,                    # ms: a day, which a time's middle label is rounded to
-    'LABEL_GAP_X': 40,                     # px: the nearest a round tick's label stands to an end's, across
+    'LABEL_CHAR_PX': 6.5,                  # px: a character of a 10 px monospace axis label, 6.03 measured, with room
+    'LABEL_SEP': 4,                        # px: the least room between an end's label and its neighbour's, across
+    'LABEL_GAP_Y': 14,                     # px: the nearest a label stands to an end's, up and down: 11 tall, and room
 }
 
 
@@ -1321,15 +1327,18 @@ def test_three_histograms_each_pick_a_variable_and_a_bin_count():
             'type': 'interval', 'encodings': ['x'], 'fields': [f'hist{n}_norm']}}
         # A fixed domain: switching the variable or the bins cannot move the brush.
         # Clamped, so a round tick past an end is drawn at it; see the log x test.
-        assert encoding_of(spec, f'hist{n}_brush')['x']['scale'] == {
-            'domain': [0, 1], 'nice': False, 'clamp': True}
+        # Vega-Lite pads a bar chart's axis 5 px either side, so the ends of the
+        # range stand that far inside the ends of the axis, where a tick clamped
+        # to an end is drawn; see the log x test for the ticks that stand there.
+        scale = {'domain': [0, 1], 'nice': False, 'clamp': True}
+        assert encoding_of(spec, f'hist{n}_brush')['x']['scale'] == scale
         # Grey, which is what the config makes a bar that no layer colours.
         assert 'color' not in encoding_of(spec, f'hist{n}_all')
         # The grey bars share the brush's axis, so their scale is fixed too.
-        assert encoding_of(spec, f'hist{n}_all')['x']['scale'] == {'domain': [0, 1], 'nice': False, 'clamp': True}
+        assert encoding_of(spec, f'hist{n}_all')['x']['scale'] == scale
         coloured = encoding_of(spec, f'hist{n}_filtered')
         assert coloured['color']['field'] == 'color_value'
-        assert coloured['x']['scale'] == {'domain': [0, 1], 'nice': False, 'clamp': True}
+        assert coloured['x']['scale'] == scale
         # A time axis is labelled with dates, any other with numbers.
         for part in ('brush', 'all', 'filtered'):
             axis = encoding_of(spec, f'hist{n}_{part}')['x']['axis']
@@ -1734,6 +1743,95 @@ def label_number(x: str) -> str:
     return f"format({x}, abs({x}) >= 100 ? ',.0f' : abs({x}) >= 10 ? '.1~f' : '.2~f')"
 
 
+def end_labels(scale, ticks, start, end, own, start_label, end_label, across):
+    """The test that hides a tick of an axis that labels both ends of its
+    range, and the label it writes, as expressions over datum.value.
+
+    The axis is handed `ticks`, some of which may stand past an end; the scale
+    clamps those to it. The first past each end, the one whose neighbour
+    towards the range is inside it, is labelled with that end's label; any
+    other past an end is hidden. A tick inside the range is hidden too if its
+    label would stand too near an end's: across, where an end's label is set
+    flush against the end, nearer than the two labels' widths, in characters,
+    allow; up and down, nearer than LABEL_GAP_Y. `own(v)` writes the label of
+    a value v.
+    """
+    v = 'datum.value'
+    pred, succ = f'{ticks}[indexof({ticks}, {v}) - 1]', f'{ticks}[indexof({ticks}, {v}) + 1]'
+    past_end, past_start = f'{v} > {end} + EPS', f'{v} < {start} - EPS'
+    inner = f'abs({v} - {end}) > EPS && abs({v} - {start}) > EPS'
+    here, at_end, at_start = (f"scale('{scale}', {x})" for x in (v, end, start))
+    if across:
+        half = f'length({own(v)}) / 2'
+        crowded = (f'({at_end} - {here} < (length({end_label}) + {half}) * LABEL_CHAR_PX + LABEL_SEP || '
+                   f'{here} - {at_start} < (length({start_label}) + {half}) * LABEL_CHAR_PX + LABEL_SEP)')
+    else:
+        crowded = f'(abs({here} - {at_end}) < LABEL_GAP_Y || abs({here} - {at_start}) < LABEL_GAP_Y)'
+    hidden = (f'({past_end} ? !({pred} < {end} - EPS) : {past_start} ? !({succ} > {start} + EPS) : '
+              f'{inner} && {crowded})')
+    label = f"{hidden} ? '' : {past_end} ? {end_label} : {past_start} ? {start_label} : {own(v)}"
+    return hidden, label
+
+
+def heat_own(upper):
+    """How the heatmap's axis `upper` writes the value v it stands at: a time
+    in that axis's format, a log value as a number, a linear one in four
+    figures, a hair from zero as 0."""
+    var, ext, span = f'HEAT_{upper}', f'heat{upper}Extent', f'heat{upper}Span'
+    at = lambda v: f'{ext}[0] + {v} * {span}'  # noqa: E731
+    return lambda v: (f"{var} === 'time' ? utcFormat({at(v)}, heat{upper}TimeFormat) : "
+                      f"heat{upper}Log ? {label_number(unlog(v))} : "
+                      f"format(abs({at(v)}) < {span} * EPS ? 0 : {at(v)}, NUMBER_FORMAT)")
+
+
+def hist_own(p):
+    """How histogram `p`'s axis writes the value v on its 0 to 1 field with
+    Log X ticked."""
+    return lambda v: label_number(unlog(f'{p}Lo + {v} * {p}Reach'))
+
+
+def test_each_heatmap_axis_labels_both_ends_of_its_range():
+    """Jonathan: "update axis labels so that the end of the range is always
+    shown". Every heatmap axis, time, linear or log, labels both ends of its
+    range: a linear axis's nice ticks run one step past each end, a log axis's
+    round values all do, and the scale clamps those to the ends; the first
+    past each end is labelled with that end's own value, written as the axis
+    writes any. A tick too near an end to be read beside it is left bare, and
+    so are its tick and grid line. Vega thins crowded labels greedily, keeping
+    the first and then each that clears the last kept, so the low end's label
+    is never thinned and, nothing standing too near it, nor is the high end's.
+    """
+    spec = load_template()
+    params = params_of(spec)
+    order = [p['name'] for p in spec['params']]
+    for axis, upper in (('x', 'X'), ('y', 'Y')):
+        var, ext, span = f'HEAT_{upper}', f'heat{upper}Extent', f'heat{upper}Span'
+        log, lo, reach, step = f'heat{upper}Log', f'heat{upper}Lo', f'heat{upper}Reach', f'heat{upper}TickStep'
+        start, end, ticks = f'heat{upper}From', f'heat{upper}To', f'heat{upper}Ticks'
+        own = heat_own(upper)
+        assert params[start]['expr'] == f'{log} ? {lo} : 0'
+        assert params[end]['expr'] == f'{log} ? {lo} + {reach} : 1'
+        assert params[f'heat{upper}Step']['expr'] == f'{step} / {span}'
+        assert params[f'heat{upper}FromLabel']['expr'] == own(start)
+        assert params[f'heat{upper}ToLabel']['expr'] == own(end)
+        assert params[ticks]['expr'] == (
+            f"{var} === 'time' ? sequence(0, 1 + EPS, 0.2) : heat{upper}Round ? LOG_TICKS : "
+            f"{log} ? sequence({lo}, {lo} + {reach} * (1 + EPS), {reach} / 5) : "
+            f"sequence((ceil({ext}[0] / {step} - EPS) * {step} - {ext}[0]) / {span} - heat{upper}Step, "
+            f"1 + 1.5 * heat{upper}Step, heat{upper}Step)")
+        chain = [lo, reach, start, end, step, f'heat{upper}Step', f'heat{upper}FromLabel', f'heat{upper}ToLabel', ticks]
+        assert sorted(chain, key=order.index) == chain
+        hidden, label = end_labels(f'heat_view_{axis}', ticks, start, end, own,
+                                   f'heat{upper}FromLabel', f'heat{upper}ToLabel', across=axis == 'x')
+        enc = encoding_of(spec, 'heat_filtered')[axis]
+        assert enc['scale'] == {'domain': {'expr': f'[{start}, {end}]'}, 'nice': False, 'clamp': True}
+        guide = enc['axis']
+        assert guide['values'] == {'expr': ticks}
+        assert guide['labelExpr'] == label
+        assert guide['tickOpacity'] == guide['gridOpacity'] == {'condition': {'test': f'!{hidden}', 'value': 1}, 'value': 0}
+        assert guide['labelOverlap'] == 'greedy'
+
+
 def test_each_histogram_has_a_log_x_box_that_bins_in_the_logarithm():
     """Jonathan chose log-spaced bins: with Log X ticked a histogram bins its
     variable evenly in sign(v) * log(1 + |v|), as the heatmap's log axes do, so
@@ -1746,9 +1844,10 @@ def test_each_histogram_has_a_log_x_box_that_bins_in_the_logarithm():
     written out where they fall on it, each LOG_TICKS value less Lo, over
     Reach. The scale clamps those beyond an end to it, and the first beyond
     each end is labelled with the end of the range itself, so the end of the
-    range is always shown; a round value within LABEL_GAP_X of an end is left
-    unlabelled. With fewer than three round values in the range, six evenly
-    spaced ticks from end to end, as the heatmap's.
+    range is always shown; a round value too near an end to be read beside
+    its label is left unlabelled, as on the heatmap's axes. With fewer than
+    three round values in the range, six evenly spaced ticks from end to end,
+    as the heatmap's. Unticked, the axis is labelled and thinned as it was.
     """
     spec = load_template()
     params = params_of(spec)
@@ -1781,37 +1880,41 @@ def test_each_histogram_has_a_log_x_box_that_bins_in_the_logarithm():
             f"{ext}[0] > 0 ? {high} - {low} + ({p}LowIsRound ? 1 : 0) : "
             f"{ext}[1] < 0 ? {low} - {high} + ({p}HighIsRound ? 1 : 0) : {low} + {high} + 1")
         assert params[f'{p}Round']['expr'] == f'{log} && {rounds} >= 3'
+        # A round value at an end or past it is moved two whole axes further
+        # out, each its own distance, so that the scale clamps it to the end of
+        # the axis itself, 5 px outside the end of the range, where the label
+        # of the end is set flush; and indexof still finds each one's place.
         ticks = f'{p}LogTicks'
+        at = [f'(LOG_TICKS[{i}] - {lo}) / {reach}' for i in range(count)]
         assert params[ticks]['expr'] == '[' + ', '.join(
-            f'(LOG_TICKS[{i}] - {lo}) / {reach}' for i in range(count)) + ']'
+            f'({t} > 1 - EPS ? {t} + 2 : {t} < EPS ? {t} - 2 : {t})' for t in at) + ']'
+        # Six even ticks, the two at the ends moved out the same way.
         assert params[f'{p}Ticks']['expr'].startswith(
             f"{var} === 'time' ? sequence(0, 1 + EPS, 0.2) : {p}Round ? {ticks} : "
-            f"{log} ? sequence(0, 1 + EPS, 0.2) : sequence(")
+            f"{log} ? [-2, 0.2, 0.4, 0.6, 0.8, 3] : sequence(")
         # Each reads only those above it.
         chain = [ext, f'{p}Span', log, lo, reach,
                  *[f'{p}{end}{part}' for end in ('Low', 'High')
                    for part in ('Abs', 'Decade', 'Lead', 'Rank', 'IsRound')],
                  rounds, f'{p}Round', ticks, f'{p}Ticks']
         assert sorted(chain, key=order.index) == chain
-        # The label and the tick of each value on the axis.
-        here, right, left = (f"scale('{p}_view_x', {v})" for v in ('datum.value', 1, 0))
-        pred = f'{ticks}[indexof({ticks}, datum.value) - 1]'
-        succ = f'{ticks}[indexof({ticks}, datum.value) + 1]'
-        crowded = f'(abs({here} - {right}) < LABEL_GAP_X || abs({here} - {left}) < LABEL_GAP_X)'
-        inner = 'abs(datum.value - 1) > EPS && abs(datum.value) > EPS'
-        logged = (
-            f"datum.value > 1 + EPS ? ({p}Round && {pred} < 1 - EPS ? {label_number(ext + '[1]')} : '') : "
-            f"datum.value < -EPS ? ({p}Round && {succ} > EPS ? {label_number(ext + '[0]')} : '') : "
-            f"{p}Round && {inner} && {crowded} ? '' : "
-            f"{label_number(unlog(f'{lo} + datum.value * {reach}'))}")
-        shown = (f'!{p}Round || (datum.value > 1 + EPS ? {pred} < 1 - EPS : '
-                 f'datum.value < -EPS ? {succ} > EPS : !({inner} && {crowded}))')
+        # The label and the tick of each value on the axis, by the heatmap's rule.
+        own = hist_own(p)
+        assert params[f'{p}FromLabel']['expr'] == own('0')
+        assert params[f'{p}ToLabel']['expr'] == own('1')
+        assert sorted([reach, f'{p}FromLabel', f'{p}ToLabel', f'{p}Ticks'], key=order.index) == [
+            reach, f'{p}FromLabel', f'{p}ToLabel', f'{p}Ticks']
+        hidden, logged = end_labels(f'{p}_view_x', f'{p}Ticks', '0', '1', own,
+                                    f'{p}FromLabel', f'{p}ToLabel', across=True)
         for part in ('brush', 'all', 'filtered'):
             axis = encoding_of(spec, f'{p}_{part}')['x']['axis']
             label = axis['labelExpr']
             assert label.startswith(f"{var} === 'time' ? utcFormat(") and f' : {log} ? ({logged}) : format(' in label
-            hidden = {'condition': {'test': shown, 'value': 1}, 'value': 0}
-            assert axis['tickOpacity'] == axis['gridOpacity'] == hidden, f'{p}_{part}'
+            shown = {'condition': {'test': f'!{log} || !{hidden}', 'value': 1}, 'value': 0}
+            assert axis['tickOpacity'] == axis['gridOpacity'] == shown, f'{p}_{part}'
+            # Thinned greedily with the box ticked, so that both ends' labels
+            # stay; by every other one, Vega-Lite's way, as before, without.
+            assert axis['labelOverlap'] == {'expr': f"{log} ? 'greedy' : true"}, f'{p}_{part}'
 
 
 def test_with_log_x_the_rule_counts_bins_in_the_logarithm():
@@ -1862,7 +1965,6 @@ def test_a_box_puts_each_heatmap_axis_on_a_log_scale():
         assert params[lo]['expr'] == f"{log} ? {symlog(ext + '[0]')} : {ext}[0]"
         assert params[reach]['expr'] == f"(({log} ? {symlog(ext + '[1]')} : {ext}[1]) - {lo}) || 1"
         round_ = f'heat{upper}Round'
-        inside = f'datum.value >= {lo} - EPS && datum.value <= {lo} + {reach} + EPS'
         low, high, count = f'heat{upper}LowRank', f'heat{upper}HighRank', f'heat{upper}RoundCount'
         # Each end of the range, by its distance from zero. An expression can
         # name nothing of its own, so each step is a param the next one reads:
@@ -1888,9 +1990,6 @@ def test_a_box_puts_each_heatmap_axis_on_a_log_scale():
                  for part in ('Abs', 'Decade', 'Lead', 'Rank', 'IsRound')]
         assert sorted(steps + [count, round_], key=order.index) == steps + [count, round_]
         assert params[round_]['expr'] == f'{log} && {count} >= 3'
-        assert params[f'heat{upper}Ticks']['expr'].startswith(
-            f"{var} === 'time' ? sequence(0, 1 + EPS, 0.2) : {round_} ? LOG_TICKS : "
-            f"{log} ? sequence({lo}, {lo} + {reach} * (1 + EPS), {reach} / 5) : ")
         for name in ('heat_all', 'heat_filtered'):
             unit = layer(spec, name)
             calculated = {t.get('as'): t.get('calculate') for t in unit['transform']}
@@ -1908,15 +2007,9 @@ def test_a_box_puts_each_heatmap_axis_on_a_log_scale():
                     f'{log} ? {lo} + datum.heat_{axis}{edge} * {reach} : datum.heat_{axis}{edge}')
             enc = encoding_of(spec, name)
             assert (enc[axis]['field'], enc[f'{axis}2']['field']) == (f'heat_{axis}a0', f'heat_{axis}a1')
-            assert enc[axis]['scale'] == {
-                'domain': {'expr': f'{log} ? [{lo}, {lo} + {reach}] : [0, 1]'}, 'nice': False, 'clamp': True}
-            guide = enc[axis]['axis']
-            assert guide['values'] == {'expr': f'heat{upper}Ticks'}
-            label = guide['labelExpr']
-            assert f"{var} === 'time' ? utcFormat(" in label
-            assert f" : {log} ? ({inside} ? format({unlog('datum.value')}, " in label and " : '') : format(" in label
-            hidden = {'condition': {'test': f'!{log} || ({inside})', 'value': 1}, 'value': 0}
-            assert guide['tickOpacity'] == guide['gridOpacity'] == hidden
+            # In the logarithm's units, or from 0 to 1: see heatXFrom and heatXTo.
+            assert params[f'heat{upper}From']['expr'] == f'{log} ? {lo} : 0'
+            assert params[f'heat{upper}To']['expr'] == f'{log} ? {lo} + {reach} : 1'
 
 
 def test_colour_inputs_set_the_canvas_and_every_part_of_the_basemap():

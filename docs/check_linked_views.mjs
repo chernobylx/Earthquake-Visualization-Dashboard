@@ -217,6 +217,98 @@ function axisOf(view, name, orient) {
   return out;
 }
 
+// ---- the ends of an axis's range ----------------------------------------
+// An axis that labels both ends of its range (each of the heatmap's, and a
+// histogram's with Log X): the template's rule, in the template's numbers but
+// for the width of a character, which BASE sets to what Vega takes it to be here.
+const LABEL_CHAR_PX = 8, LABEL_SEP = 4, LABEL_GAP_Y = 14;
+
+/** Each value an axis of view `name` was handed: where it stands along the
+ *  axis, its label's text and whether Vega thinned the label, and whether its
+ *  tick and grid line are drawn. */
+function axisMarks(view, name, orient) {
+  let group;
+  walk(view.scenegraph().root, n => { if (n.marktype === 'group' && n.name === `${name}_group`) group = n; });
+  // Vega-Lite draws an axis's grid lines as an axis of their own, with its
+  // own copy of each value: so each is matched by its value.
+  const byValue = new Map(), across = orient === 'bottom' || orient === 'top';
+  walk(group, n => {
+    if (n.role !== 'axis') return;
+    for (const axis of n.items) {
+      if (axis.orient !== orient) continue;
+      walk(axis, m => {
+        if (!['axis-tick', 'axis-grid', 'axis-label'].includes(m.role)) return;
+        for (const i of m.items) {
+          const at = byValue.get(i.datum.value) || { value: i.datum.value };
+          byValue.set(i.datum.value, at);
+          if (m.role === 'axis-label') Object.assign(at, { text: String(i.text), thinned: i.opacity === 0, pos: across ? i.x : i.y });
+          else at[m.role === 'axis-tick' ? 'tick' : 'grid'] = i.opacity !== 0;
+        }
+      });
+    }
+  });
+  const marks = [...byValue.values()];
+  const unlabelled = marks.filter(m => m.text === undefined);
+  if (unlabelled.length) throw new Error(`the ${orient} axis of ${name} draws ${unlabelled.length} values with no label item, the first ${unlabelled[0].value}`);
+  return marks;
+}
+
+/** How far along the axis a label stands from where its axis's range starts. */
+const along = (mark, orient, size) => (orient === 'left' ? size - mark.pos : mark.pos);
+/** A label's text as a number: d3 writes thousands with commas and a minus as U+2212. */
+const readNumber = text => asNumber(text.replace(/,/g, ''));
+/** Whether `text` is how an axis writes the value `want`: to the figures it keeps. */
+const writes = (text, want) => {
+  const read = readNumber(text), size = Math.abs(want);
+  return Math.abs(read - want) <= Math.max(size >= 100 ? 0.5 : size >= 10 ? 0.05 : 0.005, 6e-4 * size);
+};
+/** A time as the heatmap's axes write it, in the format the axis chose. */
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const dated = (ms, format) => {
+  const d = new Date(ms), two = k => String(k).padStart(2, '0'), month = MONTHS[d.getUTCMonth()];
+  return format === '%b %Y' ? `${month} ${d.getUTCFullYear()}`
+    : format === '%b %d %H:%M' ? `${month} ${two(d.getUTCDate())} ${two(d.getUTCHours())}:${two(d.getUTCMinutes())}` : `${month} ${two(d.getUTCDate())}`;
+};
+
+/** What is wrong with how the axis `orient` of view `name`, `size` px long,
+ *  labels the ends of a range from `lo` to `hi`. The label at each end must
+ *  read that end and must not be thinned; one inside must stand clear of both
+ *  ends' labels by the rule; a label is written where, and only where, its
+ *  tick and grid line are drawn; and, given the round values in the range,
+ *  every label inside reads one of them and every one left bare stands too
+ *  near an end. `time` names a time axis's format; `at` places a round value
+ *  where the axis was handed it, by default in the logarithm's own units. */
+function endsHeld(view, name, orient, size, [lo, hi], { round = null, time = null, at = r => (r < 0 ? -1 : 1) * Math.log(1 + Math.abs(r)) } = {}) {
+  const problems = [], marks = axisMarks(view, name, orient);
+  const written = marks.filter(m => m.text !== ''), shown = written.filter(m => !m.thinned);
+  shown.sort((a, b) => along(a, orient, size) - along(b, orient, size));
+  if (shown.length < 2) return [`only ${shown.map(m => m.text).join(' ')} is shown`];
+  const [first, last] = [shown[0], shown.at(-1)];
+  const reads = (m, want) => (time ? m.text === dated(want, time) : writes(m.text, want));
+  if (Math.abs(along(first, orient, size)) > 0.5 || !reads(first, lo)) problems.push(`its first label reads ${first.text} at ${along(first, orient, size).toFixed(1)} px, not ${time ? dated(lo, time) : lo} at 0`);
+  if (Math.abs(along(last, orient, size) - size) > 0.5 || !reads(last, hi)) problems.push(`its last label reads ${last.text} at ${along(last, orient, size).toFixed(1)} px, not ${time ? dated(hi, time) : hi} at ${size}`);
+  const room = (m, end) => (orient === 'left' ? LABEL_GAP_Y : (end.text.length + m.text.length / 2) * LABEL_CHAR_PX + LABEL_SEP);
+  const crowds = (m, text) => {
+    const x = along(m, orient, size), probe = { ...m, text };
+    return x < room(probe, first) || size - x < room(probe, last);
+  };
+  for (const m of written) {
+    if (m === first || m === last) continue;
+    if (crowds(m, m.text)) problems.push(`${m.text} stands ${along(m, orient, size).toFixed(1)} px along, too near an end's label`);
+    if (round && !round.some(r => writes(m.text, r))) problems.push(`${m.text} is not a round value in its range`);
+  }
+  for (const m of marks) if ((m.text !== '') !== !!m.tick || !!m.tick !== !!m.grid) problems.push(`the value at ${along(m, orient, size).toFixed(1)} px is labelled "${m.text}" with its tick ${m.tick ? 'drawn' : 'hidden'} and its grid line ${m.grid ? 'drawn' : 'hidden'}`);
+  if (round) {
+    const bare = round.filter(r => r > lo && r < hi && !written.some(m => writes(m.text, r)));
+    for (const r of bare) {
+      const m = marks.find(k => k.text === '' && Math.abs(k.value - at(r)) < 1e-9);
+      const text = Math.abs(r).toLocaleString('en-US');
+      if (m && !crowds(m, r < 0 ? `-${text}` : text)) problems.push(`the round value ${r} is left bare ${along(m, orient, size).toFixed(1)} px along, clear of both ends`);
+    }
+  }
+  return problems;
+}
+
 /** The compiled spec's layer names, and the dataset each one's marks read. */
 function layersOf(compiled) {
   const found = {};
@@ -278,9 +370,13 @@ const FLAT = { ...CAMERA, COLOR_VAR: 'sig', HEAT_COLOR: 'sig', COLOR_SCHEME: 'ma
 // Under every section's own settings, the picks those sections were written
 // against, where the chart opened until Jonathan's defaults of 2026-11-30. A
 // section about behaviour then reads the same whatever the chart opens on.
+// And here, with no fonts, Vega takes a text to be 0.8 of its font size wide
+// a character, 8 px for an axis label, where a browser draws these monospace
+// ones 6.03 px wide: the rule that keeps a label clear of an end's is told the
+// wider figure, as a browser is told 6.5. check_export holds it to a browser.
 const BASE = { HIST2: 'mag', HIST3: 'depth', HEAT_X: 'time', HEAT_Y: 'depth', HEAT_X_LOG: false,
   HEAT_Y_LOG: false, HEAT_COLOR: 'mmi', CELL_METRIC: 'mean', HEAT_EXP_LOG: 0, COLOR_VAR: 'mmi',
-  OPACITY_VAR: 'cdi', FILL_VAR: 'sig', FILTERED_OPACITY: 0.5 };
+  OPACITY_VAR: 'cdi', FILL_VAR: 'sig', FILTERED_OPACITY: 0.5, LABEL_CHAR_PX: 8 };
 
 console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
 
@@ -1291,8 +1387,14 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
     if (view.signal(`hist${n}Round`) !== true) fail(`histogram ${n} by ${variable} has fewer than three round values in its range`);
     if (read[0] !== as(Math.min(...vals)) || read.at(-1) !== as(Math.max(...vals)))
       fail(`with Log X, histogram ${n} by ${variable} (${Math.min(...vals)} to ${Math.max(...vals)}) is labelled ${labels.map(l => l.text).join(' ')}, not from end to end`);
-    const gaps = labels.slice(1).map((l, k) => l.x - labels[k].x);
-    if (labels.length < 4 || gaps[0] < 40 || gaps.at(-1) < 40) fail(`with Log X, histogram ${n}'s end labels stand ${gaps[0]?.toFixed(1)} and ${gaps.at(-1)?.toFixed(1)} px from the next: ${labels.map(l => l.text).join(' ')}`);
+    let width = 0;
+    walk(view.scenegraph().root, g => { if (g.marktype === 'group' && g.name === `hist${n}_view_group`) width = g.items[0].width; });
+    const [lo, reach] = [view.signal(`hist${n}Lo`), view.signal(`hist${n}Reach`)];
+    const roundIn = [0]; for (let k = 0; k < 8; k++) for (const c of [1, 2, 5]) roundIn.push(c * 10 ** k, -c * 10 ** k);
+    const want = roundIn.filter(c => c >= Math.min(...vals) && c <= Math.max(...vals));
+    for (const problem of endsHeld(view, `hist${n}_view`, 'bottom', width, [Math.min(...vals), Math.max(...vals)], { round: want, at: r => (L(r) - lo) / reach }))
+      fail(`with Log X, histogram ${n} by ${variable}: ${problem}`);
+    if (labels.length < 4) fail(`with Log X, histogram ${n} by ${variable} shows only ${labels.map(l => l.text).join(' ')}`);
     report.push(`${variable} ${labels.map(l => l.text).join(' ')}`);
   }
   // Time has no logarithm worth drawing: its box does nothing.
@@ -1736,22 +1838,23 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
     tips++;
   }
   // Round ticks: 0, then 1, 2 and 5 times each power of ten, either side of
-  // zero -- every one inside the axis's range and none outside it, each with
-  // its tick and its grid line. Worked out here from the rows.
+  // zero. Each end of the range is labelled with its own value, by the tick
+  // first past it; every other label is a round value in the range, clear of
+  // the ends' labels, and every round value left bare stands too near an end.
+  // Worked out here from the rows.
   const round = [0]; for (let k = 0; k < 8; k++) for (const c of [1, 2, 5]) round.push(c * 10 ** k, -c * 10 ** k);
   const within = v => { const xs = rows.map(r => r[v]).filter(x => x != null), [lo, hi] = [Math.min(...xs), Math.max(...xs)]; return round.filter(c => c >= lo && c <= hi).sort((a, b) => a - b); };
   const number = l => asNumber(l.replace(/,/g, ''));
   const plot = name => { let g; walk(view.scenegraph().root, n => { if (n.marktype === 'group' && n.name === `${name}_group`) g = n.items[0]; }); return g; };
   const seen = [];
+  const extentOf = v => { const xs = rows.map(r => r[v]).filter(x => x != null); return [Math.min(...xs), Math.max(...xs)]; };
   for (const [x, y] of [['felt', 'depth'], ['lat', 'sig'], ['dyfi_sig', 'lon'], ['pager_sig', 'felt']]) {
     await set(view, { HEAT_X: x, HEAT_Y: y, HEAT_X_LOG: true, HEAT_Y_LOG: true });
+    const area = plot('heat_view');
     for (const [variable, orient] of [[x, 'bottom'], [y, 'left']]) {
       const axis = axisOf(view, 'heat_view', orient), want = within(variable);
-      const at = values => JSON.stringify(values.map(t => Math.round(U(t) * 1e6) / 1e6).sort((a, b) => a - b));
-      if (at(axis.ticks) !== JSON.stringify(want) || at(axis.grid) !== JSON.stringify(want))
-        fail(`a log axis for ${variable} has ticks at ${at(axis.ticks)} and grid lines at ${at(axis.grid)}; the round values in its range are ${want.join(' ')}`);
-      const read = axis.labels.map(number);
-      if (read.length < 3 || read.some(v => !want.includes(v)) || new Set(read).size !== read.length) fail(`a log axis for ${variable} is labelled ${axis.labels.join(' ')}; the round values in its range are ${want.join(' ')}`);
+      for (const problem of endsHeld(view, 'heat_view', orient, orient === 'bottom' ? area.width : area.height, extentOf(variable), { round: want }))
+        fail(`a log axis for ${variable}: ${problem}`);
       if (!axis.hidden) fail(`a log axis for ${variable} hides no tick outside its range`);
       if (orient === 'bottom') seen.push(`${variable} ${axis.labels.join(' ')}`);
     }
@@ -1764,13 +1867,14 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   // Every variable in turn: round ticks wherever three or more round values
   // lie in its range, however narrow that is -- 0 to 9 spans less than a
   // factor of ten and holds 0, 1, 2 and 5 -- and six even ticks where fewer do.
-  const paths = { round: [], even: [] };
+  const paths = { round: [], even: [] }, LOG = spec.config.params.find(p => p.name === 'LOG_TICKS').value;
   for (const variable of spec.params.find(p => p.name === 'HEAT_X').bind.options.filter(v => v !== 'time')) {
     await set(view, { HEAT_X: variable, HEAT_Y: 'time' });
-    const axis = axisOf(view, 'heat_view', 'bottom'), want = within(variable);
-    const stand = axis.ticks.map(U).map(v => Math.round(v * 1e6) / 1e6).sort((a, b) => a - b);
-    if (want.length >= 3 ? JSON.stringify(stand) !== JSON.stringify(want) : stand.length !== 6)
-      fail(`a log axis for ${variable}, with ${want.length} round values in its range (${want.join(' ')}), has ticks at ${stand.join(' ')}`);
+    const want = within(variable), handed = view.signal('heatXTicks');
+    if (want.length >= 3 ? JSON.stringify(handed) !== JSON.stringify(LOG) : handed.length !== 6)
+      fail(`a log axis for ${variable}, with ${want.length} round values in its range (${want.join(' ')}), is handed ${handed.length} ticks`);
+    for (const problem of endsHeld(view, 'heat_view', 'bottom', plot('heat_view').width, extentOf(variable), { round: want.length >= 3 ? want : null }))
+      fail(`a log axis for ${variable}: ${problem}`);
     paths[want.length >= 3 ? 'round' : 'even'].push(variable);
   }
   if (!paths.round.includes('cdi') || !paths.even.includes('mag')) fail(`round ticks for ${paths.round.join(', ')}; even for ${paths.even.join(', ')}`);
@@ -1778,7 +1882,7 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   // spaced ticks instead, each reading the value it stands at.
   await set(view, { HEAT_X: 'mag', HEAT_Y: 'time' });
   const narrow = axisOf(view, 'heat_view', 'bottom'), read = narrow.labels.map(number);
-  const mags = rows.map(r => r.mag).filter(v => v != null), stand = narrow.ticks.map(U).sort((a, b) => a - b);
+  const mags = rows.map(r => r.mag).filter(v => v != null), stand = view.signal('heatXTicks').map(U).sort((a, b) => a - b);
   const gaps = stand.slice(1).map((v, i) => v - stand[i]);
   // Six ticks from the lowest to the highest, further apart in value the
   // further along. At this width Vega may drop every other label for room.
@@ -1792,6 +1896,34 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   await set(view, { HEAT_X: 'depth', HEAT_Y: 'felt', HEAT_X_LOG: false, HEAT_Y_LOG: false });
   if (drawn('heat_all') !== linear) fail('unticking the log boxes did not bring the cells back');
   say(`log axes: depth by felt reports binned evenly in log(1 + |v|), ${tips} tooltips at their cells' edges; round ticks ${seen.join(' | ')}; round for ${paths.round.join(', ')}, even for ${paths.even.join(', ')}; magnitude ${narrow.labels.join(' ')}`);
+}
+
+{ // Jonathan: "update axis labels so that the end of the range is always
+  // shown". Every heatmap axis does, linear and time as well as log: a linear
+  // axis's nice ticks run a step past each end and the first past each is
+  // labelled with the end; a time axis's six ticks run from end to end. A
+  // label too near an end's is left bare, with its tick and grid line.
+  const view = await open(compiled, FLAT);
+  const rows = spec.datasets.eq;
+  const extentOf = v => { const xs = rows.map(r => r[v]).filter(x => x != null).map(Number); return [Math.min(...xs), Math.max(...xs)]; };
+  let group;
+  walk(view.scenegraph().root, n => { if (n.marktype === 'group' && n.name === 'heat_view_group') group = n.items[0]; });
+  const seen = [];
+  for (const [x, y] of [['mag', 'depth'], ['time', 'sig'], ['lat', 'time'], ['dyfi_sig', 'felt']]) {
+    await set(view, { HEAT_X: x, HEAT_Y: y, HEAT_X_LOG: false, HEAT_Y_LOG: false });
+    for (const [variable, orient, upper] of [[x, 'bottom', 'X'], [y, 'left', 'Y']]) {
+      const time = variable === 'time' ? view.signal(`heat${upper}TimeFormat`) : null;
+      for (const problem of endsHeld(view, 'heat_view', orient, orient === 'bottom' ? group.width : group.height, extentOf(variable), { time }))
+        fail(`a ${time ? 'time' : 'linear'} axis for ${variable}: ${problem}`);
+      // The nice ticks run a step past each end, and only the first past each is drawn.
+      if (!time) {
+        const handed = view.signal(`heat${upper}Ticks`), step = view.signal(`heat${upper}Step`);
+        if (!(handed[0] < 0 && handed[0] > -step - 1e-9 && handed.at(-1) > 1 && handed.at(-2) <= 1 + step)) fail(`a linear axis for ${variable} is handed ${handed.map(t => t.toFixed(3)).join(' ')}`);
+      }
+    }
+    seen.push(`${x} by ${y}: ${axisOf(view, 'heat_view', 'bottom').labels.join(' ')} | ${axisOf(view, 'heat_view', 'left').labels.join(' ')}`);
+  }
+  say(`heatmap axes label both ends: ${seen.join('; ')}`);
 }
 
 { // One quake, on log axes and coloured by time: nothing has any range.

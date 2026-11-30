@@ -166,6 +166,34 @@ async function check(page, facts, fail) {
     if (next) for (const t of texts.filter(t => t.top >= h.plot.bottom - 1))
       if (t.bottom > next.plot.top - 2) fail(`histogram ${i + 1}'s "${t.text}" reaches ${(t.bottom - next.plot.top).toFixed(1)} px into histogram ${i + 2}`);
   });
+  // Each of the heatmap's axes labels both ends of its range, at the ends:
+  // flush with them across, centred on them up and down. Vega thins a label
+  // that would overlap its neighbour, keeping the first and each that clears
+  // the last kept; neither end's label may be thinned, and no two shown may
+  // overlap.
+  const heatAxes = await browser.evalJs(`(() => {
+    const g = document.querySelector('#vis svg .heat_view_group');
+    const box = el => { const b = el.getBoundingClientRect(); return { left: b.left, top: b.top, right: b.right, bottom: b.bottom }; };
+    const shown = t => getComputedStyle(t).opacity !== '0' && t.getAttribute('opacity') !== '0';
+    return { plot: box(g.querySelector('path.background')),
+      axes: [...g.querySelectorAll('.role-axis')].map(axis => [...axis.querySelectorAll('.role-axis-label text')]
+        .filter(t => t.textContent.trim()).map(t => ({ text: t.textContent, shown: shown(t), ...box(t) }))).filter(a => a.length) };
+  })()`);
+  const plot = heatAxes.plot;
+  for (const labels of heatAxes.axes) {
+    const across = labels.every(l => l.top >= plot.bottom - 1);
+    const at = l => (across ? (l.left + l.right) / 2 : (l.top + l.bottom) / 2);
+    labels.sort((a, b) => (across ? at(a) - at(b) : at(b) - at(a)));
+    const [first, last] = [labels[0], labels.at(-1)];
+    const where = across ? [first.left - plot.left, plot.right - last.right] : [(first.top + first.bottom) / 2 - plot.bottom, (last.top + last.bottom) / 2 - plot.top];
+    const name = across ? 'across' : 'up';
+    if (!first.shown || !last.shown) fail(`the heatmap's axis ${name} thins its end label "${first.shown ? last.text : first.text}"`);
+    if (where.some(px => Math.abs(px) > 1.5)) fail(`the heatmap's axis ${name} labels its ends "${first.text}" and "${last.text}" ${where.map(px => px.toFixed(1)).join(' and ')} px from them`);
+    const shownLabels = labels.filter(l => l.shown);
+    for (let k = 1; k < shownLabels.length; k++) if (meet(shownLabels[k - 1], shownLabels[k], 0)) fail(`the heatmap's axis ${name} draws "${shownLabels[k - 1].text}" over "${shownLabels[k].text}"`);
+  }
+  if (heatAxes.axes.length !== 2) fail(`the heatmap has ${heatAxes.axes.length} labelled axes`);
+  else console.log(`  the heatmap's axes run ${heatAxes.axes.map(a => `${a[0].text} to ${a.at(-1).text}`).join(' across, and ')} up, their ends labelled at the ends`);
   // MAP_GAP is the room one histogram's axis texts leave above the next, so the
   // map stands as close to the histograms as they stand to each other.
   const under = drawn.hists[0].texts.filter(t => t.shown && t.top >= drawn.hists[0].plot.bottom - 1);

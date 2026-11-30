@@ -188,7 +188,10 @@ and still has a place for zeros and for depths, which the chart holds as negativ
 A log axis has round ticks -- 0, then 1, 2 and 5 times each power of ten, either side
 of zero -- unless fewer than three of those lie in its range, as for magnitude from
 2.5 to 7.5, when it has six evenly spaced ticks labelled with the values they stand
-at; a time axis ignores its box.
+at; a time axis ignores its box. Every heatmap axis, log, linear or time, labels both
+ends of its range with the range's own first and last values, as does a histogram's
+with Log X; a tick too near an end to be read beside that label is left bare, with its
+grid line.
 
 The chart is drawn as wide as the table, and its histograms as wide as the room left
 beside them by their controls and the colours. Vega-Lite cannot size a concatenated chart
