@@ -127,7 +127,8 @@ def add_significance_parts(df: pd.DataFrame) -> pd.DataFrame:
     - `dyfi_sig`: what is left of `sig` above the larger of those two, and
       never less than 0.
     - `cdi`: blank is 0. `felt`: blank is 0, and a whole number.
-    - `mmi`: a blank one is 0 where `cdi` is 0; otherwise as USGS sent it.
+    - `mmi`: a blank one takes `cdi`, on the same scale; otherwise as USGS
+      sent it.
     - `is_sig`: `sig` above 600.
 
     `dyfi_sig` is taken from the rounded `mag_sig`, so it is a whole number
@@ -155,10 +156,10 @@ def add_significance_parts(df: pd.DataFrame) -> pd.DataFrame:
     df['dyfi_sig'] = (df['sig'] - np.maximum(df['mag_sig'], df['pager_sig'])).clip(lower=0)
     df['cdi'] = number('cdi').fillna(0.0)
     df['felt'] = number('felt').fillna(0).astype('int64')
-    # A blank mmi is 0 where cdi is 0, filled-in zeros included. One USGS did
-    # send is kept, and a blank beside any other cdi stays blank.
-    mmi = number('mmi')
-    df['mmi'] = mmi.where(~(mmi.isna() & (df['cdi'] == 0)), 0.0)
+    # A blank mmi takes the cdi, on the same Modified Mercalli scale: what
+    # people reported where no instrument's reading came, and the filled-in 0
+    # where neither did. One USGS did send is kept.
+    df['mmi'] = number('mmi').fillna(df['cdi'])
     df['is_sig'] = (df['sig'] > 600).astype(bool)
     return df
 

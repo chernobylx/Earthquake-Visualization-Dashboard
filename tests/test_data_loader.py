@@ -312,11 +312,12 @@ def test_blank_cdi_and_felt_are_zero():
     assert df['felt'].dtype == 'int64'
 
 
-def test_a_blank_mmi_is_zero_where_cdi_is_zero():
+def test_a_blank_mmi_takes_the_cdi():
     # cdi here is 0, 3.1, 9, 0, 4.2, 0, 2, 0 once its own blanks are filled.
-    # A blank mmi beside a cdi of 0 is 0; beside any other cdi it stays blank;
-    # and an mmi USGS did send is kept, whatever the cdi.
-    same(parts()['mmi'], [0, 4.4, 9.1, 6.0, NAN, 3.2, NAN, 0])
+    # The two are on the same Modified Mercalli scale, so a blank mmi takes the
+    # cdi: 4.2 and 2 where people reported shaking, 0 where USGS sent no cdi
+    # either. An mmi USGS did send is kept, whatever the cdi.
+    same(parts()['mmi'], [0, 4.4, 9.1, 6.0, 4.2, 3.2, 2.0, 0])
     assert parts()['mmi'].dtype == 'float64'
 
 

@@ -287,7 +287,7 @@ loader enforces their types before the visualizer will accept a frame:
 | `cdi` | float | Community Decimal Intensity (reported shaking); 0 where USGS has none |
 | `alert` | string | PAGER alert level: green, yellow, orange, or red. A blank one is filled in as green |
 | `felt` | int | "Did You Feel It?" reports received; 0 where USGS has none |
-| `mmi` | float | Modified Mercalli Intensity (instrumental shaking). A blank one is 0 where `cdi` is 0, and otherwise stays blank |
+| `mmi` | float | Modified Mercalli Intensity (instrumental shaking). A blank one takes `cdi`, which is on the same scale: what people reported, or 0 where USGS sent neither. Its titles read "MMI (or CDI)" |
 | `mag_sig` | float | The magnitude part of `sig`: `mag² × 100 / 6.5`, to the nearest whole number |
 | `pager_sig` | float | The alert part of `sig`: red 2000, orange 1000, yellow 650, green 0 |
 | `dyfi_sig` | float | The felt-report part of `sig`: `sig` less the larger of `mag_sig` and `pager_sig`, and never less than 0 |

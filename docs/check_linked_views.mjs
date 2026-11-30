@@ -1003,7 +1003,7 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   const points = items(view, 'map_points');
   if (points.length !== ROWS) fail(`the chart opens with ${points.length} of ${ROWS} quakes drawn`);
   const titles = legendTitles(view);
-  const wanted = ['Significance', 'Magnitude', 'PAGER alert', 'MMI (measured)', 'Quakes per cell', 'Significance'];
+  const wanted = ['Significance', 'Magnitude', 'PAGER alert', 'MMI (or CDI)', 'Quakes per cell', 'Significance'];
   if (JSON.stringify([...titles].sort()) !== JSON.stringify([...wanted].sort())) fail(`the chart opens with legends ${titles.join(' | ')}`);
   // A quake with no significance would be grey; the rest are coloured, and not all alike.
   const grey = points.filter(p => p.fill === 'grey');
