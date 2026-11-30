@@ -294,7 +294,7 @@ def test_a_built_spec_opens_its_controls_through_the_same_table():
     opens = constants_of(spec)['DEFAULTS']
     assert (opens['PROJECTION'], opens['SIZE_EXP_OFF'], opens['COLOR_MIN']) == ('mercator', True, 0)
     bound = [param for param in spec['params'] if 'bind' in param]
-    assert len(bound) == len(opens) == 49
+    assert len(bound) == len(opens) == 51
     for param in bound:
         assert param['expr'] == f"DEFAULTS.{param['name']}", param['name']
         assert param['value'] == opens[param['name']], param['name']
@@ -1842,22 +1842,27 @@ def test_the_zoom_slider_is_logarithmic():
     assert params['zoom'] == {'name': 'zoom', 'expr': '100 * pow(2, zoom_log)'}
 
 
-COUNT_SCALE = {'type': 'symlog', 'constant': {'expr': 'LOG_COUNTS ? 1 : LINEAR_COUNTS'}}
+def count_scale(n):
+    return {'type': 'symlog', 'constant': {'expr': f'HIST{n}_COUNTS_LOG ? 1 : LINEAR_COUNTS'}}
 
 
-def test_a_checkbox_puts_every_histogram_on_log_counts():
-    """A scale's type cannot follow a param, but symlog's constant can: at 1 it
-    is a log scale that still has a zero, and at a billion it is a straight
-    line over any count a query can return.
+def test_each_histogram_has_its_own_log_counts_box():
+    """One box put all three histograms' counts on a log scale; Jonathan asked
+    for one each. A scale's type cannot follow a param, but symlog's constant
+    can: at 1 it is a log scale that still has a zero, and at a billion it is a
+    straight line over any count a query can return.
     """
     spec = load_template()
-    box = params_of(spec)['LOG_COUNTS']
-    assert box['value'] is True  # counts are skewed; log is the better first look
-    assert box['bind'] == {'input': 'checkbox', 'name': 'Log counts', 'element': '#hist1_controls'}
-    for view in ('hist1', 'hist2', 'hist3'):
+    params = params_of(spec)
+    assert 'LOG_COUNTS' not in json.dumps(spec)
+    for n in (1, 2, 3):
+        box = params[f'HIST{n}_COUNTS_LOG']
+        assert box['value'] is True  # counts are skewed; log is the better first look
+        assert box['bind'] == {'input': 'checkbox', 'name': 'Log counts', 'element': f'#hist{n}_controls'}
         for part in ('brush', 'all', 'filtered'):
-            y = encoding_of(spec, f'{view}_{part}')['y']
-            assert y['scale'] == COUNT_SCALE, f'{view}_{part}'
+            y = encoding_of(spec, f'hist{n}_{part}')['y']
+            assert y['scale'] == count_scale(n), f'hist{n}_{part}'
+            assert y['axis']['values'] == {'expr': f'HIST{n}_COUNTS_LOG ? COUNT_TICKS : null'}, f'hist{n}_{part}'
 
 
 def test_a_heatmap_cell_says_what_it_holds():
@@ -1883,9 +1888,9 @@ def test_a_heatmap_cell_says_what_it_holds():
 CONTAINERS = {
     '#map_controls': ['PROJECTION', 'zoom_log', 'rotate0_deg', 'rotate0_min',
                       'rotate1_deg', 'rotate1_min', 'rotate2_deg'],
-    '#hist1_controls': ['HIST1', 'hist1_bins', 'LOG_COUNTS'],
-    '#hist2_controls': ['HIST2', 'hist2_bins'],
-    '#hist3_controls': ['HIST3', 'hist3_bins'],
+    '#hist1_controls': ['HIST1', 'hist1_bins', 'HIST1_COUNTS_LOG'],
+    '#hist2_controls': ['HIST2', 'hist2_bins', 'HIST2_COUNTS_LOG'],
+    '#hist3_controls': ['HIST3', 'hist3_bins', 'HIST3_COUNTS_LOG'],
     '#heat_controls': ['HEAT_X', 'heat_x_bins', 'HEAT_Y', 'heat_y_bins', 'HEAT_COLOR', 'CELL_METRIC',
                        'HEAT_X_LOG', 'HEAT_Y_LOG'],
     '#point_controls': ['SIZE_VAR', 'SIZE_EXP_LOG', 'SIZE_EXP_OFF', 'SIZE_MIN',

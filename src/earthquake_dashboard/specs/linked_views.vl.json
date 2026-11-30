@@ -36,9 +36,9 @@
         "PROJECTION": "naturalEarth1", "zoom_log": 0.6, "rotate0_deg": 180, "rotate0_min": 0, "rotate1_deg": 0, "rotate1_min": 0, "rotate2_deg": 0,
         "CANVAS": "#09070e", "BORDER": "#b58ce8", "GRATICULE": "#4c78a8", "WATER_H": 230, "WATER_S": 100, "WATER_L": 95, "LAND_H": 200, "LAND_S": 75, "LAND_L": 90, "COLOR_SCHEME": "turbo",
         "SIZE_VAR": "mag", "SIZE_EXP_LOG": 0.7, "SIZE_EXP_OFF": false, "SIZE_MIN": 0.02, "COLOR_VAR": "sig", "COLOR_EXP_LOG": 0, "COLOR_EXP_OFF": false, "COLOR_MIN": 0, "OPACITY_VAR": "mmi", "OPACITY_EXP_LOG": 0.4, "OPACITY_EXP_OFF": false, "OPACITY_MIN": 0.1, "SHAPE_VAR": "alert", "FILL_VAR": "is_sig", "FILTERED_OPACITY": 0.15,
-        "HIST1": "time", "hist1_bins": 32, "LOG_COUNTS": true,
-        "HIST2": "sig", "hist2_bins": 10,
-        "HIST3": "mmi", "hist3_bins": 10,
+        "HIST1": "time", "hist1_bins": 32, "HIST1_COUNTS_LOG": true,
+        "HIST2": "sig", "hist2_bins": 10, "HIST2_COUNTS_LOG": true,
+        "HIST3": "mmi", "hist3_bins": 10, "HIST3_COUNTS_LOG": true,
         "HEAT_X": "mmi", "heat_x_bins": 30, "HEAT_Y": "depth", "heat_y_bins": 10, "HEAT_COLOR": "sig", "CELL_METRIC": "max", "HEAT_X_LOG": true, "HEAT_Y_LOG": true,
         "HEAT_EXP_LOG": -0.1, "HEAT_EXP_OFF": false
       }},
@@ -281,7 +281,7 @@
       "bind": {"input": "range", "name": "Bins", "min": 1, "max": 100, "step": 1, "element": "#hist1_controls"}
     },
     {"name": "hist1_rule", "value": 32},
-    {"name": "LOG_COUNTS", "expr": "DEFAULTS.LOG_COUNTS", "bind": {"input": "checkbox", "name": "Log counts", "element": "#hist1_controls"}},
+    {"name": "HIST1_COUNTS_LOG", "expr": "DEFAULTS.HIST1_COUNTS_LOG", "bind": {"input": "checkbox", "name": "Log counts", "element": "#hist1_controls"}},
     {
       "name": "HIST2",
       "expr": "DEFAULTS.HIST2",
@@ -299,6 +299,7 @@
       "bind": {"input": "range", "name": "Bins", "min": 1, "max": 100, "step": 1, "element": "#hist2_controls"}
     },
     {"name": "hist2_rule", "value": 10},
+    {"name": "HIST2_COUNTS_LOG", "expr": "DEFAULTS.HIST2_COUNTS_LOG", "bind": {"input": "checkbox", "name": "Log counts", "element": "#hist2_controls"}},
     {
       "name": "HIST3",
       "expr": "DEFAULTS.HIST3",
@@ -316,6 +317,7 @@
       "bind": {"input": "range", "name": "Bins", "min": 1, "max": 100, "step": 1, "element": "#hist3_controls"}
     },
     {"name": "hist3_rule", "value": 10},
+    {"name": "HIST3_COUNTS_LOG", "expr": "DEFAULTS.HIST3_COUNTS_LOG", "bind": {"input": "checkbox", "name": "Log counts", "element": "#hist3_controls"}},
     {
       "name": "HEAT_X",
       "expr": "DEFAULTS.HEAT_X",
@@ -1025,8 +1027,8 @@
                   "type": "quantitative",
                   "aggregate": "count",
                   "title": "count",
-                  "scale": {"type": "symlog", "constant": {"expr": "LOG_COUNTS ? 1 : LINEAR_COUNTS"}},
-                  "axis": {"values": {"expr": "LOG_COUNTS ? COUNT_TICKS : null"}}
+                  "scale": {"type": "symlog", "constant": {"expr": "HIST1_COUNTS_LOG ? 1 : LINEAR_COUNTS"}},
+                  "axis": {"values": {"expr": "HIST1_COUNTS_LOG ? COUNT_TICKS : null"}}
                 },
                 "opacity": {"value": 0}
               }
@@ -1049,8 +1051,8 @@
               "y": {
                 "aggregate": "count",
                 "title": "count",
-                "scale": {"type": "symlog", "constant": {"expr": "LOG_COUNTS ? 1 : LINEAR_COUNTS"}},
-                "axis": {"values": {"expr": "LOG_COUNTS ? COUNT_TICKS : null"}}
+                "scale": {"type": "symlog", "constant": {"expr": "HIST1_COUNTS_LOG ? 1 : LINEAR_COUNTS"}},
+                "axis": {"values": {"expr": "HIST1_COUNTS_LOG ? COUNT_TICKS : null"}}
               }
               },
               "layer": [
@@ -1138,8 +1140,8 @@
                   "type": "quantitative",
                   "aggregate": "count",
                   "title": "count",
-                  "scale": {"type": "symlog", "constant": {"expr": "LOG_COUNTS ? 1 : LINEAR_COUNTS"}},
-                  "axis": {"values": {"expr": "LOG_COUNTS ? COUNT_TICKS : null"}}
+                  "scale": {"type": "symlog", "constant": {"expr": "HIST2_COUNTS_LOG ? 1 : LINEAR_COUNTS"}},
+                  "axis": {"values": {"expr": "HIST2_COUNTS_LOG ? COUNT_TICKS : null"}}
                 },
                 "opacity": {"value": 0}
               }
@@ -1162,8 +1164,8 @@
               "y": {
                 "aggregate": "count",
                 "title": "count",
-                "scale": {"type": "symlog", "constant": {"expr": "LOG_COUNTS ? 1 : LINEAR_COUNTS"}},
-                "axis": {"values": {"expr": "LOG_COUNTS ? COUNT_TICKS : null"}}
+                "scale": {"type": "symlog", "constant": {"expr": "HIST2_COUNTS_LOG ? 1 : LINEAR_COUNTS"}},
+                "axis": {"values": {"expr": "HIST2_COUNTS_LOG ? COUNT_TICKS : null"}}
               }
               },
               "layer": [
@@ -1251,8 +1253,8 @@
                   "type": "quantitative",
                   "aggregate": "count",
                   "title": "count",
-                  "scale": {"type": "symlog", "constant": {"expr": "LOG_COUNTS ? 1 : LINEAR_COUNTS"}},
-                  "axis": {"values": {"expr": "LOG_COUNTS ? COUNT_TICKS : null"}}
+                  "scale": {"type": "symlog", "constant": {"expr": "HIST3_COUNTS_LOG ? 1 : LINEAR_COUNTS"}},
+                  "axis": {"values": {"expr": "HIST3_COUNTS_LOG ? COUNT_TICKS : null"}}
                 },
                 "opacity": {"value": 0}
               }
@@ -1275,8 +1277,8 @@
               "y": {
                 "aggregate": "count",
                 "title": "count",
-                "scale": {"type": "symlog", "constant": {"expr": "LOG_COUNTS ? 1 : LINEAR_COUNTS"}},
-                "axis": {"values": {"expr": "LOG_COUNTS ? COUNT_TICKS : null"}}
+                "scale": {"type": "symlog", "constant": {"expr": "HIST3_COUNTS_LOG ? 1 : LINEAR_COUNTS"}},
+                "axis": {"values": {"expr": "HIST3_COUNTS_LOG ? COUNT_TICKS : null"}}
               }
               },
               "layer": [

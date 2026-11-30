@@ -1215,8 +1215,9 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   }
 }
 
-{ // Log counts: the tall bars give room to the short ones, in all three
-  // histograms, and the coloured stack still ends where its grey total does.
+{ // Log counts: the tall bars give room to the short ones, in each of the
+  // three histograms by its own box, and the coloured stack still ends where
+  // its grey total does. A box changes its own histogram and no other.
   const view = await open(compiled, FLAT);
   const tops = name => {
     const top = new Map();
@@ -1225,11 +1226,15 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   };
   const spread = name => { const h = items(view, name).map(i => i.height); return Math.max(...h) / Math.min(...h); };
   const report = [];
-  for (const name of ['hist1', 'hist2', 'hist3']) {
-    await set(view, { LOG_COUNTS: false });
+  for (const [n, name] of [[1, 'hist1'], [2, 'hist2'], [3, 'hist3']]) {
+    const others = [1, 2, 3].filter(m => m !== n).map(m => `hist${m}_all`);
+    const drawnOthers = () => JSON.stringify(others.map(o => items(view, o).map(i => [i.y, i.height])));
+    const before = drawnOthers();
+    await set(view, { [`HIST${n}_COUNTS_LOG`]: false });
     const linear = spread(`${name}_all`);
+    if (drawnOthers() !== before) fail(`unticking histogram ${n}'s log counts redrew another histogram`);
     if (JSON.stringify(tops(`${name}_all`)) !== JSON.stringify(tops(`${name}_filtered`))) fail(`${name}: coloured bars do not reach their grey totals`);
-    await set(view, { LOG_COUNTS: true });
+    await set(view, { [`HIST${n}_COUNTS_LOG`]: true });
     const log = spread(`${name}_all`);
     if (JSON.stringify(tops(`${name}_all`)) !== JSON.stringify(tops(`${name}_filtered`))) fail(`${name}: on log counts, coloured bars do not reach their grey totals`);
     if (!(log < linear)) fail(`log counts left the ${name} bars as uneven as before (${linear.toFixed(1)}x -> ${log.toFixed(1)}x)`);

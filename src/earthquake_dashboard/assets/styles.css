@@ -751,7 +751,7 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
 #heat_controls .vega-bind-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Each histogram's, directly beside it and as tall: its variable, its bins,
-   and beside the first the box that puts all three's counts on a log scale.
+   and the box that puts its counts on a log scale.
    The bin slider's track is 100 px: its cell is that, 4 px and a 22 px
    readout. 336 px in all, which chart_fit.js allows for. */
 .beside-hist {
