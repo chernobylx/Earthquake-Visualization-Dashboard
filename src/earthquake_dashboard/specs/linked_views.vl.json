@@ -764,6 +764,20 @@
                   },
                   "value": {"expr": "datum.outline_level * FILTERED_OPACITY"}
                 },
+                "order": {
+                  "condition": {
+                    "test": {
+                      "and": [
+                        {"param": "BRUSH_MAP"},
+                        {"param": "BRUSH_HIST1"},
+                        {"param": "BRUSH_HIST2"},
+                        {"param": "BRUSH_HIST3"}
+                      ]
+                    },
+                    "value": 1
+                  },
+                  "value": 0
+                },
                 "shape": {
                   "field": "shape_value",
                   "type": "nominal",

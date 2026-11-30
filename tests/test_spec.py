@@ -1347,6 +1347,20 @@ def test_a_point_outside_a_brush_fades_to_the_filtered_opacity():
         assert enc[channel]['value'] == {'expr': f'datum.{level} * FILTERED_OPACITY'}
 
 
+def test_points_outside_a_brush_are_drawn_under_those_inside():
+    """Jonathan asked for it: a point outside a brush, drawn after one inside,
+    covered it. Vega-Lite makes an order given as a value each point's z-index,
+    and Vega draws every point at 0, in row order, before any at 1, so a point
+    inside every brush is drawn over any outside one. With no brush every point
+    is inside, at 1, and the rows' order stands. docs/check_brush.mjs checks the
+    drawn order in a browser.
+    """
+    enc = layer(load_template(), 'map_points')['encoding']
+    assert enc['order'] == {
+        'condition': {'test': enc['fillOpacity']['condition']['test'], 'value': 1},
+        'value': 0}
+
+
 def test_the_filtered_opacity_is_a_slider_by_the_points():
     """Jonathan asked for it: how faint a point outside a brush is drawn, from
     gone at 0 to as opaque as one inside at 1. It opens at a half, the fade

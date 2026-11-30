@@ -17,13 +17,17 @@ import { openPage, sleep } from './cdp.mjs';
 const BASE = process.env.BASE || 'http://127.0.0.1:8050';
 
 // What is drawn: each point's centre and whether it is coloured, and how many
-// coloured bars and cells there are.
+// coloured bars and cells there are. And, in the order the points are drawn,
+// whether each is outside a brush: with the default fill variable a point
+// inside every brush draws its outline at 1, and one outside at the Filtered
+// opacity, a half.
 const READ = `(() => {
   const all = sel => [...document.querySelectorAll('.linked-views svg ' + sel)];
   const box = sel => { const r = document.querySelector('.linked-views svg ' + sel).getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; };
   return JSON.stringify({
     points: all('.map_points_marks path').map(p => { const r = p.getBoundingClientRect();
       return { x: r.x + r.width / 2, y: r.y + r.height / 2, lit: p.getAttribute('fill') !== 'grey' || p.getAttribute('stroke') !== 'grey' }; }),
+    out: all('.map_points_marks path').map(p => parseFloat(p.getAttribute('stroke-opacity') ?? '1') < 0.99),
     cells: all('.heat_filtered_marks path').length,
     bars: [1, 2, 3].map(n => all('.hist' + n + '_filtered_marks path').length),
     map: box('.map_view_group > g > path.background'), hist: box('.hist1_view_group > g > path.background'),
@@ -46,6 +50,14 @@ const drag = async (x0, y0, x1, y1) => {
   await sleep(1500);
 };
 const lit = state => state.points.filter(p => p.lit).length;
+// Points outside a brush drawn after, so over, the first point inside one.
+const over = state => state.out.filter((out, i) => out && i > state.out.indexOf(false)).length;
+const drawnUnder = (state, after) => {
+  const n = over(state), outside = state.out.filter(Boolean).length;
+  console.log(`  ${outside} points outside a brush, ${n} of them drawn over a point inside one`);
+  if (!(outside > 0 && outside < state.out.length)) fail(`after ${after}, ${outside} of ${state.out.length} points are outside a brush, which tests nothing`);
+  if (n) fail(`after ${after}, ${n} points outside a brush are drawn over points inside it`);
+};
 try {
   // Not awaited: Chrome does not always answer Page.navigate, though the page loads.
   page.goto(`${BASE}/dashboard`).catch(() => {});
@@ -72,6 +84,7 @@ try {
   if (mapped.cells === 0) fail('the map brush emptied the heatmap');
   if (mapped.cells > opened.cells) fail(`the map brush left more cells (${mapped.cells}) than there were (${opened.cells})`);
   mapped.bars.forEach((n, i) => { if (n === 0) fail(`the map brush emptied histogram ${i + 1}`); });
+  drawnUnder(mapped, 'the map brush');
 
   // Then a stretch of histogram 1, on top of it.
   const h = mapped.hist;
@@ -81,9 +94,10 @@ try {
   if (!(lit(both) > 0 && lit(both) < lit(mapped))) fail(`with a histogram brush as well, ${lit(both)} points are coloured of the map brush's ${lit(mapped)}`);
   if (both.cells === 0 || both.cells > mapped.cells) fail(`with a histogram brush as well, the heatmap has ${both.cells} cells of ${mapped.cells}`);
   if (both.bars[1] === 0 || both.bars[2] === 0) fail('the histogram brush emptied another histogram');
+  drawnUnder(both, 'the histogram brush');
 } finally {
   page.close();
 }
 if (failures.length) { console.log('FAILED\n  ' + failures.join('\n  ')); process.exit(1); }
-console.log('a drag on the map and on a histogram filters the other views');
+console.log('a drag on the map and on a histogram filters the other views, and draws the points it leaves out under the rest');
 process.exit(0);

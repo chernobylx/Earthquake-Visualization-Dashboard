@@ -141,7 +141,8 @@ and its fill runs from clear at the field's lowest value to solid at its highest
 choices read no field: "Always" fills every point and "None" leaves every one an outline. A
 point outside a brush turns grey, and the **Filtered opacity** slider, under the fill picker,
 sets how much of its opacity it keeps: a half until you move it, none at 0, so the points
-outside vanish, and all of it at 1. The points' size, colour,
+outside vanish, and all of it at 1. Points outside a brush are drawn under those inside
+it, so a grey point never covers one the brushes kept. The points' size, colour,
 shape and opacity legends are stacked beside the map. A histogram's brush keeps its place when you change its
 variable or its bin count. Each histogram opens with the number of bins the
 [Freedman–Diaconis rule](https://en.wikipedia.org/wiki/Freedman%E2%80%93Diaconis_rule)
