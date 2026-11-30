@@ -1866,17 +1866,17 @@ const loneCompiled = compile(lone);
   const show = v => (typeof v === 'symbol' ? 'no_update' : JSON.stringify(v));
   const expect = (got, want, what) => { if (show(got) !== show(want)) fail(`chart_fit: ${what}: got ${show(got)}, expected ${show(want)}`); };
   // Beside a histogram go its controls and the colours, 12 px in from the
-  // chart's edge: 656 px, past a 54 px axis.
-  const histFor = room => Math.max(240, room - 2 - 54 - 656);
+  // chart's edge: 676 px, past a 54 px axis.
+  const histFor = room => Math.max(240, room - 2 - 54 - 676);
   // 1200 px of room. Nothing drawn yet: a guess of 420 px for axes and legends.
   expect(fit(1, undefined, undefined, null), { plots: 1200 - 420 - 2, hist: histFor(1200) }, 'first widths, from the guess');
   expect(Object.keys(styled).length, 0, 'positions reported before any chart is drawn');
   // Drawn at 778 (spec 'a'): the chart came out 1150 wide, so the overhead is really 372.
   page.svgWidth = 1150;
-  expect(fit(1, { PLOT_WIDTH: 778 }, { plots: 778, hist: 488 }, 'a'), { plots: 1200 - 372 - 2, hist: 488 }, 'second widths, from the measurement');
+  expect(fit(1, { PLOT_WIDTH: 778 }, { plots: 778, hist: 468 }, 'a'), { plots: 1200 - 372 - 2, hist: 468 }, 'second widths, from the measurement');
   // Redrawn at 826 (spec 'b'): it fits, to within a few pixels. Leave it alone.
   page.svgWidth = 1196;
-  expect(fit(1, { PLOT_WIDTH: 826 }, { plots: 826, hist: 488 }, 'b'), NO_UPDATE, 'a chart that fits');
+  expect(fit(1, { PLOT_WIDTH: 826 }, { plots: 826, hist: 468 }, 'b'), NO_UPDATE, 'a chart that fits');
   // The stylesheet is told where every view is, measured from that wrapper.
   expect(Object.keys(styled).length, 22, 'positions reported: four sides of five views, and the chart\'s corner');
   // The colours go in the chart's bottom right corner, which is not the
@@ -1890,20 +1890,20 @@ const loneCompiled = compile(lone);
   // moved along with the legend, though, and its controls should follow.
   page.svgWidth = 1236;
   drawn.heat.left = 940;
-  expect(fit(1, { PLOT_WIDTH: 826, OPACITY_VAR: 'depth' }, { plots: 826, hist: 488 }, 'b'), NO_UPDATE, 'a control that widens the chart');
+  expect(fit(1, { PLOT_WIDTH: 826, OPACITY_VAR: 'depth' }, { plots: 826, hist: 468 }, 'b'), NO_UPDATE, 'a control that widens the chart');
   expect(styled['--heat-left'], '826px', 'the heatmap after a legend grew');
   expect(styled['--chart-right'], '1236px', 'the chart\'s right edge after a legend grew');
   // The window narrows to 1000 px of room. The overhead is the one measured
   // when spec 'b' was drawn, not whatever a control has made of it since, and
   // the histograms give up the same 200 px.
   page.wellWidth = 1028;
-  expect(fit(2, { PLOT_WIDTH: 826 }, { plots: 826, hist: 488 }, 'b'), { plots: 1000 - 370 - 2, hist: histFor(1000) }, 'a narrower window');
+  expect(fit(2, { PLOT_WIDTH: 826 }, { plots: 826, hist: 468 }, 'b'), { plots: 1000 - 370 - 2, hist: histFor(1000) }, 'a narrower window');
   // The answer is on its way; the chart on screen is still the old one.
-  expect(fit(2, { PLOT_WIDTH: 826, rotate0_deg: 41 }, { plots: 628, hist: 288 }, 'b'), NO_UPDATE, 'waiting for the redraw');
+  expect(fit(2, { PLOT_WIDTH: 826, rotate0_deg: 41 }, { plots: 628, hist: 268 }, 'b'), NO_UPDATE, 'waiting for the redraw');
   // If the overhead kept changing with the width, it gives up after three
   // redraws for one resize...
   const unsettled = token => {
-    let asked = { plots: 628, hist: 288 }, refits = 0;
+    let asked = { plots: 628, hist: 268 }, refits = 0;
     for (let i = 0; i < 10; i++) {
       page.svgWidth = asked.plots + (i % 2 ? 370 : 470);
       const next = fit(token, { PLOT_WIDTH: asked.plots }, asked, `${token}-${i}`);
@@ -1918,12 +1918,12 @@ const loneCompiled = compile(lone);
   expect(unsettled(3), 3, 'redraws after a later resize');
   // A window too narrow for the controls beside a histogram still leaves it 240 px.
   page.wellWidth = 728;
-  expect(fit(4, { PLOT_WIDTH: 628 }, { plots: 628, hist: 288 }, 'z').hist, 240, 'the narrowest histogram');
+  expect(fit(4, { PLOT_WIDTH: 628 }, { plots: 628, hist: 268 }, 'z').hist, 240, 'the narrowest histogram');
   // A window dragged narrower in steps. Spec 'm' is drawn and fits 1200 px of
   // room with 370 px around its plots.
   page.wellWidth = 1228;
   page.svgWidth = 1196;
-  expect(fit(5, { PLOT_WIDTH: 826 }, { plots: 826, hist: 488 }, 'm'), NO_UPDATE, 'a chart that fits, before the drag');
+  expect(fit(5, { PLOT_WIDTH: 826 }, { plots: 826, hist: 468 }, 'm'), NO_UPDATE, 'a chart that fits, before the drag');
   // The next step lands while spec 'n' is on the page but not yet run: an
   // empty svg, and signals that are still the last chart's. Measured, that is
   // 20 - 826 px around the plots, and plots of 1804 px in 1000 px of room. It
@@ -1931,12 +1931,12 @@ const loneCompiled = compile(lone);
   // places of the last chart stand.
   page.wellWidth = 1028;
   page.empty = true;
-  expect(fit(6, { PLOT_WIDTH: 826 }, { plots: 826, hist: 488 }, 'n'), { plots: 1000 - 370 - 2, hist: histFor(1000) }, 'a resize while the new chart is an empty svg');
+  expect(fit(6, { PLOT_WIDTH: 826 }, { plots: 826, hist: 468 }, 'n'), { plots: 1000 - 370 - 2, hist: histFor(1000) }, 'a resize while the new chart is an empty svg');
   expect(styled['--chart-right'], '1196px', 'the chart\'s right edge while the new chart is an empty svg');
   // Then 'n' is drawn, and it is measured as any chart is.
   page.empty = false;
   page.svgWidth = 998;
-  expect(fit(6, { PLOT_WIDTH: 628 }, { plots: 628, hist: 288 }, 'n'), NO_UPDATE, 'the chart drawn after the drag');
+  expect(fit(6, { PLOT_WIDTH: 628 }, { plots: 628, hist: 268 }, 'n'), NO_UPDATE, 'the chart drawn after the drag');
   expect(styled['--chart-right'], '998px', 'the chart\'s right edge once it is drawn');
   say('chart_fit.js: guesses, measures, settles, ignores controls, follows a resize, gives up on a chart that never settles, and measures no chart before it is drawn');
 }
