@@ -1424,14 +1424,19 @@ def test_contrast_is_measured_from_the_bottom_of_a_range_below_zero():
     # The heatmap's cells have their own variable, and so their own offset. A
     # time is offset by the first one, so that the heatmap's contrast has
     # something to work on.
-    assert params['heatColourFloor']['expr'] == "extent(pluck(data('eq'), HEAT_COLOR))[0] || 0"
-    assert params['heatColourCeil']['expr'] == "extent(pluck(data('eq'), HEAT_COLOR))[1] || 0"
+    # Count, which is no variable, starts at 0; see the test of Count below.
+    assert params['heatColourFloor']['expr'] == (
+        "HEAT_COLOR === 'count' ? 0 : extent(pluck(data('eq'), HEAT_COLOR))[0] || 0")
+    assert params['heatColourCeil']['expr'] == (
+        "HEAT_COLOR === 'count' ? domain('heat_view_opacity')[1] || 0 : "
+        "extent(pluck(data('eq'), HEAT_COLOR))[1] || 0")
     assert params['heatColourShift']['expr'] == (
         "HEAT_COLOR === 'time' ? heatColourFloor : " + rounded_down('heatColourFloor'))
     calculated = {t.get('as'): t.get('calculate') for t in layer(spec, 'heat_filtered')['transform']}
     assert calculated['color_value'] == 'isValid(datum[HEAT_COLOR]) ? datum[HEAT_COLOR] - heatColourShift : null'
     # ...and its tooltip reports the statistic in real units, a time as a time.
     assert calculated['tip_colour'] == (
+        "HEAT_COLOR === 'count' ? 'count: ' + format(datum.n, ',') : "
         "CELL_METRIC + ' ' + VAR_LABEL[HEAT_COLOR] + ': ' + (HEAT_COLOR === 'time' ? "
         "utcFormat(datum.cell_value + heatColourShift, TIP_TIME_FORMAT) : "
         "format(datum.cell_value + heatColourShift, NUMBER_FORMAT))")
@@ -1562,7 +1567,7 @@ def test_the_cell_colour_is_the_picked_statistic_of_the_colour_variable():
     assert set(ops) == set(metric['bind']['options'])
     assert all(a['field'] == 'color_value' and a['as'] == op for op, a in ops.items())
     after = unit['transform'][unit['transform'].index(aggregate_of(unit)) + 1:]
-    assert {'calculate': 'datum[CELL_METRIC]', 'as': 'cell_value'} in after
+    assert {'calculate': "HEAT_COLOR === 'count' ? datum.n : datum[CELL_METRIC]", 'as': 'cell_value'} in after
     assert metric['bind']['name'] == 'Statistic'
     assert unit['encoding']['fill']['field'] == 'cell_value'
 
@@ -1589,7 +1594,8 @@ def test_each_colour_legend_works_out_which_labels_it_shows():
 
 
 def test_a_picker_chooses_what_colours_the_heatmap():
-    """Its own variable, not the points': any of the twelve an axis can show.
+    """Its own variable, not the points': any of the twelve an axis can show,
+    or Count, first.
     So the cells need a scale and a legend of their own. They get them through
     `fill`, a channel nothing else uses; `resolve` could only have split the
     map's colours from the histograms' along with them.
@@ -1599,7 +1605,7 @@ def test_a_picker_chooses_what_colours_the_heatmap():
     assert params['HEAT_COLOR']['value'] == 'sig'   # what the cells open on, as the points do
     assert params['HEAT_COLOR']['bind'] == {
         'input': 'select', 'name': 'Colour', 'element': '#heat_controls',
-        'options': HEAT_VARS, 'labels': HIST_LABELS}
+        'options': ['count', *HEAT_VARS], 'labels': ['Count', *HIST_LABELS]}
     enc = layer(spec, 'heat_filtered')['encoding']
     assert 'color' not in enc
     assert enc['fill'] == {
@@ -1621,6 +1627,30 @@ def test_a_picker_chooses_what_colours_the_heatmap():
     }
     assert 'COLOR_VAR' not in json.dumps(layer(spec, 'heat_view'))
     assert 'fill' not in layer(spec, 'heat_all')['encoding']
+
+
+def test_count_colours_each_cell_by_how_many_quakes_it_holds():
+    """Count colours a cell by the quakes it holds inside the brushes, the
+    number its opacity and its tooltip already show; the Statistic picker has
+    nothing to work on and is passed over. The scale runs from 0 to the most
+    quakes any cell holds with no brush at all: the top of the heatmap's
+    opacity scale, which spans both layers' cells, the grey ones counting every
+    row. So a brush darkens cells instead of rescaling the legend, as it leaves
+    a variable's legend alone. The legend and the tooltip name what is counted.
+    """
+    spec = load_template()
+    params = params_of(spec)
+    bind = params['HEAT_COLOR']['bind']
+    assert (bind['options'][0], bind['labels'][0]) == ('count', 'Count')
+    assert constants_of(spec)['VAR_LABEL']['count'] == 'Quakes per cell'
+    assert params['heatColourFloor']['expr'].startswith("HEAT_COLOR === 'count' ? 0 : ")
+    assert params['heatColourCeil']['expr'].startswith(
+        "HEAT_COLOR === 'count' ? domain('heat_view_opacity')[1] || 0 : ")
+    for name in ('heat_all', 'heat_filtered'):
+        assert encoding_of(spec, name)['opacity']['field'] == 'n', name
+    calculated = {t.get('as'): t.get('calculate') for t in layer(spec, 'heat_filtered')['transform']}
+    assert calculated['cell_value'] == "HEAT_COLOR === 'count' ? datum.n : datum[CELL_METRIC]"
+    assert calculated['tip_colour'].startswith("HEAT_COLOR === 'count' ? 'count: ' + format(datum.n, ',') : ")
 
 
 def symlog(x: str) -> str:

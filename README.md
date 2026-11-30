@@ -163,7 +163,10 @@ of the count wide. A new query or a table filter sets them again, except on a sl
 you have moved. The map says how many earthquakes the filtered table holds,
 and a heatmap cell names its ranges, its count and its colour's statistic on hover.
 The heatmap is coloured by a variable of its own, any of the twelve an axis takes,
-with its own legend under the count legend beside it; it opens on the maximum `sig` of
+with its own legend under the count legend beside it. Or it is coloured by **Count**,
+first in its colour picker: how many quakes each cell holds inside the brushes, on a
+scale from 0 to the fullest cell with no brush, so a brush darkens the cells it thins
+and leaves the legend alone; the statistic picker has nothing to do then. It opens on the maximum `sig` of
 each cell, over MMI across and depth down, both on log axes, and at a contrast of -0.1. It shares the
 points' colour scheme and floor, and no longer follows the points' colour picker. It has a
 contrast slider and a "No contrast" box of its own, in a strip under its other controls.

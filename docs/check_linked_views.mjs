@@ -1489,32 +1489,57 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   const labels = () => texts(legend()[4], 'legend-label');
   const points = pointFills();
   const options = spec.params.find(p => p.name === 'HEAT_COLOR').bind.options;
-  if (options.length !== 12) fail(`HEAT_COLOR offers ${options.join(', ')}`);
+  if (options.length !== 13 || options[0] !== 'count') fail(`HEAT_COLOR offers ${options.join(', ')}`);
   for (const variable of options) {
     await set(view, { HEAT_COLOR: variable });
-    // Each cell's mean, worked out here from the rows.
-    const sums = new Map();
+    // Each cell's mean, worked out here from the rows; by Count, how many it holds.
+    const counted = variable === 'count', sums = new Map();
     for (const r of rows) {
-      if (r.time == null || r.depth == null || r[variable] == null) continue;
+      if (r.time == null || r.depth == null || (!counted && r[variable] == null)) continue;
       const key = `${slot(r.time, times, bx)},${slot(r.depth, depths, by)}`, sum = sums.get(key) || [0, 0];
-      sums.set(key, [sum[0] + r[variable], sum[1] + 1]);
+      sums.set(key, [sum[0] + (counted ? 1 : r[variable]), sum[1] + 1]);
     }
     const shift = view.signal('heatColourShift'), drawn = cells();
     if (drawn.length !== sums.size) fail(`coloured by ${variable} the heatmap has ${drawn.length} cells; ${sums.size} hold a quake with one`);
     const wrong = drawn.filter(c => {
-      const sum = sums.get(`${c.datum.heat_x0},${c.datum.heat_y0}`), mean = sum && sum[0] / sum[1];
-      return !sum || Math.abs(c.datum.cell_value + shift - mean) > 1e-6 * Math.max(1, Math.abs(mean));
+      const sum = sums.get(`${c.datum.heat_x0},${c.datum.heat_y0}`), want = sum && (counted ? sum[0] : sum[0] / sum[1]);
+      return !sum || Math.abs(c.datum.cell_value + shift - want) > 1e-6 * Math.max(1, Math.abs(want));
     });
-    if (wrong.length) fail(`coloured by ${variable}, ${wrong.length} cells are not at the mean of their quakes`);
-    if (drawn.some(c => !/^rgb\(/.test(c.fill)) || new Set(drawn.map(c => c.fill)).size < 5) fail(`coloured by ${variable} the cells are filled ${[...new Set(drawn.map(c => c.fill))].slice(0, 4).join(', ')}`);
+    if (wrong.length) fail(`coloured by ${variable}, ${wrong.length} cells are not at the ${counted ? 'count' : 'mean'} of their quakes`);
+    // A colour for each count the cells hold; five at least for a variable.
+    const kinds = new Set(drawn.map(c => c.fill)).size, counts = new Set([...sums.values()].map(sum => sum[0])).size;
+    if (drawn.some(c => !/^rgb\(/.test(c.fill)) || (counted ? kinds !== counts : kinds < 5)) fail(`coloured by ${variable} the cells are filled ${[...new Set(drawn.map(c => c.fill))].slice(0, 4).join(', ')}`);
     if (legend()[0] !== view.signal('VAR_LABEL')[variable]) fail(`coloured by ${variable} the heatmap's legend is titled ${legend()[0]}`);
     // The legend reads in the variable's own units, over its whole range. A
     // tick may stand a hair outside it: Vega labels 2 for a range from 2.001.
-    const [lo, hi] = extent(variable), read = labels(), slack = (hi - lo) * 0.05, number = l => asNumber(l.replace(/,/g, ''));
+    const [lo, hi] = counted ? [0, Math.max(...[...sums.values()].map(sum => sum[0]))] : extent(variable);
+    const read = labels(), slack = (hi - lo) * 0.05, number = l => asNumber(l.replace(/,/g, ''));
     if (read.length < 2 || (variable === 'time' ? read.some(l => !/^[A-Z][a-z]{2} \d\d$/.test(l)) : read.some(l => !(number(l) >= lo - slack && number(l) <= hi + slack))))
       fail(`coloured by ${variable}, which runs ${lo} to ${hi}, the heatmap's legend reads ${read.join(' ')}`);
     if (pointFills() !== points) fail(`colouring the heatmap by ${variable} recoloured the map's points`);
   }
+  // By Count the scale runs from 0 to the fullest cell with no brush at all,
+  // so a brush darkens the cells it thins and the legend holds still. A cell
+  // names its count where the others name their statistic.
+  await set(view, { HEAT_COLOR: 'count' });
+  const fullest = Math.max(...items(view, 'heat_all').map(i => i.datum.n));
+  const span = () => JSON.stringify(scaleIn(view, 'heat_view_fill').domain());
+  // Each cell's fill by where it stands: a brush can change the order they are drawn in.
+  const placed = () => JSON.stringify(cells().map(i => [i.datum.heat_x0, i.datum.heat_y0, i.fill]).sort((a, b) => a[0] - b[0] || a[1] - b[1]));
+  const [unbrushed, countLabels, countFills, held] = [span(), labels().join(' '), placed(), rowsIn(view, 'heat_filtered')];
+  if (unbrushed !== JSON.stringify([0, fullest])) fail(`by Count the heatmap's scale spans ${unbrushed}, not 0 to the fullest cell's ${fullest}`);
+  const counts = cells().map(c => c.tooltip);
+  if (!counts.every(t => t.Colour === `count: ${t['Quakes in selection'].toLocaleString('en-US')}`)) fail(`by Count a cell reads ${JSON.stringify(counts[0])}`);
+  setBrush(view, 'BRUSH_HIST1', 'hist1_brush', 'hist1_norm', 0, 0.5);
+  await view.runAsync();
+  const thinned = cells().map(c => c.datum), kept = rowsIn(view, 'heat_filtered');
+  if (span() !== unbrushed || labels().join(' ') !== countLabels) fail(`a brush moved the Count scale to ${span()} and its legend to ${labels().join(' ')}`);
+  if (!thinned.every(d => d.cell_value === d.n) || !(kept < held) || placed() === countFills)
+    fail(`under a brush the cells by Count hold ${kept} of ${held} quakes, ${thinned.every(d => d.cell_value === d.n) ? 'each at its count' : 'not each at its count'}, and are ${placed() === countFills ? 'unchanged' : 'recoloured'}`);
+  view.data('BRUSH_HIST1_store', []);
+  await view.runAsync();
+  if (placed() !== countFills) fail('with the brush gone the cells by Count are not as they were');
+  say(`heatmap colour by Count: 0 to ${fullest} quakes, legend ${countLabels}; a brush keeps ${kept} of ${held} quakes and the legend`);
   await set(view, { HEAT_COLOR: 'mag' });
   const [before, read] = [cellFills(), labels().join(' ')];
   // The points' picker is no longer the cells'.
@@ -1554,7 +1579,7 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   if (cellFills() === floored) fail('the colour floor did not change the heatmap');
   await set(view, { COLOR_MIN: opened });
   if (cellFills() !== floored) fail(`the colour floor back at ${opened} did not put the heatmap back`);
-  say(`heatmap colour: ${options.length} variables, each cell at the mean of its quakes; legend by magnitude reads ${read}`);
+  say(`heatmap colour: Count and ${options.length - 1} variables, each cell at the count or the mean of its quakes; legend by magnitude reads ${read}`);
 }
 
 { // Log axes: bins of equal width in sign(v) * log(1 + |v|). Both boxes start
