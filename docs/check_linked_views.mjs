@@ -909,7 +909,7 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
       for (const [channel, scaleName, field, title, legends, layers] of [
         ['size', 'size', 'size_value', label[size], pointLegends, ['map_points']],
         ['opacity', 'map_view_opacity', 'opacity_value', label[opacity], pointLegends, ['map_points']],
-        ['opacity', 'heat_view_opacity', 'n', 'Quakes per cell', heatLegends, ['heat_all', 'heat_filtered']],
+        ['opacity', 'heat_view_opacity', 'opacity_shown', 'Quakes per cell', heatLegends, ['heat_all', 'heat_filtered']],
       ]) {
         const scale = scaleIn(view, scaleName);
         for (const name of layers) {
@@ -944,11 +944,11 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   const ofPoints = pointLegends(view), xs = new Set(ofPoints.map(l => l[1]));
   // ...and the heatmap's two in another beside the heatmap: the count behind
   // a cell's opacity, and under it the statistic behind its colour. They end
-  // above the strip of controls the page lays under the heatmap.
+  // above the first histogram's row, 560 px down.
   const ofHeat = heatLegends(view), legends = legendsOf(view);
   if (ofPoints.length !== 4 || ofHeat.length !== 2 || new Set(ofHeat.map(l => l[1])).size !== 1 || ofHeat[0][0] !== 'Quakes per cell' || !(ofHeat[1][2] > ofHeat[0][2]))
     fail(`the legends are not four in a column and two in another: ${JSON.stringify(legends.map(l => l.slice(0, 3)))}`);
-  if (!(Math.max(...ofHeat.map(l => l[3])) < 440)) fail(`the heatmap's legends reach ${Math.max(...ofHeat.map(l => l[3])).toFixed(0)} px down; its controls start at 446`);
+  if (!(Math.max(...ofHeat.map(l => l[3])) < 540)) fail(`the heatmap's legends reach ${Math.max(...ofHeat.map(l => l[3])).toFixed(0)} px down; the first histogram's row starts at 560`);
   say(`point pickers: ${moved.join(', ')} each redrew ${points().length} points; legends ${legends.map(l => l[0]).join(' | ')} stacked at x ${[...xs].join(', ')}`);
 }
 
@@ -1580,6 +1580,121 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   await set(view, { COLOR_MIN: opened });
   if (cellFills() !== floored) fail(`the colour floor back at ${opened} did not put the heatmap back`);
   say(`heatmap colour: Count and ${options.length - 1} variables, each cell at the count or the mean of its quakes; legend by magnitude reads ${read}`);
+}
+
+{ // The heatmap's opacity: Count, as it was before it had a picker, or a
+  // statistic of a variable over that variable's whole range, with a contrast
+  // of its own. The grey cells and the coloured ones go through one scale.
+  const rows = spec.datasets.eq;
+  const extent = v => { const xs = rows.map(r => r[v]).filter(x => x != null); return [Math.min(...xs), Math.max(...xs)]; };
+  const [times, depths] = [extent('time'), extent('depth')];
+  const slot = (v, [lo, hi], bins) => Math.min(Math.floor((v - lo) / (hi - lo) * bins), bins - 1) / bins;
+  const key = d => `${d.heat_x0},${d.heat_y0}`;
+  const close = (a, b) => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(b));
+  /** Each cell's values of `variable`, from `data`, by where the cell stands. */
+  const valuesIn = (view, variable, data = rows) => {
+    const [bx, by] = [view.signal('heat_x_bins'), view.signal('heat_y_bins')], out = new Map();
+    for (const r of data) {
+      if (r.time == null || r.depth == null) continue;
+      const k = `${slot(r.time, times, bx)},${slot(r.depth, depths, by)}`;
+      if (!out.has(k)) out.set(k, []);
+      if (r[variable] != null) out.get(k).push(r[variable]);
+    }
+    return out;
+  };
+  const STATS = { mean: xs => xs.reduce((a, b) => a + b, 0) / xs.length, max: xs => Math.max(...xs), min: xs => Math.min(...xs) };
+  const view = await open(compiled, FLAT);   // time by depth, coloured by significance
+  const scale = () => scaleIn(view, 'heat_view_opacity');
+  const grey = () => items(view, 'heat_all'), coloured = () => items(view, 'heat_filtered');
+  const legend = () => heatLegends(view)[0];
+  const labels = () => texts(legend()[4], 'legend-label').filter(t => t.trim()).map(t => asNumber(t.replace(/,/g, '')));
+
+  // As it opens: Count at a contrast of 1, the scale the heatmap had, straight
+  // from 0.3 at the fewest quakes a cell holds to 0.8 at the most, and the
+  // legend that scale gave.
+  if (view.signal('HEAT_OPACITY') !== 'count' || view.signal('HEAT_OPACITY_EXP') !== 1)
+    fail(`the heatmap's opacity opens on ${view.signal('HEAT_OPACITY')} at a contrast of ${view.signal('HEAT_OPACITY_EXP')}`);
+  const ns = [...grey(), ...coloured()].map(i => i.datum.n), [lo, hi] = [Math.min(...ns), Math.max(...ns)];
+  if (JSON.stringify(scale().domain()) !== JSON.stringify([lo, hi])) fail(`by Count the opacity scale spans ${JSON.stringify(scale().domain())}, not the ${lo} to ${hi} quakes the cells hold`);
+  const was = n => 0.3 + 0.5 * (n - lo) / (hi - lo);
+  for (const [name, drawn] of [['grey', grey()], ['coloured', coloured()]]) {
+    const off = drawn.filter(i => !close(i.opacity, was(i.datum.n)));
+    if (off.length) fail(`as it opens, ${off.length} ${name} cells are not at the opacity their count gave them before, the first ${off[0].opacity} for ${off[0].datum.n}`);
+  }
+  const ticks = vega.scale('linear')().domain([lo, hi]).ticks(5);
+  if (legend()[0] !== 'Quakes per cell' || labels().join(' ') !== ticks.join(' '))
+    fail(`as it opens the opacity legend reads "${legend()[0]}" ${labels().join(' ')}, where a straight scale over ${lo} to ${hi} ticks ${ticks.join(' ')}`);
+  const counted = [grey().length, coloured().length];
+
+  // By a variable: here DYFI sig, which runs below zero and which a quake with
+  // no magnitude lacks. Each cell is at the statistic of its quakes' values,
+  // every quake for a grey cell, on a scale over the variable's whole range
+  // offset as the colour's is; the legend reads in the variable's own units.
+  await set(view, { HEAT_OPACITY: 'dyfi_sig' });
+  const [vlo, vhi] = extent('dyfi_sig'), shift = view.signal('heatOpacityShift');
+  if (!(shift <= vlo && shift < 0) || JSON.stringify(scale().domain()) !== JSON.stringify([vlo - shift, vhi - shift]))
+    fail(`by DYFI sig, which runs ${vlo} to ${vhi}, the opacity scale spans ${JSON.stringify(scale().domain())} offset by ${shift}`);
+  for (const metric of ['mean', 'max', 'min']) {
+    await set(view, { HEAT_OPACITY_METRIC: metric });
+    const values = valuesIn(view, 'dyfi_sig');
+    for (const [name, drawn] of [['grey', grey()], ['coloured', coloured()]]) {
+      // A cell whose quakes all lack the variable has no statistic, and is drawn at the scale's foot.
+      const wrong = drawn.filter(i => { const xs = values.get(key(i.datum)); return !xs || (xs.length ? !close(i.datum.opacity_cell + shift, STATS[metric](xs)) : i.datum.opacity_cell != null || !close(i.datum.opacity_shown, vlo - shift)); });
+      if (wrong.length) fail(`by the ${metric} DYFI sig, ${wrong.length} ${name} cells are not at the ${metric} of their quakes'`);
+      const astray = drawn.filter(i => !close(i.opacity, scale()(i.datum.opacity_shown)));
+      if (astray.length) fail(`by the ${metric} DYFI sig, ${astray.length} ${name} cells are not at the opacity the scale gives them`);
+    }
+    if (grey().length !== counted[0] || coloured().length !== counted[1]) fail(`by the ${metric} DYFI sig the heatmap draws ${grey().length} grey and ${coloured().length} coloured cells, not ${counted.join(' and ')}`);
+  }
+  const tipped = coloured().find(i => i.datum.opacity_cell != null)?.tooltip?.Opacity;
+  if (!/^min DYFI sig\.: [−-]?[\d.,e+−-]+$/.test(tipped)) fail(`a cell by the min DYFI sig says ${tipped}`);
+  const slack = (vhi - vlo) * 0.05;
+  if (legend()[0] !== 'DYFI sig.' || labels().length < 2 || labels().some(v => !(v >= vlo - slack && v <= vhi + slack)))
+    fail(`by DYFI sig, which runs ${vlo} to ${vhi}, the opacity legend reads "${legend()[0]}" ${labels().join(' ')}`);
+  await set(view, { HEAT_OPACITY_METRIC: 'mean' });
+
+  // A contrast of its own: in powers of ten, as the colour's, moving the
+  // opacities and nothing else.
+  const fills = () => JSON.stringify(coloured().map(i => [key(i.datum), i.fill]).sort());
+  const [before, coloursBefore] = [JSON.stringify(coloured().map(i => i.opacity)), fills()];
+  await set(view, { HEAT_OPACITY_EXP_LOG: 0.5 });
+  if (!close(view.signal('HEAT_OPACITY_EXP'), 10 ** 0.5) || !close(scale().exponent(), 10 ** 0.5)) fail(`the opacity contrast at 0.5 gives a power of ${view.signal('HEAT_OPACITY_EXP')}`);
+  if (JSON.stringify(coloured().map(i => i.opacity)) === before) fail('the opacity contrast left the cells as they were');
+  if (fills() !== coloursBefore) fail('the opacity contrast recoloured the cells');
+  if (coloured().some(i => !close(i.opacity, scale()(i.datum.opacity_shown)))) fail('at a contrast of 10^0.5 a cell is not where the scale puts it');
+  await set(view, { HEAT_OPACITY_EXP_LOG: 0 });
+  if (JSON.stringify(coloured().map(i => i.opacity)) !== before) fail('the opacity contrast back at 0 left the cells changed');
+
+  // A brush thins the coloured cells but moves neither the scale nor the grey ones.
+  const [span, greyBefore, held] = [JSON.stringify(scale().domain()), JSON.stringify(grey().map(i => [key(i.datum), i.opacity]).sort()), rowsIn(view, 'heat_filtered')];
+  setBrush(view, 'BRUSH_HIST1', 'hist1_brush', 'hist1_norm', 0, 0.5);
+  await view.runAsync();
+  if (JSON.stringify(scale().domain()) !== span) fail(`a brush moved the opacity scale from ${span} to ${JSON.stringify(scale().domain())}`);
+  if (JSON.stringify(grey().map(i => [key(i.datum), i.opacity]).sort()) !== greyBefore) fail('a brush changed the grey cells\' opacity');
+  if (!(rowsIn(view, 'heat_filtered') < held)) fail(`a brush left the coloured cells holding ${rowsIn(view, 'heat_filtered')} of ${held} quakes`);
+  view.data('BRUSH_HIST1_store', []);
+  await view.runAsync();
+
+  // Count as the colour reads the fullest cell off a scale of its own, so it
+  // holds whatever the opacity shows.
+  await set(view, { HEAT_COLOR: 'count' });
+  const fullest = Math.max(...grey().map(i => i.datum.n));
+  if (JSON.stringify(scaleIn(view, 'heat_view_fill').domain()) !== JSON.stringify([0, fullest]))
+    fail(`coloured by Count with the opacity by DYFI sig, the colour scale spans ${JSON.stringify(scaleIn(view, 'heat_view_fill').domain())}, not 0 to ${fullest}`);
+  await set(view, { HEAT_COLOR: 'sig' });
+
+  // A cell none of whose quakes has the variable stays, at the faintest, and
+  // says so: no MMI at all in the deepest row of cells.
+  const by = view.signal('heat_y_bins'), deepest = (by - 1) / by;
+  const blank = rows.map(r => (r.depth != null && slot(r.depth, depths, by) === deepest ? { ...r, mmi: null } : r));
+  const sparse = await open(compile({ ...spec, datasets: { eq: blank } }), { ...FLAT, HEAT_OPACITY: 'mmi' });
+  const bare = items(sparse, 'heat_all').filter(i => i.datum.heat_y0 === deepest);
+  const held2 = rows.filter(r => r.time != null && r.depth != null).length;
+  if (rowsIn(sparse, 'heat_all') !== held2) fail(`with no MMI in the deepest row the grey cells hold ${rowsIn(sparse, 'heat_all')} of ${held2} quakes`);
+  if (!bare.length || bare.some(i => !close(i.opacity, 0.3) || i.datum.opacity_cell != null)) fail(`the deepest grey cells, with no MMI, are at ${bare.map(i => i.opacity).join(', ')}`);
+  const said = items(sparse, 'heat_filtered').find(i => i.datum.heat_y0 === deepest)?.tooltip?.Opacity;
+  if (said !== 'mean MMI (or CDI): none') fail(`a cell with no MMI says ${said}`);
+  say(`heatmap opacity: Count opens as it was, ${lo} to ${hi} quakes, legend ${ticks.join(' ')}; by DYFI sig ${scale().domain().map(v => v.toFixed(0)).join(' to ')} offset by ${shift}, mean, max and min per cell; a brush moves neither its scale nor the grey cells; ${bare.length} cells with no MMI stay, at 0.3`);
 }
 
 { // Log axes: bins of equal width in sign(v) * log(1 + |v|). Both boxes start

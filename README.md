@@ -126,8 +126,8 @@ heatmap's beside them, over the heatmap, out to the chart's right edge; the came
 directly under the map, so the map stays in view while they move; each histogram's
 beside that histogram; and the colours' in the chart's bottom right corner. The
 heatmap's stand in four columns as the points' do: each axis's picker over its bins and
-its log box, and the colour's picker over its statistic, its contrast and its "No
-contrast" box. The map opens on the
+its log box, the colour's picker over its statistic, its contrast and its "No contrast"
+box, and the opacity's picker over its statistic and its contrast. The map opens on the
 naturalEarth1 projection at a zoom of 0.6, spun 180 degrees to centre the Pacific; spin
 runs from 0 to 360. Spin and tilt each
 have a minutes slider under their degrees, for aiming at high zoom; a bin slider always
@@ -173,6 +173,13 @@ and leaves the legend alone; the statistic picker has nothing to do then. It ope
 each cell, over MMI across and depth down, both on log axes, and at a contrast of -0.1. It shares the
 points' colour scheme and floor, and no longer follows the points' colour picker. It has a
 contrast slider and a "No contrast" box of its own, under its colour picker and statistic.
+A cell's opacity has a picker, a statistic and a contrast slider of its own too. It opens
+on **Count**, the opacity the heatmap had before: how many quakes a cell holds, from 0.3
+at the fewest any cell holds to 0.8 at the most. Or it is a statistic of any of the
+twelve variables, on a scale over that variable's whole range, so a brush does not
+rescale it. The grey cells take the same statistic over every quake and the coloured
+ones over those inside the brushes, on the one scale; a cell none of whose quakes has
+the variable stays, at the faintest, and its tooltip says "none".
 A box for each of its axes bins that axis evenly in sign(v) × log(1 + |v|) instead of
 in v, which spreads out a variable crowded near zero, such as depth or felt reports,
 and still has a place for zeros and for depths, which the chart holds as negatives.

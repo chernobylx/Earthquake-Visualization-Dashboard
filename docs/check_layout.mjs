@@ -25,8 +25,9 @@
 // And the heatmap's controls, beside the points' above the chart, from the
 // map's right edge to the chart's: four columns, each axis's picker over its
 // bins and its log box, the colour's picker over its statistic, its contrast
-// and the box that turns that off. They stood under the heatmap, two rows
-// between its axis and the histograms, until there was no room for more.
+// and the box that turns that off, and the opacity's picker over its statistic
+// and its contrast. They stood under the heatmap, two rows between its axis
+// and the histograms, until there was no room for the opacity's.
 //
 // And it reads the places chart_fit.js stored for the stylesheet against where
 // each view stands, on a page nobody has touched and again after the window is
@@ -122,10 +123,11 @@ const PICKS = [['SHAPE_VAR', 'Alert'], ['SIZE_VAR', 'Pager sig'], ['SIZE_VAR', '
 const tick = name => `(() => { document.querySelector('input[type="checkbox"][name="${name}"]').click(); return true; })()`;
 const TICKS = ['HEAT_X_LOG', 'HEAT_Y_LOG'];
 // The heatmap's controls, a column each: an axis's picker over its bins and
-// its log box, twice, and the colour's picker over its statistic, its contrast
-// and the box that turns the contrast off.
+// its log box, twice, the colour's picker over its statistic, its contrast and
+// the box that turns the contrast off, and the opacity's picker over its
+// statistic and its contrast.
 const HEAT_COLUMNS = [['HEAT_X', 'heat_x_bins', 'HEAT_X_LOG'], ['HEAT_Y', 'heat_y_bins', 'HEAT_Y_LOG'],
-  ['HEAT_COLOR', 'CELL_METRIC', 'HEAT_EXP_LOG', 'HEAT_EXP_OFF']];
+  ['HEAT_COLOR', 'CELL_METRIC', 'HEAT_EXP_LOG', 'HEAT_EXP_OFF'], ['HEAT_OPACITY', 'HEAT_OPACITY_METRIC', 'HEAT_OPACITY_EXP_LOG']];
 const HEAT_GRID = `(() => {
   const box = el => { const b = el.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); };
   const at = {}, wide = {};

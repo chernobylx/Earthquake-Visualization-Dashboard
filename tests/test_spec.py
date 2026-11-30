@@ -297,7 +297,7 @@ def test_a_built_spec_opens_its_controls_through_the_same_table():
     opens = constants_of(spec)['DEFAULTS']
     assert (opens['PROJECTION'], opens['SIZE_EXP_OFF'], opens['COLOR_MIN']) == ('mercator', True, 0)
     bound = [param for param in spec['params'] if 'bind' in param]
-    assert len(bound) == len(opens) == 54
+    assert len(bound) == len(opens) == 57
     for param in bound:
         assert param['expr'] == f"DEFAULTS.{param['name']}", param['name']
         assert param['value'] == opens[param['name']], param['name']
@@ -508,6 +508,7 @@ OPENS_ON = {
     'HIST1': 'time', 'HIST2': 'sig', 'HIST3': 'mmi',
     'HEAT_X': 'mmi', 'HEAT_X_LOG': True, 'HEAT_Y': 'depth', 'HEAT_Y_LOG': True,
     'HEAT_COLOR': 'sig', 'CELL_METRIC': 'max', 'HEAT_EXP_LOG': -0.1,
+    'HEAT_OPACITY': 'count', 'HEAT_OPACITY_METRIC': 'mean', 'HEAT_OPACITY_EXP_LOG': 0,
 }
 
 
@@ -1219,7 +1220,7 @@ def test_the_point_legends_stack_in_one_column():
     """
     spec = load_template()
     own_legends = {
-        'scale': {'opacity': 'independent', 'fill': 'independent'},
+        'scale': {'opacity': 'independent', 'fill': 'independent', 'strokeWidth': 'independent'},
         'legend': {'color': 'independent', 'size': 'independent', 'shape': 'independent'},
     }
     assert spec['resolve'] == own_legends
@@ -1228,7 +1229,7 @@ def test_the_point_legends_stack_in_one_column():
         assert layer(spec, name)['encoding']['color']['legend'] is None, name
     for name in ('heat_all', 'heat_filtered'):
         opacity = layer(spec, name)['encoding']['opacity']
-        assert opacity['field'] == 'n' and opacity['legend'] == {'title': 'Quakes per cell'}
+        assert opacity['legend']['title'] == {'signal': 'VAR_LABEL[HEAT_OPACITY]'}
 
 
 # What Vega-Lite made of the point's tooltip when it was an encoding: the
@@ -1429,7 +1430,7 @@ def test_contrast_is_measured_from_the_bottom_of_a_range_below_zero():
     assert params['heatColourFloor']['expr'] == (
         "HEAT_COLOR === 'count' ? 0 : extent(pluck(data('eq'), HEAT_COLOR))[0] || 0")
     assert params['heatColourCeil']['expr'] == (
-        "HEAT_COLOR === 'count' ? domain('heat_view_opacity')[1] || 0 : "
+        "HEAT_COLOR === 'count' ? domain('heat_view_strokeWidth')[1] || 0 : "
         "extent(pluck(data('eq'), HEAT_COLOR))[1] || 0")
     assert params['heatColourShift']['expr'] == (
         "HEAT_COLOR === 'time' ? heatColourFloor : " + rounded_down('heatColourFloor'))
@@ -1545,17 +1546,75 @@ def test_the_heatmap_controls_are_named_as_the_points_are():
     params = params_of(load_template())
     names = [params[name]['bind']['name'] for name in CONTAINERS['#heat_controls']]
     assert names == ['Heatmap X', 'X bins', 'Heatmap Y', 'Y bins', 'Colour', 'Statistic', 'Log X', 'Log Y',
-                     'Colour contrast', 'No contrast']
+                     'Colour contrast', 'No contrast', 'Opacity', 'Statistic', 'Opacity contrast']
     points = [params[name]['bind']['name'] for name in CONTAINERS['#point_controls']]
     assert max(map(len, names)) <= max(map(len, points))
 
 
-def test_heatmap_opacity_is_the_count_in_each_cell():
+HEAT_OPACITY_LABELS = ("HEAT_OPACITY === 'time' ? utcFormat(datum.value + heatOpacityShift, '%b %d') : "
+                       "heatOpacityShift ? format(datum.value + heatOpacityShift, NUMBER_FORMAT) : datum.label")
+
+
+def test_a_picker_chooses_what_sets_the_heatmaps_opacity():
+    """Count, or a statistic of any of the colour's twelve variables, with a
+    contrast of its own, as the colour has, in the fourth column of the
+    heatmap's controls. Both layers of cells go through the one scale, the grey
+    ones over every quake and the coloured ones over those in the brushes, so a
+    grey cell and a coloured one are on the same footing.
+
+    Count opens it, the opacity the heatmap had before it took a picker, on
+    the scale it had: over the counts the cells hold, which the grey ones keep
+    from moving under a brush. A variable's scale is its whole range, offset as
+    the colour's is, so a brush does not rescale it either. A cell none of
+    whose quakes has the variable stays, at the faintest, and says so: the grey
+    layer holds every quake. No "No contrast" box, which was not asked for.
+    """
     spec = load_template()
+    params = params_of(spec)
+    assert params['HEAT_OPACITY']['value'] == 'count'
+    assert params['HEAT_OPACITY']['bind'] == {
+        'input': 'select', 'name': 'Opacity', 'element': '#heat_controls',
+        'options': ['count', *HEAT_VARS], 'labels': ['Count', *HIST_LABELS]}
+    assert params['HEAT_OPACITY_METRIC']['value'] == 'mean'
+    assert params['HEAT_OPACITY_METRIC']['bind'] == {
+        'input': 'select', 'name': 'Statistic', 'element': '#heat_controls',
+        'options': ['mean', 'max', 'min', 'median'], 'labels': ['Mean', 'Max', 'Min', 'Median']}
+    assert params['HEAT_OPACITY_EXP_LOG']['value'] == 0
+    assert params['HEAT_OPACITY_EXP_LOG']['bind'] == {
+        'input': 'range', 'name': 'Opacity contrast', 'min': -1, 'max': 1, 'step': 0.1,
+        'element': '#heat_controls'}
+    assert params['HEAT_OPACITY_EXP'] == {'name': 'HEAT_OPACITY_EXP', 'expr': 'pow(10, HEAT_OPACITY_EXP_LOG)'}
+    assert params['heatOpacityFloor']['expr'] == "extent(pluck(data('eq'), HEAT_OPACITY))[0] || 0"
+    assert params['heatOpacityCeil']['expr'] == "extent(pluck(data('eq'), HEAT_OPACITY))[1] || 0"
+    assert params['heatOpacityFloorUnit']['expr'] == 'pow(10, floor(log(abs(heatOpacityFloor)) / LN10))'
+    assert params['heatOpacityShift']['expr'] == (
+        "HEAT_OPACITY === 'time' ? heatOpacityFloor : heatOpacityFloor < 0 ? min(heatOpacityFloor, "
+        "floor(heatOpacityFloor / heatOpacityFloorUnit) * heatOpacityFloorUnit) : 0")
     for name in ('heat_all', 'heat_filtered'):
         unit = layer(spec, name)
-        assert {'op': 'count', 'as': 'n'} in aggregate_of(unit)['aggregate']
-        assert unit['encoding']['opacity']['field'] == 'n'
+        calculated = {t.get('as'): t.get('calculate') for t in unit['transform']}
+        assert calculated['opacity_value'] == (
+            'isValid(datum[HEAT_OPACITY]) ? datum[HEAT_OPACITY] - heatOpacityShift : null'), name
+        ops = {a['as']: a for a in aggregate_of(unit)['aggregate']}
+        assert ops['n'] == {'op': 'count', 'as': 'n'}, name
+        for op in ('mean', 'max', 'min', 'median'):
+            assert ops[f'opacity_{op}'] == {'op': op, 'field': 'opacity_value', 'as': f'opacity_{op}'}, name
+        assert calculated['opacity_cell'] == (
+            "HEAT_OPACITY === 'count' ? datum.n : datum['opacity_' + HEAT_OPACITY_METRIC]"), name
+        assert calculated['opacity_shown'] == (
+            'isValid(datum.opacity_cell) ? datum.opacity_cell : heatOpacityFloor - heatOpacityShift'), name
+        assert calculated['tip_opacity'] == (
+            "HEAT_OPACITY === 'count' ? 'count: ' + format(datum.n, ',') : "
+            "HEAT_OPACITY_METRIC + ' ' + VAR_LABEL[HEAT_OPACITY] + ': ' + (!isValid(datum.opacity_cell) ? 'none' : "
+            "HEAT_OPACITY === 'time' ? utcFormat(datum.opacity_cell + heatOpacityShift, TIP_TIME_FORMAT) : "
+            "format(datum.opacity_cell + heatOpacityShift, NUMBER_FORMAT))"), name
+        assert unit['encoding']['opacity'] == {
+            'field': 'opacity_shown', 'type': 'quantitative',
+            'scale': {'type': 'pow', 'exponent': {'expr': 'HEAT_OPACITY_EXP'},
+                      'domainRaw': {'expr': "HEAT_OPACITY === 'count' ? null : "
+                                            "[heatOpacityFloor - heatOpacityShift, heatOpacityCeil - heatOpacityShift]"}},
+            'legend': {'title': {'signal': 'VAR_LABEL[HEAT_OPACITY]'}, 'labelExpr': HEAT_OPACITY_LABELS},
+        }, name
 
 
 def test_the_cell_colour_is_the_picked_statistic_of_the_colour_variable():
@@ -1564,9 +1623,10 @@ def test_the_cell_colour_is_the_picked_statistic_of_the_colour_variable():
     assert metric['value'] == 'max'
     assert metric['bind']['options'] == ['mean', 'max', 'min', 'median']
     unit = layer(spec, 'heat_filtered')
-    ops = {a['op']: a for a in aggregate_of(unit)['aggregate'] if a['op'] != 'count'}
+    # The opacity's statistics are taken in the same aggregate, of its own field.
+    ops = {a['op']: a for a in aggregate_of(unit)['aggregate'] if a.get('field') == 'color_value'}
     assert set(ops) == set(metric['bind']['options'])
-    assert all(a['field'] == 'color_value' and a['as'] == op for op, a in ops.items())
+    assert all(a['as'] == op for op, a in ops.items())
     after = unit['transform'][unit['transform'].index(aggregate_of(unit)) + 1:]
     assert {'calculate': "HEAT_COLOR === 'count' ? datum.n : datum[CELL_METRIC]", 'as': 'cell_value'} in after
     assert metric['bind']['name'] == 'Statistic'
@@ -1634,10 +1694,13 @@ def test_count_colours_each_cell_by_how_many_quakes_it_holds():
     """Count colours a cell by the quakes it holds inside the brushes, the
     number its opacity and its tooltip already show; the Statistic picker has
     nothing to work on and is passed over. The scale runs from 0 to the most
-    quakes any cell holds with no brush at all: the top of the heatmap's
-    opacity scale, which spans both layers' cells, the grey ones counting every
-    row. So a brush darkens cells instead of rescaling the legend, as it leaves
-    a variable's legend alone. The legend and the tooltip name what is counted.
+    quakes any cell holds with no brush at all, so a brush darkens cells instead
+    of rescaling the legend, as it leaves a variable's legend alone. The legend
+    and the tooltip name what is counted.
+
+    That most is read off a scale of the grey cells' counts and of nothing
+    else: a stroke width no cell draws, as the cells have no stroke. The
+    opacity scale held it until the opacity took a picker of its own.
     """
     spec = load_template()
     params = params_of(spec)
@@ -1646,9 +1709,11 @@ def test_count_colours_each_cell_by_how_many_quakes_it_holds():
     assert constants_of(spec)['VAR_LABEL']['count'] == 'Quakes per cell'
     assert params['heatColourFloor']['expr'].startswith("HEAT_COLOR === 'count' ? 0 : ")
     assert params['heatColourCeil']['expr'].startswith(
-        "HEAT_COLOR === 'count' ? domain('heat_view_opacity')[1] || 0 : ")
-    for name in ('heat_all', 'heat_filtered'):
-        assert encoding_of(spec, name)['opacity']['field'] == 'n', name
+        "HEAT_COLOR === 'count' ? domain('heat_view_strokeWidth')[1] || 0 : ")
+    assert encoding_of(spec, 'heat_all')['strokeWidth'] == {
+        'field': 'n', 'type': 'quantitative', 'scale': {'range': [0, 0]}, 'legend': None}
+    assert 'strokeWidth' not in encoding_of(spec, 'heat_filtered')
+    assert 'stroke' not in json.dumps(layer(spec, 'heat_all')['mark'])
     calculated = {t.get('as'): t.get('calculate') for t in layer(spec, 'heat_filtered')['transform']}
     assert calculated['cell_value'] == "HEAT_COLOR === 'count' ? datum.n : datum[CELL_METRIC]"
     assert calculated['tip_colour'].startswith("HEAT_COLOR === 'count' ? 'count: ' + format(datum.n, ',') : ")
@@ -2009,9 +2074,10 @@ def test_a_heatmap_cell_says_what_it_holds():
     grey = layer(spec, 'heat_all')['encoding']['tooltip']
     coloured = layer(spec, 'heat_filtered')['encoding']['tooltip']
     assert [(t['field'], t['title']) for t in grey] == [
-        ('tip_x', 'X'), ('tip_y', 'Y'), ('n', 'Quakes')]
+        ('tip_x', 'X'), ('tip_y', 'Y'), ('n', 'Quakes'), ('tip_opacity', 'Opacity')]
     assert [(t['field'], t['title']) for t in coloured] == [
-        ('tip_x', 'X'), ('tip_y', 'Y'), ('n', 'Quakes in selection'), ('tip_colour', 'Colour')]
+        ('tip_x', 'X'), ('tip_y', 'Y'), ('n', 'Quakes in selection'), ('tip_colour', 'Colour'),
+        ('tip_opacity', 'Opacity')]
 
 
 # --- layout: where the controls go, and how wide the chart is -----------------
@@ -2028,7 +2094,8 @@ CONTAINERS = {
     '#hist2_controls': ['HIST2', 'hist2_bins', 'HIST2_X_LOG', 'HIST2_COUNTS_LOG'],
     '#hist3_controls': ['HIST3', 'hist3_bins', 'HIST3_X_LOG', 'HIST3_COUNTS_LOG'],
     '#heat_controls': ['HEAT_X', 'heat_x_bins', 'HEAT_Y', 'heat_y_bins', 'HEAT_COLOR', 'CELL_METRIC',
-                       'HEAT_X_LOG', 'HEAT_Y_LOG', 'HEAT_EXP_LOG', 'HEAT_EXP_OFF'],
+                       'HEAT_X_LOG', 'HEAT_Y_LOG', 'HEAT_EXP_LOG', 'HEAT_EXP_OFF',
+                       'HEAT_OPACITY', 'HEAT_OPACITY_METRIC', 'HEAT_OPACITY_EXP_LOG'],
     '#point_controls': ['SIZE_VAR', 'SIZE_EXP_LOG', 'SIZE_EXP_OFF', 'SIZE_MIN',
                         'COLOR_VAR', 'COLOR_EXP_LOG', 'COLOR_EXP_OFF', 'COLOR_MIN',
                         'OPACITY_VAR', 'OPACITY_EXP_LOG', 'OPACITY_EXP_OFF', 'OPACITY_MIN',

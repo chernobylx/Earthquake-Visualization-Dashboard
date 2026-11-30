@@ -40,7 +40,7 @@
         "HIST2": "sig", "hist2_bins": 10, "HIST2_X_LOG": false, "HIST2_COUNTS_LOG": true,
         "HIST3": "mmi", "hist3_bins": 10, "HIST3_X_LOG": false, "HIST3_COUNTS_LOG": true,
         "HEAT_X": "mmi", "heat_x_bins": 30, "HEAT_Y": "depth", "heat_y_bins": 10, "HEAT_COLOR": "sig", "CELL_METRIC": "max", "HEAT_X_LOG": true, "HEAT_Y_LOG": true,
-        "HEAT_EXP_LOG": -0.1, "HEAT_EXP_OFF": false
+        "HEAT_EXP_LOG": -0.1, "HEAT_EXP_OFF": false, "HEAT_OPACITY": "count", "HEAT_OPACITY_METRIC": "mean", "HEAT_OPACITY_EXP_LOG": 0
       }},
       {"name": "EPS", "value": 1e-9},
       {"name": "NUMBER_FORMAT", "value": ".4~g"},
@@ -386,12 +386,42 @@
     },
     {"name": "HEAT_EXP_OFF", "expr": "DEFAULTS.HEAT_EXP_OFF", "bind": {"input": "checkbox", "name": "No contrast", "element": "#heat_controls"}},
     {"name": "HEAT_EXP", "expr": "HEAT_EXP_OFF ? 0 : pow(10, HEAT_EXP_LOG)"},
+    {
+      "name": "HEAT_OPACITY",
+      "expr": "DEFAULTS.HEAT_OPACITY",
+      "bind": {
+        "input": "select",
+        "name": "Opacity",
+        "element": "#heat_controls",
+        "options": ["count", "time", "mag", "depth", "sig", "lat", "lon", "cdi", "felt", "mmi", "mag_sig", "pager_sig", "dyfi_sig"],
+        "labels": ["Count", "Time", "Magnitude", "Depth", "Significance", "Latitude", "Longitude", "CDI", "Felt reports", "MMI", "Mag sig", "Pager sig", "DYFI sig"]
+      }
+    },
+    {
+      "name": "HEAT_OPACITY_METRIC",
+      "expr": "DEFAULTS.HEAT_OPACITY_METRIC",
+      "bind": {
+        "input": "select",
+        "name": "Statistic",
+        "element": "#heat_controls",
+        "options": ["mean", "max", "min", "median"],
+        "labels": ["Mean", "Max", "Min", "Median"]
+      }
+    },
+    {
+      "name": "HEAT_OPACITY_EXP_LOG",
+      "expr": "DEFAULTS.HEAT_OPACITY_EXP_LOG",
+      "bind": {"input": "range", "name": "Opacity contrast", "min": -1, "max": 1, "step": 0.1, "element": "#heat_controls"}
+    },
+    {"name": "HEAT_OPACITY_EXP", "expr": "pow(10, HEAT_OPACITY_EXP_LOG)"},
     {"name": "PLOT_WIDTH", "value": 700},
     {"name": "sizeFloor", "expr": "extent(pluck(data('eq'), SIZE_VAR))[0] || 0"},
     {"name": "opacityFloor", "expr": "extent(pluck(data('eq'), OPACITY_VAR))[0] || 0"},
     {"name": "colourFloor", "expr": "extent(pluck(data('eq'), COLOR_VAR))[0] || 0"},
     {"name": "heatColourFloor", "expr": "HEAT_COLOR === 'count' ? 0 : extent(pluck(data('eq'), HEAT_COLOR))[0] || 0"},
-    {"name": "heatColourCeil", "expr": "HEAT_COLOR === 'count' ? domain('heat_view_opacity')[1] || 0 : extent(pluck(data('eq'), HEAT_COLOR))[1] || 0"},
+    {"name": "heatColourCeil", "expr": "HEAT_COLOR === 'count' ? domain('heat_view_strokeWidth')[1] || 0 : extent(pluck(data('eq'), HEAT_COLOR))[1] || 0"},
+    {"name": "heatOpacityFloor", "expr": "extent(pluck(data('eq'), HEAT_OPACITY))[0] || 0"},
+    {"name": "heatOpacityCeil", "expr": "extent(pluck(data('eq'), HEAT_OPACITY))[1] || 0"},
     {"name": "sizeFloorUnit", "expr": "pow(10, floor(log(abs(sizeFloor)) / LN10))"},
     {"name": "sizeShift", "expr": "sizeFloor < 0 ? min(sizeFloor, floor(sizeFloor / sizeFloorUnit) * sizeFloorUnit) : 0"},
     {"name": "opacityFloorUnit", "expr": "pow(10, floor(log(abs(opacityFloor)) / LN10))"},
@@ -400,6 +430,8 @@
     {"name": "colourShift", "expr": "colourFloor < 0 ? min(colourFloor, floor(colourFloor / colourFloorUnit) * colourFloorUnit) : 0"},
     {"name": "heatColourFloorUnit", "expr": "pow(10, floor(log(abs(heatColourFloor)) / LN10))"},
     {"name": "heatColourShift", "expr": "HEAT_COLOR === 'time' ? heatColourFloor : heatColourFloor < 0 ? min(heatColourFloor, floor(heatColourFloor / heatColourFloorUnit) * heatColourFloorUnit) : 0"},
+    {"name": "heatOpacityFloorUnit", "expr": "pow(10, floor(log(abs(heatOpacityFloor)) / LN10))"},
+    {"name": "heatOpacityShift", "expr": "HEAT_OPACITY === 'time' ? heatOpacityFloor : heatOpacityFloor < 0 ? min(heatOpacityFloor, floor(heatOpacityFloor / heatOpacityFloorUnit) * heatOpacityFloorUnit) : 0"},
     {"name": "colourTickStep", "expr": "(domain('color')[1] - domain('color')[0]) / max(2, 2 * floor(LEGEND_BAR / 100))"},
     {"name": "colourTickPower", "expr": "floor(log(colourTickStep) / LN10)"},
     {"name": "colourTickFactor", "expr": "colourTickStep / pow(10, colourTickPower) >= sqrt(50) ? 10 : colourTickStep / pow(10, colourTickPower) >= sqrt(10) ? 5 : colourTickStep / pow(10, colourTickPower) >= sqrt(2) ? 2 : 1"},
@@ -642,7 +674,7 @@
       "bounds": "flush",
       "spacing": 200,
       "resolve": {
-        "scale": {"opacity": "independent", "fill": "independent"},
+        "scale": {"opacity": "independent", "fill": "independent", "strokeWidth": "independent"},
         "legend": {"color": "independent", "size": "independent", "shape": "independent"}
       },
       "hconcat": [
@@ -910,7 +942,23 @@
                   "as": "heat_y0"
                 },
                 {"calculate": "datum.heat_y0 + 1 / heat_y_bins", "as": "heat_y1"},
-                {"aggregate": [{"op": "count", "as": "n"}], "groupby": ["heat_x0", "heat_x1", "heat_y0", "heat_y1"]},
+                {"calculate": "isValid(datum[HEAT_OPACITY]) ? datum[HEAT_OPACITY] - heatOpacityShift : null", "as": "opacity_value"},
+                {
+                  "aggregate": [
+                    {"op": "count", "as": "n"},
+                    {"op": "mean", "field": "opacity_value", "as": "opacity_mean"},
+                    {"op": "max", "field": "opacity_value", "as": "opacity_max"},
+                    {"op": "min", "field": "opacity_value", "as": "opacity_min"},
+                    {"op": "median", "field": "opacity_value", "as": "opacity_median"}
+                  ],
+                  "groupby": ["heat_x0", "heat_x1", "heat_y0", "heat_y1"]
+                },
+                {"calculate": "HEAT_OPACITY === 'count' ? datum.n : datum['opacity_' + HEAT_OPACITY_METRIC]", "as": "opacity_cell"},
+                {"calculate": "isValid(datum.opacity_cell) ? datum.opacity_cell : heatOpacityFloor - heatOpacityShift", "as": "opacity_shown"},
+                {
+                  "calculate": "HEAT_OPACITY === 'count' ? 'count: ' + format(datum.n, ',') : HEAT_OPACITY_METRIC + ' ' + VAR_LABEL[HEAT_OPACITY] + ': ' + (!isValid(datum.opacity_cell) ? 'none' : HEAT_OPACITY === 'time' ? utcFormat(datum.opacity_cell + heatOpacityShift, TIP_TIME_FORMAT) : format(datum.opacity_cell + heatOpacityShift, NUMBER_FORMAT))",
+                  "as": "tip_opacity"
+                },
                 {"calculate": "heatXLog ? heatXLo + datum.heat_x0 * heatXReach : datum.heat_x0", "as": "heat_xa0"},
                 {"calculate": "heatXLog ? heatXLo + datum.heat_x1 * heatXReach : datum.heat_x1", "as": "heat_xa1"},
                 {"calculate": "heatXLog ? ((heatXLo + datum.heat_x0 * heatXReach) < 0 ? -1 : 1) * (exp(abs((heatXLo + datum.heat_x0 * heatXReach))) - 1) : (heatXLo + datum.heat_x0 * heatXReach)", "as": "heat_xv0"},
@@ -932,14 +980,17 @@
               "encoding": {
                 "color": {"value": "grey"},
                 "opacity": {
-                  "field": "n",
+                  "field": "opacity_shown",
                   "type": "quantitative",
-                  "legend": {"title": "Quakes per cell"}
+                  "scale": {"type": "pow", "exponent": {"expr": "HEAT_OPACITY_EXP"}, "domainRaw": {"expr": "HEAT_OPACITY === 'count' ? null : [heatOpacityFloor - heatOpacityShift, heatOpacityCeil - heatOpacityShift]"}},
+                  "legend": {"title": {"signal": "VAR_LABEL[HEAT_OPACITY]"}, "labelExpr": "HEAT_OPACITY === 'time' ? utcFormat(datum.value + heatOpacityShift, '%b %d') : heatOpacityShift ? format(datum.value + heatOpacityShift, NUMBER_FORMAT) : datum.label"}
                 },
+                "strokeWidth": {"field": "n", "type": "quantitative", "scale": {"range": [0, 0]}, "legend": null},
                 "tooltip": [
                   {"field": "tip_x", "type": "nominal", "title": "X"},
                   {"field": "tip_y", "type": "nominal", "title": "Y"},
-                  {"field": "n", "type": "quantitative", "title": "Quakes"}
+                  {"field": "n", "type": "quantitative", "title": "Quakes"},
+                  {"field": "tip_opacity", "type": "nominal", "title": "Opacity"}
                 ]
               }
             },
@@ -976,17 +1027,28 @@
                 },
                 {"calculate": "datum.heat_y0 + 1 / heat_y_bins", "as": "heat_y1"},
                 {"calculate": "isValid(datum[HEAT_COLOR]) ? datum[HEAT_COLOR] - heatColourShift : null", "as": "color_value"},
+                {"calculate": "isValid(datum[HEAT_OPACITY]) ? datum[HEAT_OPACITY] - heatOpacityShift : null", "as": "opacity_value"},
                 {
                   "aggregate": [
                     {"op": "count", "as": "n"},
                     {"op": "mean", "field": "color_value", "as": "mean"},
                     {"op": "max", "field": "color_value", "as": "max"},
                     {"op": "min", "field": "color_value", "as": "min"},
-                    {"op": "median", "field": "color_value", "as": "median"}
+                    {"op": "median", "field": "color_value", "as": "median"},
+                    {"op": "mean", "field": "opacity_value", "as": "opacity_mean"},
+                    {"op": "max", "field": "opacity_value", "as": "opacity_max"},
+                    {"op": "min", "field": "opacity_value", "as": "opacity_min"},
+                    {"op": "median", "field": "opacity_value", "as": "opacity_median"}
                   ],
                   "groupby": ["heat_x0", "heat_x1", "heat_y0", "heat_y1"]
                 },
                 {"calculate": "HEAT_COLOR === 'count' ? datum.n : datum[CELL_METRIC]", "as": "cell_value"},
+                {"calculate": "HEAT_OPACITY === 'count' ? datum.n : datum['opacity_' + HEAT_OPACITY_METRIC]", "as": "opacity_cell"},
+                {"calculate": "isValid(datum.opacity_cell) ? datum.opacity_cell : heatOpacityFloor - heatOpacityShift", "as": "opacity_shown"},
+                {
+                  "calculate": "HEAT_OPACITY === 'count' ? 'count: ' + format(datum.n, ',') : HEAT_OPACITY_METRIC + ' ' + VAR_LABEL[HEAT_OPACITY] + ': ' + (!isValid(datum.opacity_cell) ? 'none' : HEAT_OPACITY === 'time' ? utcFormat(datum.opacity_cell + heatOpacityShift, TIP_TIME_FORMAT) : format(datum.opacity_cell + heatOpacityShift, NUMBER_FORMAT))",
+                  "as": "tip_opacity"
+                },
                 {"calculate": "heatXLog ? heatXLo + datum.heat_x0 * heatXReach : datum.heat_x0", "as": "heat_xa0"},
                 {"calculate": "heatXLog ? heatXLo + datum.heat_x1 * heatXReach : datum.heat_x1", "as": "heat_xa1"},
                 {"calculate": "heatXLog ? ((heatXLo + datum.heat_x0 * heatXReach) < 0 ? -1 : 1) * (exp(abs((heatXLo + datum.heat_x0 * heatXReach))) - 1) : (heatXLo + datum.heat_x0 * heatXReach)", "as": "heat_xv0"},
@@ -1025,15 +1087,17 @@
                   }
                 },
                 "opacity": {
-                  "field": "n",
+                  "field": "opacity_shown",
                   "type": "quantitative",
-                  "legend": {"title": "Quakes per cell"}
+                  "scale": {"type": "pow", "exponent": {"expr": "HEAT_OPACITY_EXP"}, "domainRaw": {"expr": "HEAT_OPACITY === 'count' ? null : [heatOpacityFloor - heatOpacityShift, heatOpacityCeil - heatOpacityShift]"}},
+                  "legend": {"title": {"signal": "VAR_LABEL[HEAT_OPACITY]"}, "labelExpr": "HEAT_OPACITY === 'time' ? utcFormat(datum.value + heatOpacityShift, '%b %d') : heatOpacityShift ? format(datum.value + heatOpacityShift, NUMBER_FORMAT) : datum.label"}
                 },
                 "tooltip": [
                   {"field": "tip_x", "type": "nominal", "title": "X"},
                   {"field": "tip_y", "type": "nominal", "title": "Y"},
                   {"field": "n", "type": "quantitative", "title": "Quakes in selection"},
-                  {"field": "tip_colour", "type": "nominal", "title": "Colour"}
+                  {"field": "tip_colour", "type": "nominal", "title": "Colour"},
+                  {"field": "tip_opacity", "type": "nominal", "title": "Opacity"}
                 ]
               }
             }
@@ -1399,7 +1463,7 @@
     }
   ],
   "resolve": {
-    "scale": {"opacity": "independent", "fill": "independent"},
+    "scale": {"opacity": "independent", "fill": "independent", "strokeWidth": "independent"},
     "legend": {"color": "independent", "size": "independent", "shape": "independent"}
   }
 }
