@@ -4,11 +4,23 @@
 // free. Callers get a page session with evaluate/wait/screenshot helpers and
 // are responsible for calling close().
 import { spawn } from 'node:child_process';
-import { writeFileSync, mkdtempSync } from 'node:fs';
+import { writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// Each page's Chrome profile is that run's alone, about 60 MB, and nothing
+// reads it after: they go when the script exits, however it closed Chrome.
+// Left behind, one per run, 400 of them filled a 7.8 GB /tmp. Each Chrome is
+// killed outright first, so one still shutting down writes nothing back.
+const profiles = new Map();
+process.on('exit', () => {
+  for (const [profile, chrome] of profiles) {
+    try { chrome.kill('SIGKILL'); } catch { /* already gone */ }
+    try { rmSync(profile, { recursive: true, force: true, maxRetries: 3 }); } catch { /* left to the OS */ }
+  }
+});
 
 export async function openPage({ chrome: chromePath = process.env.CHROME, port = 9333,
                                  width = 1600, height = 1000, scale = 2 } = {}) {
@@ -23,6 +35,7 @@ export async function openPage({ chrome: chromePath = process.env.CHROME, port =
     `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`,
     'about:blank',
   ], { stdio: 'ignore' });
+  profiles.set(profile, chrome);
 
   let browserWsUrl = null;
   for (let i = 0; i < 60 && !browserWsUrl; i++) {
