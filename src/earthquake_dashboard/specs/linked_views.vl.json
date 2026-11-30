@@ -889,7 +889,7 @@
           "description": "Heatmap",
           "name": "heat_view",
           "width": 200,
-          "height": 400,
+          "height": 500,
           "encoding": {
             "x": {
               "field": "heat_xa0",

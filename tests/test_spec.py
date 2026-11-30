@@ -1535,8 +1535,9 @@ def test_the_heatmap_picks_both_axes_and_their_bins():
         assert aggregate_of(unit)['groupby'] == CELL
     text = json.dumps(spec)
     assert 'timeUnit' not in text and 'maxbins' not in text
-    # As tall as the map beside it.
-    assert layer(spec, 'heat_view')['height'] == 400
+    # Down past the map's foot, into the room its controls left when they went
+    # above the chart. See the next test.
+    assert layer(spec, 'heat_view')['height'] == 500
 
 
 def test_the_heatmap_controls_are_named_as_the_points_are():
@@ -2144,14 +2145,15 @@ def test_the_map_controls_are_drawn_under_the_map():
     chart leaves under the map, so the map is in view while they move.
     """
     spec = load_template()
-    # The gap under the map: room for the camera's two-row strip on the left
-    # and, beside it, for the heatmap's controls. Measured from the top of the
-    # map, not from the bottom of whatever hangs lowest in the top row: with
-    # flush bounds the histograms start 560 px down, 160 px under the 400 px
-    # map, however tall the legends beside it grow.
+    # The gap under the map: room for the camera's two-row strip. Measured
+    # from the top of the map, not from the bottom of whatever hangs lowest in
+    # the top row: with flush bounds the histograms start 560 px down, 160 px
+    # under the 400 px map, however tall the legends beside it grow.
     assert (spec['bounds'], spec['spacing']) == ('flush', 560)
-    # The heatmap is as tall as the map beside it; its controls go underneath.
-    assert layer(spec, 'heat_view')['height'] == 400
+    # The heatmap's controls stand above the chart, so the heatmap reaches into
+    # the room under it: 500 px from the map's top, its 33 px axis ending 27 px
+    # above the first histogram, as a histogram's axis ends above the next.
+    assert layer(spec, 'heat_view')['height'] == 500
 
 
 def test_the_plots_widen_to_the_widths_they_are_given():

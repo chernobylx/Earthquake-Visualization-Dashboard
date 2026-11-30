@@ -1933,11 +1933,13 @@ const loneCompiled = compile(lone);
   const above = narrow.origin()[1] + map.y;   // what sits above the map inside the chart's padding
   say(`layout: map ${map.width} x ${map.height}, ${above.toFixed(0)} px below the chart's top padding; ${gap.toFixed(0)} px gap under it`);
   if (above < 0 || above > 12) fail(`the map starts ${above.toFixed(0)} px down, but the control strip is placed for 0 to 12`);
-  if (gap < 150) fail(`the gap under the map is ${gap.toFixed(0)} px, too small for the camera's strip and, beside it, the heatmap's controls`);
-  // The heatmap is as tall as the map, which leaves the room under it that
-  // the page puts controls in.
+  if (gap < 150) fail(`the gap under the map is ${gap.toFixed(0)} px, too small for the camera's strip`);
+  // The heatmap's controls stand above the chart, so it reaches 100 px past
+  // the map's foot, into the room they left, and stops 60 px above the first
+  // histogram: room for its axis and the gap under a histogram's.
   const heat = place(narrow, 'heat_view');
-  if (heat.height !== map.height || Math.abs(heat.y - map.y) > 1) fail(`the heatmap is ${heat.height} px tall at ${heat.y}; the map is ${map.height} at ${map.y}`);
+  if (heat.height !== map.height + 100 || Math.abs(heat.y - map.y) > 1 || Math.abs(time.y - (heat.y + heat.height) - 60) > 1)
+    fail(`the heatmap is ${heat.height} px tall at ${heat.y}, ${(time.y - heat.y - heat.height).toFixed(0)} px above the first histogram; the map is ${map.height} at ${map.y}`);
   const rows = [1, 2, 3].map(n => place(narrow, `hist${n}_view`));
   say(`layout: map x ${map.x.toFixed(0)}, heatmap x ${heat.x.toFixed(0)}, histograms x ${rows[0].x.toFixed(0)} wide ${rows[0].width}, tops ${rows.map(r => r.y.toFixed(0)).join(' ')}`);
   if (rows.some(r => r.height !== 50) || !(rows[0].y < rows[1].y && rows[1].y < rows[2].y)) fail(`the histograms are not three 50 px rows: ${JSON.stringify(rows)}`);

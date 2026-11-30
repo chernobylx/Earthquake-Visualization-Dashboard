@@ -127,7 +127,9 @@ directly under the map, so the map stays in view while they move; each histogram
 beside that histogram; and the colours' in the chart's bottom right corner. The
 heatmap's stand in four columns as the points' do: each axis's picker over its bins and
 its log box, the colour's picker over its statistic, its contrast and its "No contrast"
-box, and the opacity's picker over its statistic and its contrast. The map opens on the
+box, and the opacity's picker over its statistic and its contrast. With its controls up
+there, the heatmap reaches 100 px past the map's foot, into the room they left: its axis
+ends as far above the first histogram as each histogram's ends above the next. The map opens on the
 naturalEarth1 projection at a zoom of 0.6, spun 180 degrees to centre the Pacific; spin
 runs from 0 to 360. Spin and tilt each
 have a minutes slider under their degrees, for aiming at high zoom; a bin slider always

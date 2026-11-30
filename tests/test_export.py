@@ -170,8 +170,9 @@ def test_with_nothing_reported_every_control_opens_where_the_dashboard_does():
 
 
 def test_the_heatmap_stands_beside_the_map_and_the_histograms():
-    """On the dashboard the heatmap is only as tall as the map, and the room
-    under it holds controls a saved page does not have. So the map stands over
+    """On the dashboard the heatmap stops above the histograms' rows, where
+    their controls and the colours stand, which a saved page does not have. So
+    the map stands over
     the three histograms, on the left, and the heatmap beside them all, from the
     map's top to the last histogram's foot. The histograms are HIST_GAP apart,
     room for each one's axis, and the heatmap stands as far right as on the
