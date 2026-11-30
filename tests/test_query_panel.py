@@ -40,10 +40,8 @@ OPENING = ['2026-10-30', '2026-11-30', [2.0, 9.1], [0, 3000], [-100, 1000], [-90
            'time', None]
 NEW = slice(7, 19)
 
-# What Matching Events shows as the card opens, as a callback reads it: the
-# heading as JSON, then the sentence.
+# Matching Events' heading as a callback reads it, as JSON, before its sentence.
 H5 = {'props': {'children': 'Matching Events'}, 'type': 'H5', 'namespace': 'dash_html_components'}
-ASKED = [H5, 'Press Preview Count']
 
 
 def walk(node):
@@ -116,7 +114,7 @@ def test_a_fraction_of_a_report_or_a_limit_says_why_it_cannot_query(monkeypatch)
     for controls, reason in ((felt, 'felt reports'), (limit, 'limit')):
         said = f"Can't query: {reason} must be a whole number"
         assert dashboard.count_earthquakes(1, *controls)[1] == said
-        assert dashboard.update_data_table(1, ASKED, *controls)[2][1] == said
+        assert dashboard.update_data_table(1, *controls)[2][1] == said
 
 
 @pytest.mark.parametrize('near, felt, limit, said', [
@@ -132,7 +130,7 @@ def test_preview_count_and_fetch_say_why_usgs_would_refuse(monkeypatch, near, fe
     monkeypatch.setattr(dashboard, 'DataLoader', NoRequest)
     controls = with_new(*near, None, felt, [0, 12], None, None, None, None, 'time', limit)
     assert dashboard.count_earthquakes(1, *controls)[1].startswith(f"Can't query: {said}")
-    assert dashboard.update_data_table(1, ASKED, *controls)[2][1].startswith(f"Can't query: {said}")
+    assert dashboard.update_data_table(1, *controls)[2][1].startswith(f"Can't query: {said}")
 
 
 def test_each_list_offers_the_apis_own_values():
@@ -177,7 +175,7 @@ def test_both_buttons_read_every_control_into_its_own_parameter():
     assert list(inspect.signature(dashboard.query_params).parameters) == [
         name for _, _, name in READS]
     assert len(READS) == len(OPENING)
-    for button, first in (('load_button', [('count_output', 'children')]), ('count_button', [])):
+    for button, first in (('load_button', []), ('count_button', [])):
         [read] = [c for c in GLOBAL_CALLBACK_LIST if any(i['id'] == button for i in c['inputs'])]
         assert [(s['id'], s['property']) for s in read['state']] == first + states, button
 
@@ -217,7 +215,7 @@ def test_a_missing_date_is_refused_with_a_reason():
 def test_a_query_usgs_would_refuse_says_why_and_the_table_keeps_its_rows():
     half_a_circle = with_new(35.68, None, None, None, None, [0, 12], None, None, None, None,
                              'time', None)
-    data, columns, said = dashboard.update_data_table(1, ASKED, *half_a_circle)
+    data, columns, said = dashboard.update_data_table(1, *half_a_circle)
     assert data is no_update and columns is no_update
     reason = "Can't query: Near a point needs a latitude, a longitude and a radius"
     assert said[1] == reason
@@ -234,12 +232,14 @@ def test_a_fetch_over_the_cap_says_how_many_match_and_the_table_keeps_its_rows(m
                 '21,000 events match - over the 20,000 limit, narrow your filters or set a limit')
 
     monkeypatch.setattr(dashboard, 'DataLoader', Loader)
-    data, columns, said = dashboard.update_data_table(1, ASKED, *OPENING)
+    data, columns, said = dashboard.update_data_table(1, *OPENING)
     assert data is no_update and columns is no_update
     assert said[1].startswith("Can't query: 21,000 events match")
 
 
-def test_a_fetch_that_works_fills_the_table_and_leaves_the_count_alone(monkeypatch):
+def test_the_fetch_as_the_page_opens_fills_the_table_and_leaves_the_count_alone(monkeypatch):
+    """n_clicks 0: nothing under Matching Events is false yet, and this fetch,
+    the slowest, would be the likeliest to land after a Preview Count."""
     class Loader:
         def __init__(self, params):
             pass
@@ -251,7 +251,7 @@ def test_a_fetch_that_works_fills_the_table_and_leaves_the_count_alone(monkeypat
             return pd.DataFrame({'time': [pd.Timestamp('2026-11-01', tz='UTC')], 'mag': [5.1]})
 
     monkeypatch.setattr(dashboard, 'DataLoader', Loader)
-    data, columns, said = dashboard.update_data_table(0, ASKED, *OPENING)
+    data, columns, said = dashboard.update_data_table(0, *OPENING)
     assert len(data) == 1 and [c['id'] for c in columns] == ['time', 'mag']
     assert said is no_update
 
@@ -269,44 +269,76 @@ def test_a_fetch_that_matches_nothing_empties_the_table_and_says_so(monkeypatch)
                                  'mag': pd.Series(dtype='float64')})
 
     monkeypatch.setattr(dashboard, 'DataLoader', Loader)
-    data, columns, said = dashboard.update_data_table(1, ASKED, *OPENING)
+    data, columns, said = dashboard.update_data_table(1, *OPENING)
     assert data == [] and [c['id'] for c in columns] == ['time', 'mag']
     assert said[1] == '0 events match'
 
 
-class OneRow:
-    """A DataLoader whose fetch finds one quake."""
+class Rows:
+    """A DataLoader whose fetch finds `n` quakes; its count, if asked, says
+    `matching`, or fails when `matching` is an exception."""
+    asked = []
 
-    def __init__(self, params):
+    def __init__(self, n, matching=None):
+        self.n, self.matching = n, matching
+
+    def __call__(self, params):
         self.params = params
+        return self
 
     def query(self):
         pass
 
     def preprocess(self):
-        return pd.DataFrame({'time': [pd.Timestamp('2026-11-01', tz='UTC')], 'mag': [5.1]})
+        return pd.DataFrame({'time': [pd.Timestamp('2026-11-01', tz='UTC')] * self.n,
+                             'mag': [5.1] * self.n})
+
+    def count(self):
+        Rows.asked.append(self.n)
+        if isinstance(self.matching, Exception):
+            raise self.matching
+        assert self.matching is not None, 'a fetch under its limit asked for a count'
+        return self.matching
 
 
-def test_a_fetch_that_works_takes_back_a_refusal_it_follows(monkeypatch):
-    """Refused, then fixed and fetched: the refusal is no longer true."""
-    monkeypatch.setattr(dashboard, 'DataLoader', OneRow)
-    refused = [H5, "Can't query: Near a point needs a latitude, a longitude and a radius"]
-    data, _, said = dashboard.update_data_table(2, refused, *OPENING)
-    assert len(data) == 1 and said[1] == 'Press Preview Count'
+ONE_ROW = Rows(1)
+LIMIT_5 = with_new(None, None, None, None, None, [0, 12], None, None, None, None, 'time', 5)
 
 
-def test_a_fetch_that_works_leaves_a_count_it_follows(monkeypatch):
-    """Previewed, then fetched: the count still describes the query."""
-    monkeypatch.setattr(dashboard, 'DataLoader', OneRow)
-    counted = [H5, '3,218 events match - Fetch takes the 5 newest']
-    assert dashboard.update_data_table(1, counted, *OPENING)[2] is no_update
+def test_a_fetch_says_how_many_match_its_own_query(monkeypatch):
+    """Whatever stood under Matching Events before: a refusal, the "0 events
+    match" of an empty fetch (found in verification beside the rows of the
+    next), or a count of another query."""
+    monkeypatch.setattr(dashboard, 'DataLoader', ONE_ROW)
+    data, _, said = dashboard.update_data_table(2, *OPENING)
+    assert len(data) == 1 and said[1] == '1 event matches'
 
 
-def test_only_the_fetch_reads_what_matching_events_shows():
-    from dash._callback import GLOBAL_CALLBACK_LIST
-    [fetch] = [c for c in GLOBAL_CALLBACK_LIST
-               if any(i['id'] == 'load_button' for i in c['inputs'])]
-    assert (fetch['state'][0]['id'], fetch['state'][0]['property']) == ('count_output', 'children')
+def test_a_fetch_that_stops_at_its_limit_asks_how_many_match(monkeypatch):
+    monkeypatch.setattr(dashboard, 'DataLoader', Rows(5, matching=3231))
+    data, _, said = dashboard.update_data_table(1, *LIMIT_5)
+    assert len(data) == 5 and said[1] == '3,231 events match - Fetch takes the 5 newest'
+
+
+def test_a_fetch_under_its_limit_asks_no_count(monkeypatch):
+    """Fewer rows than the limit are every match."""
+    Rows.asked.clear()
+    monkeypatch.setattr(dashboard, 'DataLoader', Rows(3))
+    said = dashboard.update_data_table(1, *LIMIT_5)[2]
+    assert said[1] == '3 events match' and Rows.asked == []
+
+
+def test_a_kept_count_below_the_rows_loaded_is_not_believed(monkeypatch):
+    """USGS's answers are kept ten minutes, so a count can be older than the
+    rows; the fetch never says fewer match than it loaded."""
+    monkeypatch.setattr(dashboard, 'DataLoader', Rows(5, matching=4))
+    assert dashboard.update_data_table(1, *LIMIT_5)[2][1] == '5 events match'
+
+
+def test_a_fetch_whose_count_fails_still_loads_its_rows(monkeypatch):
+    monkeypatch.setattr(dashboard, 'DataLoader', Rows(5, matching=Exception('HTTP Request Error: 503')))
+    data, _, said = dashboard.update_data_table(1, *LIMIT_5)
+    assert len(data) == 5 and said[1] == 'Press Preview Count'
 
 
 # --- the banner over the card ---------------------------------------------

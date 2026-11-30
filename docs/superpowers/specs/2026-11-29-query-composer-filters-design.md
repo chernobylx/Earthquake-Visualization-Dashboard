@@ -77,6 +77,16 @@ limit, an offset and a sort order, but no control sets them. The API
 - **The limit.** Blank: every match, and a fetch over 20,000 is refused, as today. Set: the
   first that many in the chosen order, even when more match; Preview Count says how many
   match and which the fetch will take. The order also sets the table's first order.
+- **After Fetch Data**, as reviewed: the dashboard's Matching Events is both buttons'
+  answer, so a pressed fetch that works says there how many match its own query, in
+  Preview Count's words: the rows it loaded, unless it stopped at its limit, when it asks
+  the count (kept ten minutes, so never below the rows). A first fix had the fetch read
+  what stood there and take back only a refusal; verification found "0 events match",
+  written by an empty fetch, left beside the next fetch's rows, and a slow fetch turning a
+  fresh count back into "Press Preview Count". The fetch as the page opens leaves "Press
+  Preview Count" alone. A fetch that lands after a later Preview Count still replaces that
+  count with its own, which is true of the rows it loaded. The notebook has a message
+  under each button, so neither question arises there.
 
 ## Left out, and why
 

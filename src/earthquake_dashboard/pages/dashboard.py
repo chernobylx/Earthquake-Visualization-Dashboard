@@ -592,13 +592,26 @@ def count_text(children) -> str:
     return texts[-1] if texts else ''
 
 
+def fetched(loaded: int, loader, params: RequestParams) -> str:
+    """What Matching Events says after a fetch of `params` loaded `loaded`
+    rows, in Preview Count's words. The rows are every match, unless the
+    fetch stopped at its limit; then the count says how many. USGS's answers
+    are kept ten minutes, so a count below the rows is not believed; one that
+    fails leaves the number to Preview Count."""
+    if params.limit is None or loaded < params.limit:
+        return describe_count(loaded, params)
+    try:
+        matched = loader.count()
+    except Exception:
+        return NO_COUNT
+    return describe_count(max(matched, loaded), params)
+
+
 @callback(
     Output('data_table', 'data', allow_duplicate=True),
     Output('data_table', 'columns'),
     Output('count_output', 'children', allow_duplicate=True),
     Input('load_button', 'n_clicks'),
-    # Ahead of the controls, which query_params() takes all of.
-    State('count_output', 'children'),
     *QUERY_STATES,
     # Runs when the page opens as well as on Fetch Data, so the dashboard
     # arrives with its default query already loaded. The table's data is also
@@ -606,24 +619,22 @@ def count_text(children) -> str:
     # page load only under this name.
     prevent_initial_call='initial_duplicate',
 )
-def update_data_table(n_clicks, shown, *controls):
+def update_data_table(n_clicks, *controls):
     # No check on n_clicks: it is 0 on the call Dash makes as the page opens,
     # which is the proactive load. A query that cannot be made says why under
-    # Matching Events, and the table keeps the rows it had. One that matches
-    # nothing empties the table and says so there. One that works takes back a
-    # refusal left there by an earlier press, and leaves a count alone.
+    # Matching Events, and the table keeps the rows it had. A pressed fetch
+    # that works says there how many match its own query, so nothing an
+    # earlier press left there, a refusal, an empty fetch's "0 events match"
+    # or another query's count, stands beside its rows. The fetch as the page
+    # opens leaves "Press Preview Count" where it is.
     try:
-        dl = DataLoader(query_params(*controls))
+        params = query_params(*controls)
+        dl = DataLoader(params)
         dl.query()
     except InvalidParamError as error:
         return no_update, no_update, refusal(error)
     df = dl.preprocess()
-    if df.empty:
-        said = count_says(describe_count(0, dl.params))
-    elif count_text(shown).startswith(REFUSED):
-        said = count_says(NO_COUNT)
-    else:
-        said = no_update
+    said = count_says(fetched(len(df), dl, params)) if n_clicks else no_update
     return df.to_dict('records'), table_columns(df), said
 
 @callback(

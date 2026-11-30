@@ -185,7 +185,7 @@ def test_opening_the_page_fetches_the_default_query(monkeypatch):
 
     monkeypatch.setattr(dashboard, 'DataLoader', Loader)
     rows, columns, _count = dashboard.update_data_table(
-        0, None, '2026-10-26', '2026-11-26', [2.5, 10], [0, 3000], [-10, 800], [-90, 90], [-180, 180],
+        0, '2026-10-26', '2026-11-26', [2.5, 10], [0, 3000], [-10, 800], [-90, 90], [-180, 180],
         None, None, None, None, None, [0, 12], None, None, None, None, 'time', None)
     assert asked.get('queried') and len(rows) == 1
     assert asked['params'].minmagnitude == 2.5
