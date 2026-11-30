@@ -172,12 +172,49 @@ def export_spec(rows: list[dict], controls: dict | None = None, plot_width: dict
     return spec
 
 
+# The saved spec is laid out to be read: two spaces a level, and whatever fits
+# in WIDTH columns, counting its indent and key, on one line. A list of records,
+# each holding plain values, keeps one record a line: the inline rows are such a
+# list, so a month of quakes is a few thousand lines, where field by field it
+# would be tens of thousands, and on one line it was a megabyte long.
+WIDTH = 100
+
+
+def _json(value) -> str:
+    return json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(', ', ': '))
+
+
+def _record(value) -> bool:
+    return isinstance(value, dict) and not any(isinstance(v, (dict, list)) for v in value.values())
+
+
+def _laid_out(value, level: int = 0, lead: int = 0) -> str:
+    """`value` as JSON at `level` levels in, `lead` columns after its indent."""
+    inline = _json(value)
+    if not isinstance(value, (dict, list)) or not value or 2 * level + lead + len(inline) <= WIDTH:
+        return inline
+    indent, inner = '  ' * level, '  ' * (level + 1)
+    if isinstance(value, dict):
+        members = []
+        for key, item in value.items():
+            name = f'{_json(key)}: '
+            members.append(inner + name + _laid_out(item, level + 1, len(name)))
+        return '{\n' + ',\n'.join(members) + f'\n{indent}}}'
+    if all(_record(item) for item in value):
+        members = [inner + _json(item) for item in value]
+    else:
+        members = [inner + _laid_out(item, level + 1) for item in value]
+    return '[\n' + ',\n'.join(members) + f'\n{indent}]'
+
+
 def _script_json(value) -> str:
-    """`value` as JSON that is safe inside a <script>: no "</script>" or "<!--"
-    can be spelled in it, nor a line break JavaScript would end a line at."""
-    text = json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(',', ':'))
+    """`value` as JSON that is safe inside a <script>, and laid out to be read:
+    no "</script>" or "<!--" can be spelled in it, nor a line break JavaScript
+    would end a line at. Those characters only ever stand inside strings, so
+    escaping them leaves the layout as it was."""
+    text = _laid_out(value)
     for char, escaped in (('<', '\\u003c'), ('>', '\\u003e'), ('&', '\\u0026'),
-                          (' ', '\\u2028'), (' ', '\\u2029')):
+                          ('\u2028', '\\u2028'), ('\u2029', '\\u2029')):
         text = text.replace(char, escaped)
     return text
 

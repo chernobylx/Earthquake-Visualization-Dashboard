@@ -327,6 +327,38 @@ def test_the_page_draws_the_spec_it_was_given():
     assert '<meta charset="utf-8">' in page
 
 
+def test_the_saved_spec_is_laid_out_to_be_read():
+    """Jonathan asked for it: the spec was written on one line, about a
+    megabyte long for a month of quakes. It is indented two spaces a level;
+    whatever fits in 100 columns stays on one line; and each quake, a record
+    of plain values, keeps one line of its own, so a month of them is a few
+    thousand lines rather than tens of thousands.
+    """
+    spec = export_spec(ROWS)
+    page = export_html(spec, 'Earthquakes')
+    assert embedded(page) == spec
+    text = page[page.index('const spec = ') + len('const spec = '):page.index(';\nvegaEmbed(')]
+    lines = text.split('\n')
+    assert lines[0] == '{' and lines[-1] == '}'
+    # Two spaces a level, and nothing indented by anything else.
+    assert all(re.match(r'(  )*[^ ]', line) for line in lines)
+    assert '\n  "datasets": {' in text and '\n    "eq": [' in text
+    # One quake a line, in order, each as it is.
+    first = lines.index('    "eq": [') + 1
+    rows = spec['datasets']['eq']
+    for line, row in zip(lines[first:first + len(rows)], rows, strict=True):
+        assert line.startswith('      {') and json.loads(line.strip().rstrip(',')) == row
+    assert lines[first + len(rows)] == '    ]'
+    # Something short stays on one line.
+    translate = spec['config']['projection']['translate']
+    assert f'"translate": [{translate[0]}, {translate[1]}]' in text
+    # And a line runs past 100 columns only to hold a record or one long value.
+    for line in lines:
+        if len(line) > 100:
+            body = line.strip().rstrip(',')
+            assert body.startswith('{') or body.count('": ') <= 1, line[:120]
+
+
 def test_no_text_in_the_rows_can_end_the_script():
     """A place name is free text. Written into a script as it stands, a
     "</script>" in one would end the script there, and the rest of the page
