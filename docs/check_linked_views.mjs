@@ -1247,6 +1247,74 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
   if (view.signal('zoom') !== 800) fail(`a zoom slider at 3 gives a zoom of ${view.signal('zoom')}, not 800`);
 }
 
+{ // Log X on a histogram (Jonathan, 2026-11-30): bins of equal width in
+  // sign(v) * log(1 + |v|), each an equal ratio of values; the same quakes in
+  // them; time ignores the box; a brush drawn before a toggle holds the quakes
+  // its labels name after it; and each end of the range is labelled, with no
+  // round value's label crowding it.
+  const L = v => (v < 0 ? -1 : 1) * Math.log(1 + Math.abs(v)), U = t => (t < 0 ? -1 : 1) * (Math.exp(Math.abs(t)) - 1);
+  const view = await open(compiled, { ...FLAT, HIST2: 'depth', hist2_bins: 12, HIST3: 'felt', hist3_bins: 10 });
+  const rows = spec.datasets.eq;
+  const binsOf = name => JSON.stringify(items(view, name).map(i => `${i.datum.bin_start}:${i.datum.__count}`).sort());
+  const expected = (variable, bins, logged) => {
+    const f = logged ? L : (v => v), vals = rows.map(r => r[variable]).filter(v => v != null);
+    const lo = f(Math.min(...vals)), reach = (f(Math.max(...vals)) - lo) || 1, counts = new Map();
+    for (const v of vals) { const b = Math.min(Math.floor((f(v) - lo) / reach * bins), bins - 1) / bins; counts.set(b, (counts.get(b) || 0) + 1); }
+    return JSON.stringify([...counts].map(([b, k]) => `${b}:${k}`).sort());
+  };
+  const labelled = name => {
+    const out = [];
+    walk(view.scenegraph().root, n => {
+      if (n.marktype === 'group' && n.name === `${name}_group`) walk(n, a => {
+        if (a.role === 'axis') for (const axis of a.items) if (axis.orient === 'bottom') walk(axis, m => {
+          if (m.role === 'axis-label') for (const i of m.items) if (i.opacity !== 0 && i.text !== '') out.push({ x: i.x, text: String(i.text) });
+        });
+      });
+    });
+    return out.sort((a, b) => a.x - b.x);
+  };
+  const as = x => Math.abs(x) >= 100 ? Math.round(x) : Math.abs(x) >= 10 ? Math.round(x * 10) / 10 : Math.round(x * 100) / 100;
+  const report = [];
+  for (const [n, variable, bins] of [[2, 'depth', 12], [3, 'felt', 10]]) {
+    const name = `hist${n}_all`;
+    await set(view, { [`HIST${n}_X_LOG`]: false });
+    const total = rowsIn(view, name);
+    if (binsOf(name) !== expected(variable, bins, false)) fail(`histogram ${n} by ${variable}, unlogged, is not binned evenly in the values`);
+    await set(view, { [`HIST${n}_X_LOG`]: true });
+    if (rowsIn(view, name) !== total) fail(`with Log X, histogram ${n} counts ${rowsIn(view, name)} quakes, not ${total}`);
+    if (binsOf(name) !== expected(variable, bins, true)) fail(`with Log X, histogram ${n} by ${variable} is not binned evenly in its logarithm`);
+    const widths = items(view, name).map(i => i.width);
+    if (Math.max(...widths) - Math.min(...widths) > 0.01) fail(`with Log X, histogram ${n}'s bars are ${Math.min(...widths).toFixed(2)} to ${Math.max(...widths).toFixed(2)} px wide`);
+    const vals = rows.map(r => r[variable]).filter(v => v != null);
+    // d3 writes a minus as U+2212.
+    const labels = labelled(`hist${n}_view`), read = labels.map(l => +l.text.replace(/,/g, '').replace('\u2212', '-'));
+    if (view.signal(`hist${n}Round`) !== true) fail(`histogram ${n} by ${variable} has fewer than three round values in its range`);
+    if (read[0] !== as(Math.min(...vals)) || read.at(-1) !== as(Math.max(...vals)))
+      fail(`with Log X, histogram ${n} by ${variable} (${Math.min(...vals)} to ${Math.max(...vals)}) is labelled ${labels.map(l => l.text).join(' ')}, not from end to end`);
+    const gaps = labels.slice(1).map((l, k) => l.x - labels[k].x);
+    if (labels.length < 4 || gaps[0] < 40 || gaps.at(-1) < 40) fail(`with Log X, histogram ${n}'s end labels stand ${gaps[0]?.toFixed(1)} and ${gaps.at(-1)?.toFixed(1)} px from the next: ${labels.map(l => l.text).join(' ')}`);
+    report.push(`${variable} ${labels.map(l => l.text).join(' ')}`);
+  }
+  // Time has no logarithm worth drawing: its box does nothing.
+  await set(view, { HIST1: 'time', HIST1_X_LOG: false });
+  const plain = binsOf('hist1_all'), plainLabels = labelled('hist1_view').map(l => l.text).join(' ');
+  await set(view, { HIST1_X_LOG: true });
+  if (binsOf('hist1_all') !== plain || labelled('hist1_view').map(l => l.text).join(' ') !== plainLabels) fail('with Log X, a time histogram is not drawn as without it');
+  await set(view, { HIST1_X_LOG: false });
+  // A brush across the middle half of depth, drawn on a plain axis and left
+  // standing as the box is ticked: it stays where it is on the axis, and holds
+  // the quakes between the values the log axis has there.
+  await set(view, { HIST2_X_LOG: false });
+  setBrush(view, 'BRUSH_HIST2', 'hist2_brush', 'hist2_norm', 0.25, 0.75);
+  await view.runAsync();
+  await set(view, { HIST2_X_LOG: true });
+  const [lo2, reach2] = [view.signal('hist2Lo'), view.signal('hist2Reach')];
+  const [a, b] = [U(lo2 + 0.25 * reach2), U(lo2 + 0.75 * reach2)];
+  const inside = rows.filter(r => r.depth != null && r.time != null && r.depth >= a && r.depth <= b).length;
+  if (rowsIn(view, 'hist1_filtered') !== inside) fail(`a brush over the middle half of log depth (${a.toFixed(2)} to ${b.toFixed(2)}) holds ${rowsIn(view, 'hist1_filtered')} quakes in the time histogram, not ${inside}`);
+  say(`log x: bins even in log(1 + |v|), as wide and holding as many; time ignores the box; a standing brush holds ${inside} quakes from ${a.toFixed(1)} to ${b.toFixed(1)} km; labels ${report.join(' | ')}`);
+}
+
 { // A time brush colours exactly the quakes inside it.
   const view = await open(compiled, FLAT);
   const [t0, t1] = view.signal('hist1Extent').map(d => +d);

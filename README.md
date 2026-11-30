@@ -28,8 +28,8 @@ others.
 - **A chart that redraws as you move its controls** — fifteen projections with zoom,
   spin, tilt and roll; the variable behind each point's size, colour, opacity, shape and
   fill; the
-  variable and bin count of each histogram, and whether each one's counts run on a
-  log scale; the heatmap's two axes and whether each is logarithmic, its grid, and the
+  variable and bin count of each histogram, and whether each one's values and counts run
+  on log scales; the heatmap's two axes and whether each is logarithmic, its grid, and the
   variable and statistic that colour a cell; the
   colour scale, and the colours of the canvas, water, land, borders and graticule (the water's
   and the land's each by a hue, a saturation and a lightness slider). These are the
@@ -150,8 +150,13 @@ point outside a brush turns grey, and the **Filtered opacity** slider, under the
 sets how much of its opacity it keeps: 0.15 until you move it, none at 0, so the points
 outside vanish, and all of it at 1. Points outside a brush are drawn under those inside
 it, so a grey point never covers one the brushes kept. The points' size, colour,
-shape and opacity legends are stacked beside the map. A histogram's brush keeps its place when you change its
-variable or its bin count. Each histogram opens with the number of bins the
+shape and opacity legends are stacked beside the map. Beside each histogram, a "Log X" box
+bins its variable in sign(v) × log(1 + |v|), as a log heatmap axis does, so every bar
+covers the same ratio of values and is as wide as the next; its axis takes the heatmap's
+round ticks and labels both ends. A "Log counts" box puts the bars' heights on a log
+scale. Log counts opens ticked and Log X unticked, and a time histogram ignores Log X.
+A histogram's brush keeps its place when you change its
+variable, its bin count or its Log X box. Each histogram opens with the number of bins the
 [Freedman–Diaconis rule](https://en.wikipedia.org/wiki/Freedman%E2%80%93Diaconis_rule)
 gives its variable, 100 at most: bins twice the interquartile range over the cube root
 of the count wide. A new query or a table filter sets them again, except on a slider

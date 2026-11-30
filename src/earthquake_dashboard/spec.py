@@ -66,6 +66,18 @@ BOUND_PARAMS: tuple[str, ...] = tuple(
 HISTOGRAMS: tuple[tuple[str, str, str], ...] = tuple(
     (f'HIST{n}', f'hist{n}_bins', f'hist{n}_rule') for n in (1, 2, 3))
 
+# Each histogram's Log X box, beside HISTOGRAMS rather than in it: export.py
+# reads HISTOGRAMS three to an entry. Ticked, a histogram bins its variable in
+# sign(v) * log(1 + |v|), and the rule counts bins over those; time ignores it.
+HIST_LOGS: tuple[str, ...] = tuple(f'HIST{n}_X_LOG' for n in (1, 2, 3))
+
+
+def _logged(value):
+    """`value` as a log axis bins it: sign(v) * log(1 + |v|)."""
+    if value is None or isinstance(value, bool) or not isinstance(value, (int, float)) or math.isnan(value):
+        return value
+    return math.copysign(math.log1p(abs(value)), value)
+
 # What the page asks the chart to report: the controls, what the rule set each
 # histogram's bins to, and the width the plots were drawn at, which it compares
 # with the drawn chart to fit the next one.
@@ -221,9 +233,12 @@ def spec_from_rows(rows: list[dict], controls: dict | None = None,
             opens[name] = copy.deepcopy(value)
     params = {param['name']: param for param in spec['params']}
     params['PLOT_WIDTH']['value'] = left + heat
-    for picker, slider, rule in HISTOGRAMS:
+    for (picker, slider, rule), logs in zip(HISTOGRAMS, HIST_LOGS, strict=True):
         variable, bind = opens[picker], params[slider]['bind']
-        bins = freedman_diaconis_bins((row.get(variable) for row in rows), bind['min'], bind['max'])
+        values = (row.get(variable) for row in rows)
+        if opens.get(logs) and variable != 'time':
+            values = (_logged(value) for value in values)
+        bins = freedman_diaconis_bins(values, bind['min'], bind['max'])
         if controls.get(slider) is None or controls.get(slider) == controls.get(rule):
             opens[slider] = bins
         params[rule]['value'] = bins

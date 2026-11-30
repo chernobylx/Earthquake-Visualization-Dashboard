@@ -750,18 +750,26 @@ button.dash-dropdown:hover .dash-dropdown-trigger { border-color: #46395d !impor
    third; if one ever does not fit, it is cut short instead. */
 #heat_controls .vega-bind-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* Each histogram's, directly beside it and as tall: its variable, its bins,
-   and the box that puts its counts on a log scale.
-   The bin slider's track is 100 px: its cell is that, 4 px and a 22 px
-   readout. 336 px in all, which chart_fit.js allows for. */
+/* Each histogram's, directly beside it and as tall: its variable and its
+   bins, each in the middle of two rows, and in a third column the boxes that
+   put its axis and its counts on a log scale, Log X over Log counts, each name
+   beside its box. The bin slider's track is 100 px: its cell is that, 4 px
+   and a 22 px readout; "LOG COUNTS" and its box take 93 px. 356 px in all,
+   which chart_fit.js allows for. */
 .beside-hist {
     left: calc(var(--hist1-left) + var(--hist1-width) + 18px);
-    width: 336px;
+    width: 356px;
     display: grid;
-    grid-template-columns: 110px 126px 76px;
-    gap: 0 12px;
+    grid-template-columns: 110px 126px 96px;
+    grid-template-rows: repeat(2, auto);
+    gap: 4px 12px;
     align-items: center;
+    align-content: center;
 }
+.beside-hist .vega-bind:not(:has(input[type='checkbox'])) { grid-row: 1 / span 2; }
+.beside-hist .vega-bind:has(input[type='checkbox']) { grid-column: 3; }
+.beside-hist .vega-bind:has(input[type='checkbox']) .vega-bind-name { grid-column: auto; white-space: nowrap; }
+.beside-hist .vega-bind:has(input[type='checkbox']) label { cursor: pointer; }
 .beside-hist1 { top: var(--hist1-top); height: var(--hist1-height); }
 .beside-hist2 { top: var(--hist2-top); height: var(--hist2-height); }
 .beside-hist3 { top: var(--hist3-top); height: var(--hist3-height); }

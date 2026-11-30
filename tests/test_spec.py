@@ -217,8 +217,10 @@ def test_what_every_view_reads_is_worked_out_once():
     """
     spec = load_template()
     assert spec['data'] == {'name': 'eq'}
+    # On a log axis the logged value; see the log x test.
     assert spec['transform'] == [
-        {'calculate': f'isValid(datum[HIST{n}]) ? (datum[HIST{n}] - hist{n}Extent[0]) / hist{n}Span : NaN',
+        {'calculate': f'isValid(datum[HIST{n}]) ? ((hist{n}Log ? {symlog(f"datum[HIST{n}]")} : datum[HIST{n}]) '
+                      f'- hist{n}Lo) / hist{n}Reach : NaN',
          'as': f'hist{n}_norm'} for n in (1, 2, 3)]
     quakes = ['map_points', 'heat_all', 'heat_filtered',
               *(f'hist{n}_{part}' for n in (1, 2, 3) for part in ('brush', 'all', 'filtered'))]
@@ -249,6 +251,7 @@ CONSTANTS = {
     'LEGEND_FORMAT': ',.5~r',              # a colour legend's middle and top, when it adds them
     'LEGEND_MID_SLACK': 0.1,               # of the bar: how far from its middle the middle label may stand
     'DAY_MS': 86400000,                    # ms: a day, which a time's middle label is rounded to
+    'LABEL_GAP_X': 40,                     # px: the nearest a round tick's label stands to an end's, across
 }
 
 
@@ -294,7 +297,7 @@ def test_a_built_spec_opens_its_controls_through_the_same_table():
     opens = constants_of(spec)['DEFAULTS']
     assert (opens['PROJECTION'], opens['SIZE_EXP_OFF'], opens['COLOR_MIN']) == ('mercator', True, 0)
     bound = [param for param in spec['params'] if 'bind' in param]
-    assert len(bound) == len(opens) == 51
+    assert len(bound) == len(opens) == 54
     for param in bound:
         assert param['expr'] == f"DEFAULTS.{param['name']}", param['name']
         assert param['value'] == opens[param['name']], param['name']
@@ -1315,15 +1318,16 @@ def test_three_histograms_each_pick_a_variable_and_a_bin_count():
         assert brush == {'name': f'BRUSH_HIST{n}', 'select': {
             'type': 'interval', 'encodings': ['x'], 'fields': [f'hist{n}_norm']}}
         # A fixed domain: switching the variable or the bins cannot move the brush.
+        # Clamped, so a round tick past an end is drawn at it; see the log x test.
         assert encoding_of(spec, f'hist{n}_brush')['x']['scale'] == {
-            'domain': [0, 1], 'nice': False}
+            'domain': [0, 1], 'nice': False, 'clamp': True}
         # Grey, which is what the config makes a bar that no layer colours.
         assert 'color' not in encoding_of(spec, f'hist{n}_all')
         # The grey bars share the brush's axis, so their scale is fixed too.
-        assert encoding_of(spec, f'hist{n}_all')['x']['scale'] == {'domain': [0, 1], 'nice': False}
+        assert encoding_of(spec, f'hist{n}_all')['x']['scale'] == {'domain': [0, 1], 'nice': False, 'clamp': True}
         coloured = encoding_of(spec, f'hist{n}_filtered')
         assert coloured['color']['field'] == 'color_value'
-        assert coloured['x']['scale'] == {'domain': [0, 1], 'nice': False}
+        assert coloured['x']['scale'] == {'domain': [0, 1], 'nice': False, 'clamp': True}
         # A time axis is labelled with dates, any other with numbers.
         for part in ('brush', 'all', 'filtered'):
             axis = encoding_of(spec, f'hist{n}_{part}')['x']['axis']
@@ -1627,6 +1631,107 @@ def unlog(t: str) -> str:
     return f'({t} < 0 ? -1 : 1) * (exp(abs({t})) - 1)'
 
 
+def label_number(x: str) -> str:
+    """How a log axis writes the value x: whole from 100, to a tenth from 10,
+    to a hundredth below."""
+    return f"format({x}, abs({x}) >= 100 ? ',.0f' : abs({x}) >= 10 ? '.1~f' : '.2~f')"
+
+
+def test_each_histogram_has_a_log_x_box_that_bins_in_the_logarithm():
+    """Jonathan chose log-spaced bins: with Log X ticked a histogram bins its
+    variable evenly in sign(v) * log(1 + |v|), as the heatmap's log axes do, so
+    each bar covers an equal ratio of values and every bar is as wide. It still
+    bins a field running from 0 to 1, so its brush, and the other views' tests
+    of it, are as they were; unticked, that field is exactly what it was, the
+    extent's start and span being Lo and Reach then. Time ignores the box.
+
+    The axis stays 0 to 1, so the round values a log axis is labelled at are
+    written out where they fall on it, each LOG_TICKS value less Lo, over
+    Reach. The scale clamps those beyond an end to it, and the first beyond
+    each end is labelled with the end of the range itself, so the end of the
+    range is always shown; a round value within LABEL_GAP_X of an end is left
+    unlabelled. With fewer than three round values in the range, six evenly
+    spaced ticks from end to end, as the heatmap's.
+    """
+    spec = load_template()
+    params = params_of(spec)
+    order = [p['name'] for p in spec['params']]
+    count = len(constants_of(spec)['LOG_TICKS'])
+    for n in (1, 2, 3):
+        p, var, ext = f'hist{n}', f'HIST{n}', f'hist{n}Extent'
+        log, lo, reach = f'{p}Log', f'{p}Lo', f'{p}Reach'
+        box = params[f'HIST{n}_X_LOG']
+        assert box['value'] is False
+        assert box['bind'] == {'input': 'checkbox', 'name': 'Log X', 'element': f'#hist{n}_controls'}
+        assert params[log]['expr'] == f"HIST{n}_X_LOG && {var} !== 'time'"
+        assert params[lo]['expr'] == f"{log} ? {symlog(ext + '[0]')} : {ext}[0]"
+        assert params[reach]['expr'] == f"(({log} ? {symlog(ext + '[1]')} : {ext}[1]) - {lo}) || 1"
+        norm = next(t for t in spec['transform'] if t.get('as') == f'{p}_norm')
+        assert norm['calculate'] == (
+            f"isValid(datum[{var}]) ? (({log} ? {symlog(f'datum[{var}]')} : datum[{var}]) - {lo}) / {reach} : NaN")
+        # The round values in the range, counted as the heatmap counts them.
+        for end, at in (('Low', 0), ('High', 1)):
+            size, decade, lead = (f'{p}{end}{part}' for part in ('Abs', 'Decade', 'Lead'))
+            assert params[size]['expr'] == f'abs({ext}[{at}])'
+            assert params[decade]['expr'] == f'floor(log({size}) / LN10 + EPS)'
+            assert params[lead]['expr'] == f'{size} / pow(10, {decade})'
+            assert params[f'{p}{end}Rank']['expr'] == (
+                f'{size} < 1 ? 0 : 3 * {decade} + ({lead} >= 5 ? 3 : {lead} >= 2 ? 2 : 1)')
+            assert params[f'{p}{end}IsRound']['expr'] == (
+                f'{size} >= 1 && ({lead} === 1 || {lead} === 2 || {lead} === 5)')
+        low, high, rounds = f'{p}LowRank', f'{p}HighRank', f'{p}RoundCount'
+        assert params[rounds]['expr'] == (
+            f"{ext}[0] > 0 ? {high} - {low} + ({p}LowIsRound ? 1 : 0) : "
+            f"{ext}[1] < 0 ? {low} - {high} + ({p}HighIsRound ? 1 : 0) : {low} + {high} + 1")
+        assert params[f'{p}Round']['expr'] == f'{log} && {rounds} >= 3'
+        ticks = f'{p}LogTicks'
+        assert params[ticks]['expr'] == '[' + ', '.join(
+            f'(LOG_TICKS[{i}] - {lo}) / {reach}' for i in range(count)) + ']'
+        assert params[f'{p}Ticks']['expr'].startswith(
+            f"{var} === 'time' ? sequence(0, 1 + EPS, 0.2) : {p}Round ? {ticks} : "
+            f"{log} ? sequence(0, 1 + EPS, 0.2) : sequence(")
+        # Each reads only those above it.
+        chain = [ext, f'{p}Span', log, lo, reach,
+                 *[f'{p}{end}{part}' for end in ('Low', 'High')
+                   for part in ('Abs', 'Decade', 'Lead', 'Rank', 'IsRound')],
+                 rounds, f'{p}Round', ticks, f'{p}Ticks']
+        assert sorted(chain, key=order.index) == chain
+        # The label and the tick of each value on the axis.
+        here, right, left = (f"scale('{p}_view_x', {v})" for v in ('datum.value', 1, 0))
+        pred = f'{ticks}[indexof({ticks}, datum.value) - 1]'
+        succ = f'{ticks}[indexof({ticks}, datum.value) + 1]'
+        crowded = f'(abs({here} - {right}) < LABEL_GAP_X || abs({here} - {left}) < LABEL_GAP_X)'
+        inner = 'abs(datum.value - 1) > EPS && abs(datum.value) > EPS'
+        logged = (
+            f"datum.value > 1 + EPS ? ({p}Round && {pred} < 1 - EPS ? {label_number(ext + '[1]')} : '') : "
+            f"datum.value < -EPS ? ({p}Round && {succ} > EPS ? {label_number(ext + '[0]')} : '') : "
+            f"{p}Round && {inner} && {crowded} ? '' : "
+            f"{label_number(unlog(f'{lo} + datum.value * {reach}'))}")
+        shown = (f'!{p}Round || (datum.value > 1 + EPS ? {pred} < 1 - EPS : '
+                 f'datum.value < -EPS ? {succ} > EPS : !({inner} && {crowded}))')
+        for part in ('brush', 'all', 'filtered'):
+            axis = encoding_of(spec, f'{p}_{part}')['x']['axis']
+            label = axis['labelExpr']
+            assert label.startswith(f"{var} === 'time' ? utcFormat(") and f' : {log} ? ({logged}) : format(' in label
+            hidden = {'condition': {'test': shown, 'value': 1}, 'value': 0}
+            assert axis['tickOpacity'] == axis['gridOpacity'] == hidden, f'{p}_{part}'
+
+
+def test_with_log_x_the_rule_counts_bins_in_the_logarithm():
+    """The Freedman-Diaconis rule over the logged values, whose count is the
+    same in any logarithm's base; time ignores the box."""
+    frame = spread_frame()
+    rows = records(frame)
+    depths = [row['depth'] for row in rows if row.get('depth') is not None]
+    logged = [math.copysign(math.log1p(abs(v)), v) for v in depths]
+    params = params_of(build_spec(frame, controls={'HIST2': 'depth', 'HIST2_X_LOG': True}))
+    assert params['hist2_rule']['value'] == freedman_diaconis_bins(logged) == params['hist2_bins']['value']
+    plain = params_of(build_spec(frame, controls={'HIST2': 'depth'}))
+    assert plain['hist2_rule']['value'] == freedman_diaconis_bins(depths)
+    timed = params_of(build_spec(frame, controls={'HIST1': 'time', 'HIST1_X_LOG': True}))
+    assert timed['hist1_rule']['value'] == params_of(build_spec(frame, controls={'HIST1': 'time'}))['hist1_rule']['value']
+
+
 def test_a_box_puts_each_heatmap_axis_on_a_log_scale():
     """Bins of equal width in sign(v) * log(1 + |v|): most of these variables
     have zeros, and depth is handed over negative, so a plain logarithm would
@@ -1888,9 +1993,9 @@ def test_a_heatmap_cell_says_what_it_holds():
 CONTAINERS = {
     '#map_controls': ['PROJECTION', 'zoom_log', 'rotate0_deg', 'rotate0_min',
                       'rotate1_deg', 'rotate1_min', 'rotate2_deg'],
-    '#hist1_controls': ['HIST1', 'hist1_bins', 'HIST1_COUNTS_LOG'],
-    '#hist2_controls': ['HIST2', 'hist2_bins', 'HIST2_COUNTS_LOG'],
-    '#hist3_controls': ['HIST3', 'hist3_bins', 'HIST3_COUNTS_LOG'],
+    '#hist1_controls': ['HIST1', 'hist1_bins', 'HIST1_X_LOG', 'HIST1_COUNTS_LOG'],
+    '#hist2_controls': ['HIST2', 'hist2_bins', 'HIST2_X_LOG', 'HIST2_COUNTS_LOG'],
+    '#hist3_controls': ['HIST3', 'hist3_bins', 'HIST3_X_LOG', 'HIST3_COUNTS_LOG'],
     '#heat_controls': ['HEAT_X', 'heat_x_bins', 'HEAT_Y', 'heat_y_bins', 'HEAT_COLOR', 'CELL_METRIC',
                        'HEAT_X_LOG', 'HEAT_Y_LOG'],
     '#point_controls': ['SIZE_VAR', 'SIZE_EXP_LOG', 'SIZE_EXP_OFF', 'SIZE_MIN',
