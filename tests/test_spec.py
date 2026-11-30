@@ -274,7 +274,7 @@ def test_every_control_opens_on_a_value_named_in_the_config():
     # Nothing else reads the table: an entry is where a control starts, not a
     # constant an expression can lean on.
     assert json.dumps(spec).count('DEFAULTS.') == len(bound)
-    assert opens['PROJECTION'] == 'orthographic'
+    assert opens['PROJECTION'] == 'naturalEarth1'
     assert all(type(value) in (str, int, float, bool) for value in opens.values())
 
 
@@ -305,7 +305,7 @@ def test_a_built_spec_opens_its_controls_through_the_same_table():
         assert by_name[slider]['value'] == by_name[rule]['value'] == opens[slider]
     # And the template it was built from is not the one that changed.
     template = load_template()
-    assert constants_of(template)['DEFAULTS']['PROJECTION'] == 'orthographic'
+    assert constants_of(template)['DEFAULTS']['PROJECTION'] == 'naturalEarth1'
     assert not any('value' in param for param in template['params'] if 'bind' in param)
 
 
@@ -433,6 +433,9 @@ def spread_frame(n: int = 64) -> pd.DataFrame:
 
 HIST_BINS = ('hist1_bins', 'hist2_bins', 'hist3_bins')
 HIST_RULES = ('hist1_rule', 'hist2_rule', 'hist3_rule')
+# Three variables these tests' rows give a count of 4 or 5 each, named here
+# rather than left to the chart's defaults.
+SHOWN = {'HIST1': 'time', 'HIST2': 'mag', 'HIST3': 'depth'}
 
 
 def test_a_chart_opens_with_the_rule_s_bins():
@@ -442,13 +445,13 @@ def test_a_chart_opens_with_the_rule_s_bins():
     template = params_of(load_template())
     for rule in HIST_RULES:
         assert 'bind' not in template[rule]
-    params = params_of(build_spec(spread_frame()))
+    params = params_of(build_spec(spread_frame(), controls=SHOWN))
     for bins, rule in zip(HIST_BINS, HIST_RULES, strict=True):
         assert params[bins]['value'] == 4, bins
         assert type(params[bins]['value']) is int
         assert params[rule]['value'] == 4, rule
     # By the variable each shows. Most of these have a `sig` of 0: Sturges, 7.
-    params = params_of(build_spec(spread_frame(), controls={'HIST2': 'sig'}))
+    params = params_of(build_spec(spread_frame(), controls={**SHOWN, 'HIST2': 'sig'}))
     assert [params[b]['value'] for b in HIST_BINS] == [4, 7, 4]
     assert [params[r]['value'] for r in HIST_RULES] == [4, 7, 4]
 
@@ -459,7 +462,7 @@ def test_the_rule_gives_way_to_a_slider_that_was_moved():
     rule's count for those rows. Once they differ the slider is the user's,
     and it is carried over like any other control.
     """
-    untouched = {'hist1_bins': 4, 'hist1_rule': 4, 'hist2_bins': 4, 'hist2_rule': 4,
+    untouched = {**SHOWN, 'hist1_bins': 4, 'hist1_rule': 4, 'hist2_bins': 4, 'hist2_rule': 4,
                  'hist3_bins': 4, 'hist3_rule': 4}
     params = params_of(build_spec(spread_frame(100), controls=untouched))
     assert [params[b]['value'] for b in HIST_BINS] == [5, 5, 5]
@@ -487,12 +490,48 @@ def test_the_unused_variable_param_is_gone():
     assert '"VAR"' not in text and 'varExtent' not in text
 
 
-def test_the_chart_opens_on_the_orthographic_globe():
+# Where Jonathan set the chart to open, on 2026-11-30: see
+# docs/superpowers/specs/2026-11-30-histogram-log-axes-design.md.
+OPENS_ON = {
+    'PROJECTION': 'naturalEarth1', 'zoom_log': 0.6, 'rotate0_deg': 180,
+    'WATER_H': 230, 'WATER_S': 100, 'WATER_L': 95, 'LAND_H': 200, 'LAND_S': 75, 'LAND_L': 90,
+    'COLOR_SCHEME': 'turbo',
+    'SIZE_VAR': 'mag', 'SIZE_EXP_LOG': 0.7, 'SIZE_MIN': 0.02,
+    'COLOR_VAR': 'sig', 'COLOR_EXP_LOG': 0, 'COLOR_MIN': 0,
+    'OPACITY_VAR': 'mmi', 'OPACITY_EXP_LOG': 0.4, 'OPACITY_MIN': 0.1,
+    'SHAPE_VAR': 'alert', 'FILL_VAR': 'is_sig', 'FILTERED_OPACITY': 0.15,
+    'HIST1': 'time', 'HIST2': 'sig', 'HIST3': 'mmi',
+    'HEAT_X': 'mmi', 'HEAT_X_LOG': True, 'HEAT_Y': 'depth', 'HEAT_Y_LOG': True,
+    'HEAT_COLOR': 'sig', 'CELL_METRIC': 'max', 'HEAT_EXP_LOG': -0.1,
+}
+
+
+def test_the_chart_opens_where_jonathan_set_it():
+    """Each on a value its own control can show: a slider's within its range, a
+    picker's among its options."""
+    spec = load_template()
+    params = params_of(spec)
+    assert {name: params[name]['value'] for name in OPENS_ON} == OPENS_ON
+    for name, value in OPENS_ON.items():
+        bind = params[name]['bind']
+        if bind['input'] == 'range':
+            assert bind['min'] <= value <= bind['max'], name
+        elif bind['input'] == 'select':
+            assert value in bind['options'], name
+
+
+def test_spin_runs_once_round_the_world_from_0_to_360():
+    """Jonathan: "spin e-w: 180, and adjust the slider range so that it goes
+    from 0 to 360". The projection and the horizon filter read the angle only
+    through sines and cosines, so 0 to 360 turns the world as -180 to 180 did;
+    180 opens on the Pacific."""
     params = params_of(load_template())
-    assert params['PROJECTION']['value'] == 'orthographic'
-    assert params['zoom_log']['value'] == 0.6  # 100 * 2 ** 0.6 is a zoom of 152
-    # Facing the Gulf of Guinea, north up: no spin, tilt or roll, to the minute.
-    for angle in ('rotate0_deg', 'rotate0_min', 'rotate1_deg', 'rotate1_min', 'rotate2_deg'):
+    assert params['rotate0_deg']['bind'] == {
+        'input': 'range', 'name': 'Spin E–W', 'min': 0, 'max': 360, 'step': 0.1,
+        'element': '#map_controls'}
+    assert params['rotate0_deg']['value'] == 180
+    # North up, no tilt or roll, and no minutes on any angle.
+    for angle in ('rotate0_min', 'rotate1_deg', 'rotate1_min', 'rotate2_deg'):
         assert params[angle]['value'] == 0, angle
 
 
@@ -808,7 +847,7 @@ def colour_label_expr(prefix, off, shift, time=False):
 
 
 def exact_bar(scale, exponent):
-    """What a colour legend's bar is filled with: 9 stops, evenly spaced up
+    """What a colour legend's bar is filled with: 17 stops, evenly spaced up
     the bar, each the scale's colour for the value that stands there.
 
     Vega fills a bar from the scale's colours at about fifteen round values of
@@ -819,11 +858,13 @@ def exact_bar(scale, exponent):
     scale puts the value v a share (v^e - lo^e) / (hi^e - lo^e) of the way up,
     so the value a share f of the way up is (lo^e + f (hi^e - lo^e))^(1/e).
     Spaced so, the stops are as far from the scale at one contrast as at any
-    other; how far depends on the scheme and the colour floor. 33 stops were
-    within 4 of 255 everywhere; 9 are within 41, on turbo with the floor at 0,
-    and within 12 at the floor the chart opens on (on viridis; 8.5 on turbo,
-    the scheme it opens with). Fewer stops are cheaper: each
-    bar drawn adds its stops to the page until the chart is rebuilt.
+    other; how far depends on the scheme and the colour floor. On turbo from a
+    floor of 0, where the chart opens since 2026-11-30, the colour furthest
+    from the bar is, in its worst channel, 16.6 of 255 off with 9 stops, 8.0
+    with 13, 5.1 with 17 and 3.2 with 25 (7.9, 5.2, 4.1 and 2.0 from the old
+    floor of 0.2). docs/check_layout.mjs allows a mark 10. Fewer stops are
+    cheaper: each bar drawn adds its stops to the page until the chart is
+    rebuilt.
 
     With the box ticked the power is 0, which has no root; every mark is then
     the one colour the scale gives anything, and so is the bar. With nothing in
@@ -831,8 +872,8 @@ def exact_bar(scale, exponent):
     """
     lo, hi = f"pow(domain('{scale}')[0], {exponent})", f"pow(domain('{scale}')[1], {exponent})"
     stops = ', '.join(
-        f"{{offset: {k / 8}, color: scale('{scale}', pow({lo} + {k / 8} * ({hi} - {lo}), 1 / {exponent}))}}"
-        for k in range(9))
+        f"{{offset: {k / 16}, color: scale('{scale}', pow({lo} + {k / 16} * ({hi} - {lo}), 1 / {exponent}))}}"
+        for k in range(17))
     return {'gradient': {'fill': {'value': {'expr': (
         f"!isFinite(domain('{scale}')[0]) ? 'transparent' : "
         f"{exponent}_OFF ? scale('{scale}', domain('{scale}')[0]) : "
@@ -898,8 +939,8 @@ SHAPE_VARS = ['tsunami', 'alert', 'is_sig']
 def test_pickers_choose_what_drives_each_point():
     spec = load_template()
     params = params_of(spec)
-    # Size by magnitude; colour by measured shaking and opacity by reported shaking.
-    for name, default in (('SIZE_VAR', 'mag'), ('COLOR_VAR', 'mmi'), ('OPACITY_VAR', 'cdi')):
+    # Size by magnitude, colour by significance and opacity by measured shaking.
+    for name, default in (('SIZE_VAR', 'mag'), ('COLOR_VAR', 'sig'), ('OPACITY_VAR', 'mmi')):
         assert params[name]['value'] == default
         assert params[name]['bind']['options'] == POINT_VARS
         assert params[name]['bind']['labels'] == POINT_LABELS
@@ -923,17 +964,18 @@ def test_a_contrast_slider_moves_in_powers_of_ten_and_a_box_turns_it_off():
     the top of the range apart, which is where the big quakes are.
 
     The slider holds the exponent's logarithm, from -1 to 1, so the contrast
-    runs from a tenth to ten with as much of the track below 1 as above it. It
-    opens at 0, a contrast of 1, in the middle. No power of ten is zero, so a box under
+    runs from a tenth to ten with as much of the track below 1 as above it. Size
+    opens at 0.7, colour at 0 and opacity at 0.4. No power of ten is zero, so a box under
     the slider overrides it: ticked, the contrast is 0 and every point is drawn
     alike, wherever the slider stands.
     """
     spec = load_template()
     params = params_of(spec)
     names = [p['name'] for p in spec['params']]
-    for name, label in (('SIZE_EXP', 'Size'), ('COLOR_EXP', 'Colour'), ('OPACITY_EXP', 'Opacity')):
+    for name, label, opens in (('SIZE_EXP', 'Size', 0.7), ('COLOR_EXP', 'Colour', 0),
+                               ('OPACITY_EXP', 'Opacity', 0.4)):
         slider, box = f'{name}_LOG', f'{name}_OFF'
-        assert params[slider]['value'] == 0
+        assert params[slider]['value'] == opens
         assert params[slider]['bind'] == {
             'input': 'range', 'name': f'{label} contrast', 'min': -1, 'max': 1, 'step': 0.1,
             'element': '#point_controls'}
@@ -955,7 +997,7 @@ def test_the_heatmap_has_a_contrast_of_its_own():
     spec = load_template()
     params = params_of(spec)
     names = [p['name'] for p in spec['params']]
-    assert params['HEAT_EXP_LOG']['value'] == 0
+    assert params['HEAT_EXP_LOG']['value'] == -0.1
     assert params['HEAT_EXP_LOG']['bind'] == {
         'input': 'range', 'name': 'Heatmap contrast', 'min': -1, 'max': 1, 'step': 0.1,
         'element': '#heat_contrast_controls'}
@@ -986,8 +1028,8 @@ def test_sliders_set_the_floor_of_size_and_of_opacity():
     spec = load_template()
     params = params_of(spec)
     names = [p['name'] for p in spec['params']]
-    for name, label, above, opens in (('SIZE_MIN', 'Size', 'SIZE_EXP', 0.3),
-                                      ('OPACITY_MIN', 'Opacity', 'OPACITY_EXP', 0.01)):
+    for name, label, above, opens in (('SIZE_MIN', 'Size', 'SIZE_EXP', 0.02),
+                                      ('OPACITY_MIN', 'Opacity', 'OPACITY_EXP', 0.1)):
         assert params[name]['value'] == opens
         assert params[name]['bind'] == {
             'input': 'range', 'name': f'{label} floor', 'min': 0, 'max': 1, 'step': 0.01,
@@ -1007,7 +1049,7 @@ def test_a_slider_sets_how_far_down_its_scheme_the_colour_scale_starts():
     spec = load_template()
     params = params_of(spec)
     names = [p['name'] for p in spec['params']]
-    assert params['COLOR_MIN']['value'] == 0.2
+    assert params['COLOR_MIN']['value'] == 0
     assert params['COLOR_MIN']['bind'] == {
         'input': 'range', 'name': 'Colour floor', 'min': 0, 'max': 1, 'step': 0.01,
         'element': '#point_controls'}
@@ -1058,8 +1100,9 @@ def test_a_picker_chooses_how_much_of_each_point_is_filled():
     """
     spec = load_template()
     params = params_of(spec)
-    # Opens on the score itself, not on the yes-or-no of it.
-    assert params['FILL_VAR']['value'] == 'sig'
+    # Opens on the yes-or-no of the score, Significant: filled where USGS
+    # counts a quake significant, an outline where it does not.
+    assert params['FILL_VAR']['value'] == 'is_sig'
     assert params['FILL_VAR']['bind'] == {
         'input': 'select', 'name': 'Point fill', 'element': '#point_controls',
         'options': ['always', 'none', 'tsunami', 'is_sig', *POINT_VARS],
@@ -1193,7 +1236,7 @@ HIST_VARS = ['time', 'mag', 'depth', 'sig', 'lat', 'lon', 'cdi', 'felt', 'mmi',
 HIST_LABELS = ['Time', 'Magnitude', 'Depth', 'Significance', 'Latitude', 'Longitude',
                'CDI', 'Felt reports', 'MMI', 'Mag sig', 'Pager sig', 'DYFI sig']
 BRUSHES = ['BRUSH_MAP', 'BRUSH_HIST1', 'BRUSH_HIST2', 'BRUSH_HIST3']
-HISTOGRAMS = ((1, 'time', 32), (2, 'mag', 10), (3, 'depth', 10))
+HISTOGRAMS = ((1, 'time', 32), (2, 'sig', 10), (3, 'mmi', 10))
 VISIBLE = 'datum.transformed_lat >= horizonLat'
 
 
@@ -1202,7 +1245,7 @@ def position(transforms, predicate):
 
 
 def test_three_histograms_each_pick_a_variable_and_a_bin_count():
-    """All three are the same view. They open on time, magnitude and depth."""
+    """All three are the same view. They open on time, significance and MMI."""
     spec = load_template()
     params = params_of(spec)
     for n, default, bins in HISTOGRAMS:
@@ -1363,12 +1406,12 @@ def test_points_outside_a_brush_are_drawn_under_those_inside():
 
 def test_the_filtered_opacity_is_a_slider_by_the_points():
     """Jonathan asked for it: how faint a point outside a brush is drawn, from
-    gone at 0 to as opaque as one inside at 1. It opens at a half, the fade
-    the chart always had.
+    gone at 0 to as opaque as one inside at 1. It opened at a half, the fade
+    the chart always had, until Jonathan set it to 0.15.
     """
     spec = load_template()
     params = params_of(spec)
-    assert params['FILTERED_OPACITY']['value'] == 0.5
+    assert params['FILTERED_OPACITY']['value'] == 0.15
     assert params['FILTERED_OPACITY']['bind'] == {
         'input': 'range', 'name': 'Filtered opacity', 'min': 0, 'max': 1, 'step': 0.05,
         'element': '#point_controls'}
@@ -1408,7 +1451,7 @@ def aggregate_of(unit):
 def test_the_heatmap_picks_both_axes_and_their_bins():
     spec = load_template()
     params = params_of(spec)
-    assert (params['HEAT_X']['value'], params['HEAT_Y']['value']) == ('time', 'depth')
+    assert (params['HEAT_X']['value'], params['HEAT_Y']['value']) == ('mmi', 'depth')
     assert params['HEAT_X']['bind']['options'] == params['HEAT_Y']['bind']['options'] == HEAT_VARS
     assert params['HEAT_X']['bind']['labels'] == params['HEAT_Y']['bind']['labels'] == HIST_LABELS
     assert (params['heat_x_bins']['value'], params['heat_y_bins']['value']) == (30, 10)
@@ -1452,7 +1495,7 @@ def test_heatmap_opacity_is_the_count_in_each_cell():
 def test_the_cell_colour_is_the_picked_statistic_of_the_colour_variable():
     spec = load_template()
     metric = params_of(spec)['CELL_METRIC']
-    assert metric['value'] == 'mean'
+    assert metric['value'] == 'max'
     assert metric['bind']['options'] == ['mean', 'max', 'min', 'median']
     unit = layer(spec, 'heat_filtered')
     ops = {a['op']: a for a in aggregate_of(unit)['aggregate'] if a['op'] != 'count'}
@@ -1493,7 +1536,7 @@ def test_a_picker_chooses_what_colours_the_heatmap():
     """
     spec = load_template()
     params = params_of(spec)
-    assert params['HEAT_COLOR']['value'] == 'mmi'   # what the cells opened on, with the points
+    assert params['HEAT_COLOR']['value'] == 'sig'   # what the cells open on, as the points do
     assert params['HEAT_COLOR']['bind'] == {
         'input': 'select', 'name': 'Colour', 'element': '#heat_controls',
         'options': HEAT_VARS, 'labels': HIST_LABELS}
@@ -1554,7 +1597,7 @@ def test_a_box_puts_each_heatmap_axis_on_a_log_scale():
     for axis, upper in (('x', 'X'), ('y', 'Y')):
         var, ext = f'HEAT_{upper}', f'heat{upper}Extent'
         log, lo, reach = f'heat{upper}Log', f'heat{upper}Lo', f'heat{upper}Reach'
-        assert params[f'{var}_LOG']['value'] is False
+        assert params[f'{var}_LOG']['value'] is True
         assert params[f'{var}_LOG']['bind'] == {
             'input': 'checkbox', 'name': f'Log {upper}', 'element': '#heat_controls'}
         assert params[log]['expr'] == f"{var}_LOG && {var} !== 'time'"
@@ -1645,8 +1688,7 @@ def test_colour_inputs_set_the_canvas_and_every_part_of_the_basemap():
 # Where the water's and the land's sliders open: a hue in degrees, then a
 # saturation and a lightness in percent. And the colours their inputs opened on
 # before there were sliders.
-OPENS_AT = {'WATER': (240, 30, 13), 'LAND': (262, 24, 24)}
-WAS = {'WATER': '#17172b', 'LAND': '#3a2f4d'}
+OPENS_AT = {'WATER': (230, 100, 95), 'LAND': (200, 75, 90)}
 
 
 def hex_of(hue, saturation, lightness):
@@ -1659,9 +1701,8 @@ def test_water_and_land_are_each_set_by_a_hue_a_saturation_and_a_lightness():
     """Three sliders where a colour input was, for each of the two: a hue
     from 0 to 360 degrees, and a saturation and a lightness from 0 to 100
     percent. What the basemap is filled with is worked out from the three and
-    has no control of its own. The water opens on the colour its input had,
-    and the land one step of 255 from its own in red and in blue: whole
-    degrees and percents do not reach #3a2f4d.
+    has no control of its own. They open on the colours Jonathan set on
+    2026-11-30; see test_the_map_opens_pale_on_the_dark_canvas.
     """
     spec = load_template()
     params = params_of(spec)
@@ -1680,10 +1721,6 @@ def test_water_and_land_are_each_set_by_a_hue_a_saturation_and_a_lightness():
         # The three sliders, then what they make.
         at = names.index(parts[0])
         assert names[at:at + 4] == [*parts, name]
-        # Whole degrees and percents land within one step of 255 of the old colour.
-        now, was = hex_of(*OPENS_AT[name]), WAS[name]
-        assert all(abs(int(now[i:i + 2], 16) - int(was[i:i + 2], 16)) <= 1 for i in (1, 3, 5)), (now, was)
-    assert hex_of(*OPENS_AT['WATER']) == WAS['WATER']
 
 
 def luminance(colour):
@@ -1695,18 +1732,19 @@ def luminance(colour):
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
 
 
-def test_the_water_is_a_blue_four_times_as_luminous_as_the_canvas():
-    """So the globe stands clear of the background without glaring. The
-    canvas is main's purple-black #16121d darkened; the water sits at pure
-    blue, 240 degrees, where main's colour was 265.
-    """
+def test_the_map_opens_pale_on_the_dark_canvas():
+    """Jonathan's colours of 2026-11-30: a pale blue sea and a paler cyan land
+    on the purple-black canvas, which stays #09070e. Until then the water was a
+    dark blue four times as luminous as the canvas."""
     params = params_of(load_template())
-    assert params['CANVAS']['value'] == '#09070e'
-    water = hex_of(*(params[f'WATER_{part}']['value'] for part in 'HSL'))
-    assert params['WATER_H']['value'] == 240
-    assert luminance(water) / luminance(params['CANVAS']['value']) == pytest.approx(4, abs=0.05)
-    hue = colorsys.rgb_to_hls(*(int(water[i:i + 2], 16) / 255 for i in (1, 3, 5)))[0] * 360
-    assert hue == pytest.approx(240, abs=3)
+    canvas = params['CANVAS']['value']
+    assert canvas == '#09070e'
+    water, land = (hex_of(*(params[f'{area}_{part}']['value'] for part in 'HSL'))
+                   for area in ('WATER', 'LAND'))
+    for colour, hue in ((water, 230), (land, 200)):
+        at = colorsys.rgb_to_hls(*(int(colour[i:i + 2], 16) / 255 for i in (1, 3, 5)))[0] * 360
+        assert at == pytest.approx(hue, abs=3)
+        assert luminance(colour) > 50 * luminance(canvas)
 
 
 def test_axes_follow_the_graticule_and_text_follows_the_borders():

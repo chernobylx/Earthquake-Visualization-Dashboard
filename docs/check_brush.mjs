@@ -18,16 +18,17 @@ const BASE = process.env.BASE || 'http://127.0.0.1:8050';
 
 // What is drawn: each point's centre and whether it is coloured, and how many
 // coloured bars and cells there are. And, in the order the points are drawn,
-// whether each is outside a brush: with the default fill variable a point
-// inside every brush draws its outline at 1, and one outside at the Filtered
-// opacity, a half.
+// whether each is outside a brush. Inside every brush a point draws its fill
+// or its outline at full opacity, whichever the fill picker gives it (filled
+// by Significant, a significant quake's outline is 0 and its fill 1); outside,
+// both are at most the Filtered opacity, which opens at 0.15.
 const READ = `(() => {
   const all = sel => [...document.querySelectorAll('.linked-views svg ' + sel)];
   const box = sel => { const r = document.querySelector('.linked-views svg ' + sel).getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; };
   return JSON.stringify({
     points: all('.map_points_marks path').map(p => { const r = p.getBoundingClientRect();
       return { x: r.x + r.width / 2, y: r.y + r.height / 2, lit: p.getAttribute('fill') !== 'grey' || p.getAttribute('stroke') !== 'grey' }; }),
-    out: all('.map_points_marks path').map(p => parseFloat(p.getAttribute('stroke-opacity') ?? '1') < 0.99),
+    out: all('.map_points_marks path').map(p => Math.max(...['fill-opacity', 'stroke-opacity'].map(a => parseFloat(p.getAttribute(a) ?? '1'))) < 0.99),
     cells: all('.heat_filtered_marks path').length,
     bars: [1, 2, 3].map(n => all('.hist' + n + '_filtered_marks path').length),
     map: box('.map_view_group > g > path.background'), hist: box('.hist1_view_group > g > path.background'),

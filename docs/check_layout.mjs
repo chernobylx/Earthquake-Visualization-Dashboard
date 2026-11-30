@@ -345,6 +345,7 @@ try {
       const cells = () => page.evalJs(`[...document.querySelectorAll('.linked-views svg .heat_filtered_marks path')].map(p => p.getAttribute('fill')).join('|')`);
       const still = async what => { const after = JSON.parse(await page.evalJs(DRAWN)); if (after.plots.join(' ') !== before.plots.join(' ')) fail(`${what} moved a plot: ${before.plots.join(' ')} -> ${after.plots.join(' ')}`); if (after.past > 0) fail(`${what}: "${after.what}" is drawn ${after.past} px outside the chart`); };
       const opened = await cells();
+      const heatOpens = await page.evalJs(`document.querySelector('input[type="range"][name="HEAT_EXP_LOG"]').value`);
       await page.evalJs(slide('HEAT_EXP_LOG', 1));
       await sleep(2000);
       const spread = await cells();
@@ -361,9 +362,9 @@ try {
       if (!(flat === 1 && many > 1)) fail(`with the heatmap's contrast off its cells are in ${flat} colours, and in ${many} with it on`);
       await still('HEAT_EXP_OFF ticked');
       await page.evalJs(tick('HEAT_EXP_OFF'));
-      await page.evalJs(slide('HEAT_EXP_LOG', 0));
+      await page.evalJs(slide('HEAT_EXP_LOG', heatOpens));
       await sleep(2000);
-      if ((await cells()) !== opened) fail('the heatmap contrast back at 0 did not put the cells back');
+      if ((await cells()) !== opened) fail(`the heatmap contrast back at ${heatOpens}, where it opened, did not put the cells back`);
       console.log(`  ${width} px: heatmap contrast: ${new Set(opened.split('|')).size} colours at 10^0, ${new Set(spread.split('|')).size} at 10^1, ${flat} with the box ticked`);
       // Each colour legend's bar holds the colours its marks are drawn in, at a
       // strong contrast too. Vega's own bar did not: by felt reports at -1,
@@ -372,12 +373,14 @@ try {
       // They are told from Vega's own by their places: the template's stand
       // evenly up the bar, Vega's at round numbers, which a strong contrast
       // bunches at one end. A mark may be 10 of 255 from the nearest colour on
-      // its bar: 9 stops are within 8.6 of the scale at the floor and scheme
-      // the chart opens on, worked out from Vega's own turbo every quarter
-      // pixel, so no mark drawn from that scale is further.
+      // its bar: 17 stops are within 5.1 of the scale on turbo from a floor of
+      // 0, where the chart opens, worked out as below from d3's turbo every
+      // two-thousandth of the bar, so no mark drawn from that scale is further.
+      // 9 stops were 16.6 out there; see exact_bar in tests/test_spec.py.
       for (const [whose, group, marks, picker, slider] of [["the heatmap's", 'heat_view_group', 'heat_filtered_marks', 'HEAT_COLOR', 'HEAT_EXP_LOG'],
                                                              ["the points'", 'map_view_group', 'map_points_marks', 'COLOR_VAR', 'COLOR_EXP_LOG']]) {
         const was = await page.evalJs(`document.querySelector('select[name="${picker}"]').value`);
+        const slid = await page.evalJs(`document.querySelector('input[type="range"][name="${slider}"]').value`);
         await page.evalJs(choose(picker, 'felt'));
         await page.evalJs(slide(slider, -1));
         await sleep(2500);
@@ -386,7 +389,7 @@ try {
         else if (!(bar.marks > 1 && bar.astray === 0)) fail(`by felt reports at a slider of -1, ${bar.astray} of ${bar.marks} marks are more than 10 of 255 from every colour on ${whose} bar, the worst ${bar.worst}`);
         else console.log(`  ${width} px: ${whose} bar by felt reports at 10^-1: ${bar.stops} stops, ${bar.marks} marks within ${bar.worst} of 255 of it`);
         await page.evalJs(choose(picker, was));
-        await page.evalJs(slide(slider, 0));
+        await page.evalJs(slide(slider, slid));
         await sleep(2500);
       }
       if ((await cells()) !== opened) fail('the heatmap is not as it opened after its legend was read');
@@ -425,9 +428,14 @@ try {
     }
     // The contrasts, with the floors back where a contrast shows. Each slider
     // to both ends, then its box: ticked, the quakes are drawn alike wherever
-    // the slider stands, its slider is dimmed, and no plot moves.
+    // the slider stands, its slider is dimmed, and no plot moves. Each contrast
+    // starts at 0 and the colour floor at 0.2, where the chart opened until
+    // 2026-11-30: it now opens with the size contrast at 0.7, where three
+    // sizes are drawn, too few to tell a contrast by.
     await page.evalJs(slide('SIZE_MIN', 0.3));
     await page.evalJs(slide('OPACITY_MIN', 0.01));
+    await page.evalJs(slide('COLOR_MIN', 0.2));
+    for (const channel of ['SIZE', 'COLOR', 'OPACITY']) await page.evalJs(slide(`${channel}_EXP_LOG`, 0));
     await sleep(2000);
     const varied = JSON.parse(await page.evalJs(KINDS));
     for (const channel of ['SIZE', 'COLOR', 'OPACITY']) {

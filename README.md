@@ -22,7 +22,7 @@ others.
   object, preview the match count before committing to a download, and browse the raw
   records in a sortable, filterable table.
 - **Cross-filtered views** — the map, three histograms over variables you pick (they
-  open on time, magnitude and depth) and a heatmap share interval selections. Brush the map or any histogram and
+  open on time, significance and MMI) and a heatmap share interval selections. Brush the map or any histogram and
   every other view narrows to match, drawn over grey bars that keep the unfiltered
   totals in view.
 - **A chart that redraws as you move its controls** — fifteen projections with zoom,
@@ -121,26 +121,30 @@ The controls in the **Linked views** card belong to the chart itself and redraw 
 move them. Each group sits by the view it changes: the points' over the map; the
 camera's directly under it, so the map stays in view while they move; the heatmap's
 directly under the heatmap, which is as tall as the map; each histogram's beside that
-histogram; and the colours' in the chart's bottom right corner. Spin and tilt each
+histogram; and the colours' in the chart's bottom right corner. The map opens on the
+naturalEarth1 projection at a zoom of 0.6, spun 180 degrees to centre the Pacific; spin
+runs from 0 to 360. Spin and tilt each
 have a minutes slider under their degrees, for aiming at high zoom; a bin slider always
 sits directly under the selector for its axis, and a contrast slider under each of the
 points' size, colour and opacity pickers. A contrast slider moves in powers of ten: it
-reads from -1 to 1, for a contrast of 0.1 to 10, and opens at 0, a contrast of 1. Under
+reads from -1 to 1, for a contrast of 0.1 to 10. Size opens at 0.7, a contrast of 5;
+colour at 0, a contrast of 1; and opacity at 0.4, a contrast of 2.5. Under
 each is a "No contrast" box that overrides it: ticked, the contrast is 0 and every point
 is drawn alike. Under the size and the opacity contrast is a floor slider, from 0 to 1: how
 opaque the faintest point is, and how large the smallest is as a share of the largest
-point's area. Opacity opens at 0.01 and size at 0.3. Colour has a floor too: the share of
-its scheme left out at the dark end. It opens at 0.2 and goes down to 0, the whole scheme;
+point's area. Opacity opens at 0.1 and size at 0.02. Colour has a floor too: the share of
+its scheme left out at the dark end. It opens at 0, the whole scheme, and goes up to 1;
 the heatmap's cells and the histograms' bars follow it. Size, colour and opacity take any numeric field but latitude and longitude; a
 histogram or a heatmap axis takes time or any numeric field. A point's shape shows
-`tsunami`, `alert` or `is_sig`. The chart opens with size by magnitude, colour by `mmi`
-on the turbo scale, opacity by `cdi`, shape by `alert` and fill by `sig`. The fill picker takes
+`tsunami`, `alert` or `is_sig`. The chart opens with size by magnitude, colour by `sig`
+on the turbo scale, opacity by `mmi`, shape by `alert` and fill by `is_sig`, on a pale map:
+water at a hue of 230, saturation 100 and lightness 95, land at 200, 75 and 90. The fill picker takes
 either kind: by `tsunami` or `is_sig` a point is filled where it is true and an outline
 in the same colour where it is false; by a numeric field every point keeps its outline
 and its fill runs from clear at the field's lowest value to solid at its highest. Two more
 choices read no field: "Always" fills every point and "None" leaves every one an outline. A
 point outside a brush turns grey, and the **Filtered opacity** slider, under the fill picker,
-sets how much of its opacity it keeps: a half until you move it, none at 0, so the points
+sets how much of its opacity it keeps: 0.15 until you move it, none at 0, so the points
 outside vanish, and all of it at 1. Points outside a brush are drawn under those inside
 it, so a grey point never covers one the brushes kept. The points' size, colour,
 shape and opacity legends are stacked beside the map. A histogram's brush keeps its place when you change its
@@ -151,7 +155,8 @@ of the count wide. A new query or a table filter sets them again, except on a sl
 you have moved. The map says how many earthquakes the filtered table holds,
 and a heatmap cell names its ranges, its count and its colour's statistic on hover.
 The heatmap is coloured by a variable of its own, any of the twelve an axis takes,
-with its own legend under the count legend beside it; it opens on `mmi`, shares the
+with its own legend under the count legend beside it; it opens on the maximum `sig` of
+each cell, over MMI across and depth down, both on log axes, and at a contrast of -0.1. It shares the
 points' colour scheme and floor, and no longer follows the points' colour picker. It has a
 contrast slider and a "No contrast" box of its own, in a strip under its other controls.
 A box for each of its axes bins that axis evenly in sign(v) × log(1 + |v|) instead of
@@ -328,13 +333,12 @@ size or opacity variable is drawn at the bottom of that scale.
 bar from the scale's colours at about fifteen round values of the variable and blends
 between them. A contrast slider moved far from 0 bunches those values at one end, and most
 of the bar became one blend that lacked colours the points or the cells were drawn in: up
-to 221 of 255 out in one channel. So each of the two colour legends carries 9 stops of its
+to 221 of 255 out in one channel. So each of the two colour legends carries 17 stops of its
 own, evenly spaced up the bar, each the scale's colour for the value that stands there.
-Spaced so, a bar is as close to its scale at one contrast as at any other: within 12 of 255
-at the colour floor the chart opens on (8.5 on turbo, the scheme it opens with), and within
-41 at worst, on turbo with the floor at 0, where the scheme's dark end bends fastest. At a
-contrast of 1 that is a little coarser than Vega's own bar, which has 11 to 16 stops there
-(6.6 on turbo at the opening floor). 33 stops were within 4 of 255 everywhere, but each bar
+Spaced so, a bar is as close to its scale at one contrast as at any other. The chart opens
+on turbo from a floor of 0, where the scheme's dark end bends fastest; there 17 stops are
+within 5.1 of 255 of the scale in its worst channel, and 9, the count until the chart
+opened there, were 16.6 out (7.9 from the old floor of 0.2). 33 stops were within 3 of 255, but each bar
 drawn adds its stops to the page until the chart is rebuilt, so long sessions at the
 sliders slowed with them. The
 stops ask for the scales by the names Vega-Lite gives them, `color` and `heat_view_fill`;

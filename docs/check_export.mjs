@@ -215,7 +215,7 @@ async function check(page, facts, fail) {
   if (Math.abs(sphere.height - across) > 2 || Math.abs(sphere.width - across) > 2)
     fail(`the globe is ${sphere.width.toFixed(1)} x ${sphere.height.toFixed(1)} px, not ${across.toFixed(1)} across: ${facts.globe.dashboard.toFixed(1)} on the dashboard, grown ${facts.globe.grow.toFixed(4)} times with the map`);
   console.log(`  the orthographic globe ${sphere.width.toFixed(1)} x ${sphere.height.toFixed(1)} px, ${(sphere.height / facts.globe.dashboard).toFixed(3)} times the dashboard's ${facts.globe.dashboard.toFixed(1)}, its centre ${off.map(d => d.toFixed(1)).join(', ')} px from the map's`);
-  await browser.evalJs(`(() => { const r = document.querySelector('#map_controls input[name="rotate0_deg"]'); r.value = '-90'; r.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await browser.evalJs(`(() => { const r = document.querySelector('#map_controls input[name="rotate0_deg"]'); r.value = '270'; r.dispatchEvent(new Event('input', { bubbles: true })); })()`);
   await sleep(1500);
   if ((await land()) === globe) fail('spinning the globe left the map as it was');
   await browser.shoot(page.replace(/\.html$/, '.png'));
