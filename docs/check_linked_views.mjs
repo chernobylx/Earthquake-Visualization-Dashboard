@@ -879,8 +879,9 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
     // reads the quakes' own range, its colour bar filled.
     const far = spec.datasets.eq.map((r, n) => ({ ...r, lon: 150 + (n % 40), lat: (n % 30) - 15 }));
     const away = await open(compile({ ...spec, datasets: { eq: far } }), { PROJECTION: 'orthographic', rotate0_deg: 0, rotate1_deg: 0, rotate2_deg: 0 });
-    const farDrawn = items(away, 'map_points').filter(p => Math.max(p.fillOpacity, p.strokeOpacity) > 0).length;
-    if (items(away, 'map_points').length !== far.length || farDrawn) fail(`of ${far.length} quakes between 150 and 190 east, the map holds ${items(away, 'map_points').length} and draws ${farDrawn} on a globe facing 0`);
+    const [inView, beyond] = [items(away, 'map_points'), items(away, 'map_far')];
+    if (inView.length || beyond.length !== far.length || beyond.some(p => p.opacity !== 0 || p.size !== 0))
+      fail(`of ${far.length} quakes between 150 and 190 east, on a globe facing 0 the map draws ${inView.length} and holds ${beyond.length} unseen`);
     for (const step of [0, 1]) {
       await set(away, { COLOR_EXP_LOG: step });
       for (const legend of pointLegends(away)) {
@@ -1466,9 +1467,13 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
 
 { // The far side of the globe is left out of every coloured view but the map,
   // which keeps it unseen, so the map's scales and legends hold every quake
-  // however the globe turns (Jonathan, 2026-11-30). An unseen quake is drawn
-  // clear and at no size, in the middle of the view, and is no link, tooltip
-  // or pointer.
+  // however the globe turns (Jonathan, 2026-11-30). The map's points are the
+  // quakes in view; under them a layer holds every quake, drawn clear and at
+  // no size in the middle of the view, no link, tooltip or pointer. The map's brush
+  // takes in the points whose marks stand in its box, and is the points' alone:
+  // in one layer, a brush over the middle took in every unseen quake parked
+  // there. Every quake, not the far side alone, so that on a flat map the layer
+  // is not empty, which had Vega warn of an infinite extent on every load.
   const facing = (r, rotate0, rotate1) => {
     const rad = Math.PI / 180;
     const s = Math.sin(r.lat * rad) * Math.sin(-rotate1 * rad) +
@@ -1493,19 +1498,24 @@ console.log(`\nvega-lite ${vl.version}, ${ROWS} rows`);
       hist3_filtered: seen('depth'), heat_filtered: seen('time', 'depth') };
     for (const name of Object.keys(want))
       if (got[name] !== want[name]) fail(`${where}: ${name} holds ${got[name]} quakes, ${want[name]} face the viewer`);
-    const points = items(view, 'map_points');
-    if (points.length !== spec.datasets.eq.length) fail(`${where}: the map holds ${points.length} quakes of ${spec.datasets.eq.length}`);
-    const shown = points.filter(p => Math.max(p.fillOpacity, p.strokeOpacity) > 0);
-    if (shown.length !== seen()) fail(`${where}: the map shows ${shown.length} quakes, ${seen()} face the viewer`);
-    const unseen = points.filter(p => !(Math.max(p.fillOpacity, p.strokeOpacity) > 0));
-    const answers = unseen.filter(p => p.tooltip != null || p.href != null || p.cursor !== 'default' || p.size !== 0);
-    if (answers.length) fail(`${where}: ${answers.length} unseen quakes still answer the mouse, the first with tooltip ${JSON.stringify(answers[0].tooltip)}, href ${answers[0].href}, cursor ${answers[0].cursor}, size ${answers[0].size}`);
+    const shown = items(view, 'map_points'), unseen = items(view, 'map_far');
+    if (unseen.length !== spec.datasets.eq.length) fail(`${where}: the map's unseen layer holds ${unseen.length} quakes of ${spec.datasets.eq.length}`);
+    if (shown.length !== seen() || shown.some(p => facing(p.datum, rotate0, rotate1) < horizon)) fail(`${where}: the map's points are ${shown.length} quakes, ${seen()} face the viewer`);
+    const answers = unseen.filter(p => p.tooltip != null || p.href != null || (p.cursor && p.cursor !== 'default') || p.size !== 0 || p.opacity !== 0);
+    if (answers.length) fail(`${where}: ${answers.length} unseen quakes are drawn or answer the mouse, the first with tooltip ${JSON.stringify(answers[0].tooltip)}, href ${answers[0].href}, cursor ${answers[0].cursor}, size ${answers[0].size}, opacity ${answers[0].opacity}`);
     if (unseen.length && !unseen.every(p => Number.isFinite(p.x) && Number.isFinite(p.y))) fail(`${where}: an unseen quake is drawn at no place`);
     if (shown.some(p => p.tooltip == null || p.cursor !== 'pointer')) fail(`${where}: a quake in view has no tooltip or no pointer`);
+    // The unseen stand in the middle of the view, and a brush there holds
+    // only the points in view.
+    let map; walk(view.scenegraph().root, n => { if (n.marktype === 'group' && n.name === 'map_view_group') map = n.items[0]; });
+    const [cx, cy] = [map.width / 2, map.height / 2];
+    if (unseen.some(p => Math.abs(p.x - cx) > 1 || Math.abs(p.y - cy) > 1)) fail(`${where}: an unseen quake stands away from the middle of the view`);
+    const boxed = shown.filter(p => Math.abs(p.x - cx) <= 60 && Math.abs(p.y - cy) <= 60);
+    if (boxed.some(p => facing(p.datum, rotate0, rotate1) < horizon)) fail(`${where}: a brush over the middle of the view would take in a quake beyond the horizon`);
     const now = JSON.stringify(SCALES.map(name => view.scale(name).domain()));
     if (domains === null) domains = now;
     else if (now !== domains) fail(`${where}: the map's scales read ${now}, not ${domains} as at first`);
-    report.push(`${projection} ${rotate0},${rotate1}: ${shown.length} shown of ${points.length}`);
+    report.push(`${projection} ${rotate0},${rotate1}: ${shown.length} shown, ${unseen.length} unseen`);
   }
   say(`quakes in view of ${ROWS}, the map's five scales the same at every turn: ${report.join('; ')}`);
 }

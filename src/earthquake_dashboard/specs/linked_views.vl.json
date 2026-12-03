@@ -749,6 +749,22 @@
               }
             },
             {
+              "description": "Every quake, unseen, so the map's scales hold the far side of a globe as it turns; the brush is the points' alone",
+              "name": "map_far",
+              "transform": [
+                {"calculate": "(isValid(datum[SIZE_VAR]) ? datum[SIZE_VAR] : sizeFloor) - sizeShift", "as": "size_value"},
+                {"calculate": "(isValid(datum[OPACITY_VAR]) ? datum[OPACITY_VAR] : opacityFloor) - opacityShift", "as": "opacity_value"},
+                {"calculate": "(isValid(datum[COLOR_VAR]) ? datum[COLOR_VAR] : colourFloor) - colourShift", "as": "color_value"}
+              ],
+              "mark": {"type": "point", "filled": true},
+              "encoding": {
+                "size": {"condition": {"test": "true", "value": 0}, "field": "size_value", "type": "quantitative", "scale": {"type": "pow", "zero": false, "exponent": {"expr": "SIZE_EXP"}, "range": [{"expr": "SIZE_MIN * POINT_AREA"}, {"expr": "POINT_AREA"}]}, "legend": {"title": {"signal": "VAR_LABEL[SIZE_VAR]"}, "tickCount": 4, "labelExpr": "sizeShift ? format(datum.value + sizeShift, NUMBER_FORMAT) : datum.label"}},
+                "opacity": {"condition": {"test": "true", "value": 0}, "field": "opacity_value", "type": "quantitative", "scale": {"type": "pow", "exponent": {"expr": "OPACITY_EXP"}, "range": [{"expr": "OPACITY_MIN"}, 1]}, "legend": {"title": {"signal": "VAR_LABEL[OPACITY_VAR]"}, "tickCount": 4, "labelExpr": "opacityShift ? format(datum.value + opacityShift, NUMBER_FORMAT) : datum.label"}},
+                "color": {"condition": {"test": {"and": [{"param": "BRUSH_MAP"}, {"param": "BRUSH_HIST1"}, {"param": "BRUSH_HIST2"}, {"param": "BRUSH_HIST3"}, "datum.has_colour"]}, "field": "color_value", "type": "quantitative", "scale": {"type": "pow", "exponent": {"expr": "COLOR_EXP"}}, "legend": {"title": {"signal": "VAR_LABEL[COLOR_VAR]"}, "labelExpr": "COLOR_EXP_OFF || !colourShown[datum.index] || !isFinite(datum.value) ? '' : datum.index >= colourCandidates ? format(datum.value + colourShift, LEGEND_FORMAT) : colourShift ? format(datum.value + colourShift, NUMBER_FORMAT) : datum.label", "values": {"expr": "colourValues"}, "labelOverlap": false, "encoding": {"gradient": {"fill": {"value": {"expr": "!isFinite(domain('color')[0]) ? 'transparent' : COLOR_EXP_OFF ? scale('color', domain('color')[0]) : {gradient: 'linear', x1: 0, y1: 1, x2: 0, y2: 0, stops: [{offset: 0.0, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 0.0 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}, {offset: 0.0625, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 0.0625 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}, {offset: 0.125, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 0.125 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}, {offset: 0.1875, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 0.1875 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}, {offset: 0.25, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 0.25 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}, {offset: 0.3125, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 0.3125 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}, {offset: 0.375, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 0.375 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}, {offset: 0.4375, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 0.4375 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}, {offset: 0.5, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 0.5 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}, {offset: 0.5625, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 0.5625 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}, {offset: 0.625, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 0.625 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}, {offset: 0.6875, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 0.6875 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}, {offset: 0.75, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 0.75 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}, {offset: 0.8125, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 0.8125 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}, {offset: 0.875, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 0.875 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}, {offset: 0.9375, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 0.9375 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}, {offset: 1.0, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 1.0 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}]}"}}}}}}, "value": "grey"},
+                "stroke": {"condition": {"test": {"and": [{"param": "BRUSH_MAP"}, {"param": "BRUSH_HIST1"}, {"param": "BRUSH_HIST2"}, {"param": "BRUSH_HIST3"}, "datum.has_colour"]}, "field": "color_value", "type": "quantitative", "scale": {"type": "pow", "exponent": {"expr": "COLOR_EXP"}}, "legend": null}, "value": "grey"}
+              }
+            },
+            {
               "description": "Scatterplot",
               "name": "map_points",
               "transform": [
@@ -756,9 +772,7 @@
                   "calculate": "asin(clamp(sin(datum.lat * PI / 180) * sin(-rotate1 * PI / 180) + cos(datum.lat * PI / 180) * cos(-rotate1 * PI / 180) * cos((datum.lon + rotate0) * PI / 180), -1, 1)) * 180 / PI",
                   "as": "transformed_lat"
                 },
-                {"calculate": "datum.transformed_lat >= horizonLat", "as": "facing"},
-                {"calculate": "datum.facing ? datum.lon : -rotate0", "as": "map_lon"},
-                {"calculate": "datum.facing ? datum.lat : -rotate1", "as": "map_lat"},
+                {"filter": "datum.transformed_lat >= horizonLat"},
                 {
                   "calculate": "utcFormat(toDate(datum.time), '%Y-%m-%d %H:%M:%S') + ' UTC'",
                   "as": "_utc_time"
@@ -787,18 +801,11 @@
                 {"calculate": "isValid(fillFixed) ? 1 - fillFixed : fillByFlag && datum[FILL_VAR] === true ? 0 : 1", "as": "outline_level"}
               ],
               "params": [{"name": "BRUSH_MAP", "select": {"type": "interval"}}],
-              "mark": {
-                "type": "point",
-                "filled": true,
-                "strokeWidth": 1.5,
-                "cursor": {"expr": "datum.facing ? 'pointer' : 'default'"},
-                "tooltip": {"expr": "datum.facing ? {\"Location\": isValid(datum[\"place\"]) ? datum[\"place\"] : \"\"+datum[\"place\"], \"Time (UTC)\": isValid(datum[\"_utc_time\"]) ? datum[\"_utc_time\"] : \"\"+datum[\"_utc_time\"], \"Magnitude\": format(datum[\"mag\"], \"\"), \"Depth (km)\": format(datum[\"depth\"], \"\"), \"Significance\": format(datum[\"sig\"], \"\"), \"Latitude\": format(datum[\"lat\"], \".4f\"), \"Longitude\": format(datum[\"lon\"], \".4f\"), \"USGS\": isValid(datum[\"url\"]) ? datum[\"url\"] : \"\"+datum[\"url\"]} : null"}
-              },
+              "mark": {"type": "point", "filled": true, "strokeWidth": 1.5, "cursor": "pointer"},
               "encoding": {
-                "latitude": {"field": "map_lat", "type": "quantitative"},
-                "longitude": {"field": "map_lon", "type": "quantitative"},
+                "latitude": {"field": "lat", "type": "quantitative"},
+                "longitude": {"field": "lon", "type": "quantitative"},
                 "size": {
-                  "condition": {"test": "!datum.facing", "value": 0},
                   "field": "size_value",
                   "type": "quantitative",
                   "scale": {"type": "pow", "zero": false, "exponent": {"expr": "SIZE_EXP"}, "range": [{"expr": "SIZE_MIN * POINT_AREA"}, {"expr": "POINT_AREA"}]},
@@ -860,9 +867,9 @@
                         {"param": "BRUSH_HIST3"}
                       ]
                     },
-                    "value": {"expr": "datum.facing ? datum.fill_level : 0"}
+                    "value": {"expr": "datum.fill_level"}
                   },
-                  "value": {"expr": "datum.facing ? datum.fill_level * FILTERED_OPACITY : 0"}
+                  "value": {"expr": "datum.fill_level * FILTERED_OPACITY"}
                 },
                 "strokeOpacity": {
                   "condition": {
@@ -874,9 +881,9 @@
                         {"param": "BRUSH_HIST3"}
                       ]
                     },
-                    "value": {"expr": "datum.facing ? datum.outline_level : 0"}
+                    "value": {"expr": "datum.outline_level"}
                   },
-                  "value": {"expr": "datum.facing ? datum.outline_level * FILTERED_OPACITY : 0"}
+                  "value": {"expr": "datum.outline_level * FILTERED_OPACITY"}
                 },
                 "order": {
                   "condition": {
@@ -898,7 +905,17 @@
                   "scale": {"domain": {"expr": "SHAPE_VAR === 'alert' ? ['green', 'yellow', 'orange', 'red'] : ['no', 'yes']"}},
                   "legend": {"title": {"signal": "VAR_LABEL[SHAPE_VAR]"}}
                 },
-                "href": {"field": "url", "type": "nominal", "condition": {"test": "!datum.facing", "value": null}}
+                "href": {"field": "url", "type": "nominal"},
+                "tooltip": [
+                  {"field": "place", "type": "nominal", "title": "Location"},
+                  {"field": "_utc_time", "type": "nominal", "title": "Time (UTC)"},
+                  {"field": "mag", "type": "quantitative", "title": "Magnitude"},
+                  {"field": "depth", "type": "quantitative", "title": "Depth (km)"},
+                  {"field": "sig", "type": "quantitative", "title": "Significance"},
+                  {"field": "lat", "type": "quantitative", "title": "Latitude", "format": ".4f"},
+                  {"field": "lon", "type": "quantitative", "title": "Longitude", "format": ".4f"},
+                  {"field": "url", "type": "nominal", "title": "USGS"}
+                ]
               }
             }
           ]

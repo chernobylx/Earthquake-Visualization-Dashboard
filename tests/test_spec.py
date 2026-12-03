@@ -350,14 +350,12 @@ def test_the_template_fetches_no_quake_data_of_its_own():
 
 
 def test_points_link_to_usgs_in_a_new_tab():
-    """Carried over from the Altair chart (#46): the point is the link, unless
-    it is beyond the globe's horizon; see test_the_far_side_stays_in_the_map_unseen."""
+    """Carried over from the Altair chart (#46): the point is the link. One
+    beyond the globe's horizon is no point of this layer; see
+    test_the_far_side_stays_in_the_map_unseen."""
     spec = load_template()
-    points = [u for u in units(spec)
-              if (u['mark'] if isinstance(u['mark'], str) else u['mark']['type']) == 'point']
-    assert points, 'expected the map scatterplot'
-    assert points[0]['encoding']['href'] == {
-        'field': 'url', 'type': 'nominal', 'condition': {'test': '!datum.facing', 'value': None}}
+    points = layer(spec, 'map_points')
+    assert points['encoding']['href'] == {'field': 'url', 'type': 'nominal'}
     assert spec['usermeta']['embedOptions']['loader']['target'] == '_blank'
 
 
@@ -914,9 +912,10 @@ def test_every_data_colour_uses_trimmed_magma_on_the_picked_variable():
         for definition in (colour, colour.get('condition', {})):
             if 'field' in definition:
                 colours.append((node.get('name'), definition))
-    # The map's points and the histograms' bars. The heatmap's cells are on a
-    # scale of their own, through `fill`: see the heatmap's tests.
-    assert len(colours) == 4, [d for d, _ in colours]
+    # The map's points, the far side's unseen marks, which keep the scale's
+    # range whole, and the histograms' bars. The heatmap's cells are on a scale
+    # of their own, through `fill`: see the heatmap's tests.
+    assert [d for d, _ in colours] == ['map_far', 'map_points', 'hist1_filtered', 'hist2_filtered', 'hist3_filtered']
     for name, definition in colours:
         assert definition['field'] == 'color_value', name
         assert definition.get('scale') == {
@@ -934,7 +933,11 @@ def test_every_data_colour_uses_trimmed_magma_on_the_picked_variable():
                   'labelOverlap': False,
                   # Vega-Lite names the one colour scale the views share `color`.
                   'encoding': exact_bar('color', 'COLOR_EXP'),
-                  } if name == 'map_points' else None
+                  } if name in ('map_points', 'map_far') else None
+        # The far side's layer carries the points' legend word for word: in the
+        # same view, a layer's `legend: null` turns the legend they share off
+        # (Vega-Lite warns of conflicting "disable" and takes true), and a layer
+        # with none would add its defaults to it.
         assert definition.get('legend', 'unset') == wanted, name
         calculated = {t.get('as'): t.get('calculate') for t in layer(load_template(), name)['transform']}
         assert 'datum[COLOR_VAR]' in calculated.get('color_value', ''), name
@@ -1153,11 +1156,11 @@ def test_a_picker_chooses_how_much_of_each_point_is_filled():
     # of it.
     brushed = {'and': [{'param': b} for b in BRUSHES]}
     assert enc['fillOpacity'] == {
-        'condition': {'test': brushed, 'value': {'expr': 'datum.facing ? datum.fill_level : 0'}},
-        'value': {'expr': 'datum.facing ? datum.fill_level * FILTERED_OPACITY : 0'}}
+        'condition': {'test': brushed, 'value': {'expr': 'datum.fill_level'}},
+        'value': {'expr': 'datum.fill_level * FILTERED_OPACITY'}}
     assert enc['strokeOpacity'] == {
-        'condition': {'test': brushed, 'value': {'expr': 'datum.facing ? datum.outline_level : 0'}},
-        'value': {'expr': 'datum.facing ? datum.outline_level * FILTERED_OPACITY : 0'}}
+        'condition': {'test': brushed, 'value': {'expr': 'datum.outline_level'}},
+        'value': {'expr': 'datum.outline_level * FILTERED_OPACITY'}}
 
 
 def test_the_outline_is_one_width():
@@ -1238,22 +1241,25 @@ def test_the_point_legends_stack_in_one_column():
         assert opacity['legend']['title'] == {'signal': 'VAR_LABEL[HEAT_OPACITY]'}
 
 
-# What Vega-Lite made of the point's tooltip when it was an encoding: the
-# place, the time, magnitude, depth, significance, coordinates and the link.
-POINT_TIP = (
-    '{"Location": isValid(datum["place"]) ? datum["place"] : ""+datum["place"], '
-    '"Time (UTC)": isValid(datum["_utc_time"]) ? datum["_utc_time"] : ""+datum["_utc_time"], '
-    '"Magnitude": format(datum["mag"], ""), "Depth (km)": format(datum["depth"], ""), '
-    '"Significance": format(datum["sig"], ""), "Latitude": format(datum["lat"], ".4f"), '
-    '"Longitude": format(datum["lon"], ".4f"), '
-    '"USGS": isValid(datum["url"]) ? datum["url"] : ""+datum["url"]}')
+# The point's tooltip: the place, the time, magnitude, depth, significance,
+# coordinates to four places, and the link.
+POINT_TIP = [
+    {'field': 'place', 'type': 'nominal', 'title': 'Location'},
+    {'field': '_utc_time', 'type': 'nominal', 'title': 'Time (UTC)'},
+    {'field': 'mag', 'type': 'quantitative', 'title': 'Magnitude'},
+    {'field': 'depth', 'type': 'quantitative', 'title': 'Depth (km)'},
+    {'field': 'sig', 'type': 'quantitative', 'title': 'Significance'},
+    {'field': 'lat', 'type': 'quantitative', 'title': 'Latitude', 'format': '.4f'},
+    {'field': 'lon', 'type': 'quantitative', 'title': 'Longitude', 'format': '.4f'},
+    {'field': 'url', 'type': 'nominal', 'title': 'USGS'},
+]
 
 
 def test_the_point_keeps_its_link_and_tooltip():
     unit = layer(load_template(), 'map_points')
     assert unit['encoding']['href']['field'] == 'url'
-    assert unit['mark']['tooltip'] == {'expr': f'datum.facing ? {POINT_TIP} : null'}
-    assert POINT_TIP.index('"Location"') < POINT_TIP.index('"Time (UTC)"') < POINT_TIP.index('"Magnitude"')
+    assert unit['encoding']['tooltip'] == POINT_TIP
+    assert unit['mark']['cursor'] == 'pointer' and 'tooltip' not in unit['mark']
 
 
 def test_the_far_side_stays_in_the_map_unseen():
@@ -1263,37 +1269,56 @@ def test_the_far_side_stays_in_the_map_unseen():
     should still be filtered from the histograms, just not the maps."
 
     So the map keeps every quake, and the scales its legends read hold them
-    all however the globe turns. One beyond the horizon is drawn clear, and is
-    no link and has no tooltip or pointer, so the far side cannot answer the
-    mouse through the near one. It is drawn in the middle of the view, at the
-    longitude and latitude the projection turns there: a projection may place a
-    point beyond its horizon anywhere, far outside the map on the gnomonic,
-    where an unclipped mark would stretch the chart. And it is drawn at no
-    size, so that the unseen quakes stacked there cannot take the mouse from
-    one in view; a scale's domain is the rows', whatever a point is drawn at.
+    all however the globe turns: the map's points are the quakes in view, and
+    under them a layer holds every quake, drawn clear and at no size where
+    Vega-Lite sets a point it is given no place for, the middle of the view,
+    through the same size, opacity, colour and outline scales and legends. A
+    scale's domain is its rows', whatever a mark is drawn at, and the shape
+    scale's is the variable's own. The layer reads no projection, so turning
+    the globe does not redraw it. (In the view's corner its marks' outlines
+    stood half a pixel outside the view, and a saved page's globe stood that
+    much further from the middle of its map.)
+
+    Not the points themselves: the map's brush takes in the points whose
+    marks stand in its box, and an unseen quake had to stand somewhere a
+    projection would not throw it, far outside the map on the gnomonic, so it
+    stood in the middle of the view. A brush over the middle of the globe
+    took in every unseen quake, and turning the globe showed them brushed.
+    The brush is the points' alone, so the unseen layer has none, and no
+    link, tooltip or pointer. And every quake, not the far side alone: on a
+    flat map nothing lies beyond the horizon, and a layer of no rows had
+    Vega warn of an infinite extent for each of its fields on every load.
     """
-    unit = layer(load_template(), 'map_points')
-    ts = unit['transform']
-    assert {'filter': VISIBLE} not in ts
-    calculated = {t.get('as'): t.get('calculate') for t in ts}
-    assert calculated['facing'] == VISIBLE
-    assert calculated['map_lon'] == 'datum.facing ? datum.lon : -rotate0'
-    assert calculated['map_lat'] == 'datum.facing ? datum.lat : -rotate1'
-    order = [t.get('as') for t in ts]
-    assert order.index('transformed_lat') < order.index('facing') < order.index('map_lon')
-    enc = unit['encoding']
-    assert enc['longitude'] == {'field': 'map_lon', 'type': 'quantitative'}
-    assert enc['latitude'] == {'field': 'map_lat', 'type': 'quantitative'}
-    assert enc['size']['field'] == 'size_value'
-    assert enc['size']['condition'] == {'test': '!datum.facing', 'value': 0}
-    for channel, level in (('fillOpacity', 'fill_level'), ('strokeOpacity', 'outline_level')):
-        assert enc[channel]['condition']['value'] == {'expr': f'datum.facing ? datum.{level} : 0'}
-        assert enc[channel]['value'] == {'expr': f'datum.facing ? datum.{level} * FILTERED_OPACITY : 0'}
-    assert enc['href'] == {
-        'field': 'url', 'type': 'nominal', 'condition': {'test': '!datum.facing', 'value': None}}
-    assert unit['mark']['cursor'] == {'expr': "datum.facing ? 'pointer' : 'default'"}
-    assert unit['mark']['tooltip'] == {'expr': f'datum.facing ? {POINT_TIP} : null'}
-    assert 'tooltip' not in enc
+    spec = load_template()
+    view = next(v for v in nodes(spec) if any(u.get('name') == 'map_points' for u in v.get('layer', [])))
+    names = [u.get('name') for u in view['layer']]
+    assert names.index('map_far') + 1 == names.index('map_points')
+    points, far = layer(spec, 'map_points'), layer(spec, 'map_far')
+    ts = points['transform']
+    lat = next(t for t in ts if t.get('as') == 'transformed_lat')
+    assert ts[ts.index(lat) + 1] == {'filter': VISIBLE}
+    assert not {'facing', 'map_lon', 'map_lat'} & {t.get('as') for t in ts}
+    enc = points['encoding']
+    assert enc['longitude'] == {'field': 'lon', 'type': 'quantitative'}
+    assert enc['latitude'] == {'field': 'lat', 'type': 'quantitative'}
+    assert 'condition' not in enc['size']
+    assert points['params'] == [{'name': 'BRUSH_MAP', 'select': {'type': 'interval'}}]
+    # The unseen layer: every row, with the points' values.
+    calculated = {t.get('as'): t for t in ts}
+    assert far['transform'] == [calculated['size_value'], calculated['opacity_value'], calculated['color_value']]
+    assert far['mark'] == {'type': 'point', 'filled': True}
+    assert 'params' not in far
+    # Every scale the points read from their rows, through the same channels
+    # with the same legends, so that the legends are one: a size and an
+    # opacity of nothing, and the points' colour and outline, unseen.
+    unseen = {'test': 'true', 'value': 0}
+    keep = ('field', 'type', 'scale', 'legend')
+    assert far['encoding'] == {
+        'size': {'condition': unseen, **{k: enc['size'][k] for k in keep}},
+        'opacity': {'condition': unseen, **{k: enc['opacity'][k] for k in keep}},
+        'color': enc['color'],
+        'stroke': enc['stroke'],
+    }
 
 
 # Time and every quantitative variable.
@@ -1370,8 +1395,9 @@ def test_every_coloured_layer_filters_by_visibility_then_all_four_brushes():
 def test_the_far_side_of_the_globe_is_cut_at_one_named_latitude():
     """How far round a projection shows, as the lowest latitude -- measured
     from the middle of the view -- that it still draws. The histograms and the
-    heatmap leave out what lies beyond it; the map keeps it unseen. The cutoff
-    is worked out once.
+    heatmap leave out what lies beyond it, and so do the map's points; the map
+    keeps every quake, unseen, in a layer of its own. The cutoff is worked out
+    once.
     """
     spec = load_template()
     params = params_of(spec)
@@ -1379,7 +1405,8 @@ def test_the_far_side_of_the_globe_is_cut_at_one_named_latitude():
     assert params['horizonLat']['expr'] == 'isValid(HORIZON[PROJECTION]) ? HORIZON[PROJECTION] : -90'
     assert constants_of(spec)['HORIZON'] == {'orthographic': 0, 'gnomonic': 30, 'stereographic': -52}
     cut = [unit['name'] for unit in units(spec) if {'filter': VISIBLE} in unit.get('transform', [])]
-    assert cut == ['heat_filtered', 'hist1_filtered', 'hist2_filtered', 'hist3_filtered']
+    assert cut == ['map_points', 'heat_filtered', 'hist1_filtered', 'hist2_filtered', 'hist3_filtered']
+    assert 'transformed_lat' not in json.dumps(layer(spec, 'map_far'))
     assert json.dumps(spec).count('HORIZON[PROJECTION]') == 2
 
 
@@ -1462,8 +1489,8 @@ def test_a_point_outside_a_brush_fades_to_the_filtered_opacity():
     for channel, level in (('fillOpacity', 'fill_level'), ('strokeOpacity', 'outline_level')):
         inside = enc[channel]['condition']
         assert sorted(t['param'] for t in inside['test']['and']) == sorted(BRUSHES)
-        assert inside['value'] == {'expr': f'datum.facing ? datum.{level} : 0'}
-        assert enc[channel]['value'] == {'expr': f'datum.facing ? datum.{level} * FILTERED_OPACITY : 0'}
+        assert inside['value'] == {'expr': f'datum.{level}'}
+        assert enc[channel]['value'] == {'expr': f'datum.{level} * FILTERED_OPACITY'}
 
 
 def test_points_outside_a_brush_are_drawn_under_those_inside():
