@@ -1,0 +1,1512 @@
+{
+  "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+  "data": {"name": "eq"},
+  "transform": [
+    {"calculate": "isValid(datum[HIST1]) ? ((hist1Log ? (datum[HIST1] < 0 ? -1 : 1) * log(1 + abs(datum[HIST1])) : datum[HIST1]) - hist1Lo) / hist1Reach : NaN", "as": "hist1_norm"},
+    {"calculate": "isValid(datum[HIST2]) ? ((hist2Log ? (datum[HIST2] < 0 ? -1 : 1) * log(1 + abs(datum[HIST2])) : datum[HIST2]) - hist2Lo) / hist2Reach : NaN", "as": "hist2_norm"},
+    {"calculate": "isValid(datum[HIST3]) ? ((hist3Log ? (datum[HIST3] < 0 ? -1 : 1) * log(1 + abs(datum[HIST3])) : datum[HIST3]) - hist3Lo) / hist3Reach : NaN", "as": "hist3_norm"}
+  ],
+  "usermeta": {"embedOptions": {"loader": {"target": "_blank"}}},
+  "background": {"expr": "CANVAS"},
+  "config": {
+    "view": {"stroke": {"expr": "GRATICULE"}},
+    "title": {"color": {"expr": "BORDER"}, "subtitleColor": {"expr": "BORDER"}},
+    "style": {
+      "guide-label": {"fill": {"expr": "BORDER"}},
+      "guide-title": {"fill": {"expr": "BORDER"}},
+      "readout": {"x": 8, "y": 14, "align": "left", "baseline": "middle", "fontSize": 12}
+    },
+    "axis": {
+      "domainColor": {"expr": "GRATICULE"},
+      "gridColor": {"expr": "GRATICULE"},
+      "tickColor": {"expr": "GRATICULE"}
+    },
+    "bar": {"color": "grey"},
+    "range": {
+      "ramp": {"scheme": {"signal": "COLOR_SCHEME"}, "extent": [{"signal": "COLOR_MIN"}, 1]},
+      "heatmap": {"scheme": {"signal": "COLOR_SCHEME"}, "extent": [{"signal": "COLOR_MIN"}, 1]}
+    },
+    "legend": {"titleLimit": 112, "labelLimit": 80},
+    "padding": 10,
+    "font": "monospace",
+    "autosize": "pad",
+    "projection": {"translate": [250, 200]},
+    "params": [
+      {"name": "DEFAULTS", "value": {
+        "PROJECTION": "naturalEarth1", "zoom_log": 0.6, "rotate0_deg": 180, "rotate0_min": 0, "rotate1_deg": 0, "rotate1_min": 0, "rotate2_deg": 0,
+        "CANVAS": "#09070e", "BORDER": "#b58ce8", "GRATICULE": "#4c78a8", "WATER_H": 230, "WATER_S": 100, "WATER_L": 95, "LAND_H": 200, "LAND_S": 75, "LAND_L": 90, "COLOR_SCHEME": "turbo",
+        "SIZE_VAR": "mag", "SIZE_EXP_LOG": 0.7, "SIZE_EXP_OFF": false, "SIZE_MIN": 0.02, "COLOR_VAR": "sig", "COLOR_EXP_LOG": 0, "COLOR_EXP_OFF": false, "COLOR_MIN": 0, "OPACITY_VAR": "mmi", "OPACITY_EXP_LOG": 0.4, "OPACITY_EXP_OFF": false, "OPACITY_MIN": 0.1, "SHAPE_VAR": "alert", "FILL_VAR": "is_sig", "FILTERED_OPACITY": 0.15,
+        "HIST1": "time", "hist1_bins": 32, "HIST1_X_LOG": false, "HIST1_COUNTS_LOG": true,
+        "HIST2": "sig", "hist2_bins": 10, "HIST2_X_LOG": false, "HIST2_COUNTS_LOG": true,
+        "HIST3": "mmi", "hist3_bins": 10, "HIST3_X_LOG": false, "HIST3_COUNTS_LOG": true,
+        "HEAT_X": "mmi", "heat_x_bins": 30, "HEAT_Y": "depth", "heat_y_bins": 10, "HEAT_COLOR": "sig", "CELL_METRIC": "max", "HEAT_X_LOG": true, "HEAT_Y_LOG": true,
+        "HEAT_EXP_LOG": -0.1, "HEAT_EXP_OFF": false, "HEAT_OPACITY": "count", "HEAT_OPACITY_METRIC": "mean", "HEAT_OPACITY_EXP_LOG": 0
+      }},
+      {"name": "EPS", "value": 1e-9},
+      {"name": "NUMBER_FORMAT", "value": ".4~g"},
+      {"name": "TICK_TARGET", "value": 6},
+      {"name": "MONTH_LABELS_OVER", "value": 3.2e10},
+      {"name": "HOUR_LABELS_UNDER", "value": 4.4e8},
+      {"name": "TIP_TIME_FORMAT", "value": "%Y-%m-%d %H:%M"},
+      {"name": "COUNT_TICKS", "value": [1, 10, 100, 1000, 10000]},
+      {"name": "LINEAR_COUNTS", "value": 1e9},
+      {"name": "LABEL_CHAR_PX", "value": 6.5},
+      {"name": "LABEL_SEP", "value": 4},
+      {"name": "LABEL_GAP_Y", "value": 14},
+      {"name": "HORIZON", "value": {"orthographic": 0, "gnomonic": 30, "stereographic": -52}},
+      {"name": "POINT_AREA", "value": 361},
+      {"name": "LEGEND_BAR", "value": 200},
+      {"name": "LEGEND_LABEL", "value": 10},
+      {"name": "LEGEND_GAP", "value": 1},
+      {"name": "LEGEND_FORMAT", "value": ",.5~r"},
+      {"name": "LEGEND_MID_SLACK", "value": 0.1},
+      {"name": "DAY_MS", "value": 86400000},
+      {
+        "name": "VAR_LABEL",
+        "value": {
+          "time": "Time (UTC)",
+          "mag": "Magnitude",
+          "depth": "Depth (km)",
+          "sig": "Significance",
+          "lat": "Latitude",
+          "lon": "Longitude",
+          "cdi": "CDI (or MMI)",
+          "felt": "Felt reports",
+          "mmi": "MMI (or CDI)",
+          "mag_sig": "Magnitude sig.",
+          "pager_sig": "PAGER sig.",
+          "dyfi_sig": "DYFI sig.",
+          "tsunami": "Tsunami",
+          "alert": "PAGER alert",
+          "is_sig": "Significant",
+          "count": "Quakes per cell"
+        }
+      },
+      {
+        "name": "LOG_TICKS",
+        "value": [-16.1180957509583, -15.4249486703984, -14.5086582385241, -13.8155115579638, -13.1223653774023, -12.2060776455177, -11.5129354649202, -10.8197982842103, -9.9035375512862, -9.2104403669765, -8.5173931714189, -7.6014023345837, -6.9087547793152, -6.2166061010849, -5.3033049080591, -4.6151205168413, -3.9318256327243, -3.0445224377234, -2.3978952727984, -1.7917594692281, -1.0986122886681, -0.6931471805599, 0, 0.6931471805599, 1.0986122886681, 1.7917594692281, 2.3978952727984, 3.0445224377234, 3.9318256327243, 4.6151205168413, 5.3033049080591, 6.2166061010849, 6.9087547793152, 7.6014023345837, 8.5173931714189, 9.2104403669765, 9.9035375512862, 10.8197982842103, 11.5129354649202, 12.2060776455177, 13.1223653774023, 13.8155115579638, 14.5086582385241, 15.4249486703984, 16.1180957509583]
+      }
+    ]
+  },
+  "params": [
+    {
+      "name": "PROJECTION",
+      "expr": "DEFAULTS.PROJECTION",
+      "bind": {
+        "input": "select",
+        "name": "Projection",
+        "element": "#map_controls",
+        "options": [
+          "albers",
+          "albersUsa",
+          "azimuthalEqualArea",
+          "azimuthalEquidistant",
+          "conicConformal",
+          "conicEqualArea",
+          "conicEquidistant",
+          "equalEarth",
+          "equirectangular",
+          "gnomonic",
+          "mercator",
+          "naturalEarth1",
+          "orthographic",
+          "stereographic",
+          "transverseMercator"
+        ]
+      }
+    },
+    {
+      "name": "zoom_log",
+      "expr": "DEFAULTS.zoom_log",
+      "bind": {"input": "range", "name": "Zoom", "min": -2, "max": 8, "step": 0.01, "element": "#map_controls"}
+    },
+    {"name": "zoom", "expr": "100 * pow(2, zoom_log)"},
+    {
+      "name": "rotate0_deg",
+      "expr": "DEFAULTS.rotate0_deg",
+      "bind": {"input": "range", "name": "Spin E–W", "min": 0, "max": 360, "step": 0.1, "element": "#map_controls"}
+    },
+    {
+      "name": "rotate0_min",
+      "expr": "DEFAULTS.rotate0_min",
+      "bind": {"input": "range", "name": "Spin minutes", "min": -180, "max": 180, "step": 1, "element": "#map_controls"}
+    },
+    {
+      "name": "rotate1_deg",
+      "expr": "DEFAULTS.rotate1_deg",
+      "bind": {"input": "range", "name": "Tilt N–S", "min": -90, "max": 90, "step": 0.1, "element": "#map_controls"}
+    },
+    {
+      "name": "rotate1_min",
+      "expr": "DEFAULTS.rotate1_min",
+      "bind": {"input": "range", "name": "Tilt minutes", "min": -180, "max": 180, "step": 1, "element": "#map_controls"}
+    },
+    {
+      "name": "rotate2_deg",
+      "expr": "DEFAULTS.rotate2_deg",
+      "bind": {"input": "range", "name": "Roll", "min": 0, "max": 180, "step": 0.1, "element": "#map_controls"}
+    },
+    {"name": "rotate0", "expr": "rotate0_deg + rotate0_min / 60"},
+    {"name": "rotate1", "expr": "rotate1_deg + rotate1_min / 60"},
+    {"name": "rotate2", "expr": "rotate2_deg"},
+    {"name": "horizonLat", "expr": "isValid(HORIZON[PROJECTION]) ? HORIZON[PROJECTION] : -90"},
+    {"name": "CANVAS", "expr": "DEFAULTS.CANVAS", "bind": {"input": "color", "name": "Canvas", "element": "#colour_controls"}},
+    {"name": "BORDER", "expr": "DEFAULTS.BORDER", "bind": {"input": "color", "name": "Borders", "element": "#colour_controls"}},
+    {"name": "GRATICULE", "expr": "DEFAULTS.GRATICULE", "bind": {"input": "color", "name": "Graticule", "element": "#colour_controls"}},
+    {"name": "WATER_H", "expr": "DEFAULTS.WATER_H", "bind": {"input": "range", "name": "Water hue", "min": 0, "max": 360, "step": 1, "element": "#colour_controls"}},
+    {"name": "WATER_S", "expr": "DEFAULTS.WATER_S", "bind": {"input": "range", "name": "Water sat", "min": 0, "max": 100, "step": 1, "element": "#colour_controls"}},
+    {"name": "WATER_L", "expr": "DEFAULTS.WATER_L", "bind": {"input": "range", "name": "Water light", "min": 0, "max": 100, "step": 1, "element": "#colour_controls"}},
+    {"name": "WATER", "expr": "'' + hsl(WATER_H, WATER_S / 100, WATER_L / 100)"},
+    {"name": "LAND_H", "expr": "DEFAULTS.LAND_H", "bind": {"input": "range", "name": "Land hue", "min": 0, "max": 360, "step": 1, "element": "#colour_controls"}},
+    {"name": "LAND_S", "expr": "DEFAULTS.LAND_S", "bind": {"input": "range", "name": "Land sat", "min": 0, "max": 100, "step": 1, "element": "#colour_controls"}},
+    {"name": "LAND_L", "expr": "DEFAULTS.LAND_L", "bind": {"input": "range", "name": "Land light", "min": 0, "max": 100, "step": 1, "element": "#colour_controls"}},
+    {"name": "LAND", "expr": "'' + hsl(LAND_H, LAND_S / 100, LAND_L / 100)"},
+    {
+      "name": "COLOR_SCHEME",
+      "expr": "DEFAULTS.COLOR_SCHEME",
+      "bind": {
+        "input": "select",
+        "name": "Scale",
+        "element": "#colour_controls",
+        "options": ["magma", "inferno", "plasma", "viridis", "cividis", "turbo"],
+        "labels": ["Magma", "Inferno", "Plasma", "Viridis", "Cividis", "Turbo"]
+      }
+    },
+    {
+      "name": "SIZE_VAR",
+      "expr": "DEFAULTS.SIZE_VAR",
+      "bind": {
+        "input": "select",
+        "name": "Point size",
+        "element": "#point_controls",
+        "options": ["mag", "depth", "sig", "cdi", "felt", "mmi", "mag_sig", "pager_sig", "dyfi_sig"],
+        "labels": ["Magnitude", "Depth", "Significance", "CDI", "Felt reports", "MMI", "Mag sig", "Pager sig", "DYFI sig"]
+      }
+    },
+    {
+      "name": "SIZE_EXP_LOG",
+      "expr": "DEFAULTS.SIZE_EXP_LOG",
+      "bind": {"input": "range", "name": "Size contrast", "min": -1, "max": 1, "step": 0.1, "element": "#point_controls"}
+    },
+    {"name": "SIZE_EXP_OFF", "expr": "DEFAULTS.SIZE_EXP_OFF", "bind": {"input": "checkbox", "name": "No contrast", "element": "#point_controls"}},
+    {"name": "SIZE_EXP", "expr": "SIZE_EXP_OFF ? 0 : pow(10, SIZE_EXP_LOG)"},
+    {
+      "name": "SIZE_MIN",
+      "expr": "DEFAULTS.SIZE_MIN",
+      "bind": {"input": "range", "name": "Size floor", "min": 0, "max": 1, "step": 0.01, "element": "#point_controls"}
+    },
+    {
+      "name": "COLOR_VAR",
+      "expr": "DEFAULTS.COLOR_VAR",
+      "bind": {
+        "input": "select",
+        "name": "Colour",
+        "element": "#point_controls",
+        "options": ["mag", "depth", "sig", "cdi", "felt", "mmi", "mag_sig", "pager_sig", "dyfi_sig"],
+        "labels": ["Magnitude", "Depth", "Significance", "CDI", "Felt reports", "MMI", "Mag sig", "Pager sig", "DYFI sig"]
+      }
+    },
+    {
+      "name": "COLOR_EXP_LOG",
+      "expr": "DEFAULTS.COLOR_EXP_LOG",
+      "bind": {"input": "range", "name": "Colour contrast", "min": -1, "max": 1, "step": 0.1, "element": "#point_controls"}
+    },
+    {"name": "COLOR_EXP_OFF", "expr": "DEFAULTS.COLOR_EXP_OFF", "bind": {"input": "checkbox", "name": "No contrast", "element": "#point_controls"}},
+    {"name": "COLOR_EXP", "expr": "COLOR_EXP_OFF ? 0 : pow(10, COLOR_EXP_LOG)"},
+    {
+      "name": "COLOR_MIN",
+      "expr": "DEFAULTS.COLOR_MIN",
+      "bind": {"input": "range", "name": "Colour floor", "min": 0, "max": 1, "step": 0.01, "element": "#point_controls"}
+    },
+    {
+      "name": "OPACITY_VAR",
+      "expr": "DEFAULTS.OPACITY_VAR",
+      "bind": {
+        "input": "select",
+        "name": "Point opacity",
+        "element": "#point_controls",
+        "options": ["mag", "depth", "sig", "cdi", "felt", "mmi", "mag_sig", "pager_sig", "dyfi_sig"],
+        "labels": ["Magnitude", "Depth", "Significance", "CDI", "Felt reports", "MMI", "Mag sig", "Pager sig", "DYFI sig"]
+      }
+    },
+    {
+      "name": "OPACITY_EXP_LOG",
+      "expr": "DEFAULTS.OPACITY_EXP_LOG",
+      "bind": {"input": "range", "name": "Opacity contrast", "min": -1, "max": 1, "step": 0.1, "element": "#point_controls"}
+    },
+    {"name": "OPACITY_EXP_OFF", "expr": "DEFAULTS.OPACITY_EXP_OFF", "bind": {"input": "checkbox", "name": "No contrast", "element": "#point_controls"}},
+    {"name": "OPACITY_EXP", "expr": "OPACITY_EXP_OFF ? 0 : pow(10, OPACITY_EXP_LOG)"},
+    {
+      "name": "OPACITY_MIN",
+      "expr": "DEFAULTS.OPACITY_MIN",
+      "bind": {"input": "range", "name": "Opacity floor", "min": 0, "max": 1, "step": 0.01, "element": "#point_controls"}
+    },
+    {
+      "name": "SHAPE_VAR",
+      "expr": "DEFAULTS.SHAPE_VAR",
+      "bind": {
+        "input": "select",
+        "name": "Point shape",
+        "element": "#point_controls",
+        "options": ["tsunami", "alert", "is_sig"],
+        "labels": ["Tsunami", "Alert", "Significant"]
+      }
+    },
+    {
+      "name": "FILL_VAR",
+      "expr": "DEFAULTS.FILL_VAR",
+      "bind": {
+        "input": "select",
+        "name": "Point fill",
+        "element": "#point_controls",
+        "options": ["always", "none", "tsunami", "is_sig", "mag", "depth", "sig", "cdi", "felt", "mmi", "mag_sig", "pager_sig", "dyfi_sig"],
+        "labels": ["Always", "None", "Tsunami", "Significant", "Magnitude", "Depth", "Significance", "CDI", "Felt reports", "MMI", "Mag sig", "Pager sig", "DYFI sig"]
+      }
+    },
+    {
+      "name": "FILTERED_OPACITY",
+      "expr": "DEFAULTS.FILTERED_OPACITY",
+      "bind": {"input": "range", "name": "Filtered opacity", "min": 0, "max": 1, "step": 0.05, "element": "#point_controls"}
+    },
+    {
+      "name": "HIST1",
+      "expr": "DEFAULTS.HIST1",
+      "bind": {
+        "input": "select",
+        "name": "Histogram 1",
+        "element": "#hist1_controls",
+        "options": ["time", "mag", "depth", "sig", "lat", "lon", "cdi", "felt", "mmi", "mag_sig", "pager_sig", "dyfi_sig"],
+        "labels": ["Time", "Magnitude", "Depth", "Significance", "Latitude", "Longitude", "CDI", "Felt reports", "MMI", "Mag sig", "Pager sig", "DYFI sig"]
+      }
+    },
+    {
+      "name": "hist1_bins",
+      "expr": "DEFAULTS.hist1_bins",
+      "bind": {"input": "range", "name": "Bins", "min": 1, "max": 100, "step": 1, "element": "#hist1_controls"}
+    },
+    {"name": "hist1_rule", "value": 32},
+    {"name": "HIST1_X_LOG", "expr": "DEFAULTS.HIST1_X_LOG", "bind": {"input": "checkbox", "name": "Log X", "element": "#hist1_controls"}},
+    {"name": "HIST1_COUNTS_LOG", "expr": "DEFAULTS.HIST1_COUNTS_LOG", "bind": {"input": "checkbox", "name": "Log counts", "element": "#hist1_controls"}},
+    {
+      "name": "HIST2",
+      "expr": "DEFAULTS.HIST2",
+      "bind": {
+        "input": "select",
+        "name": "Histogram 2",
+        "element": "#hist2_controls",
+        "options": ["time", "mag", "depth", "sig", "lat", "lon", "cdi", "felt", "mmi", "mag_sig", "pager_sig", "dyfi_sig"],
+        "labels": ["Time", "Magnitude", "Depth", "Significance", "Latitude", "Longitude", "CDI", "Felt reports", "MMI", "Mag sig", "Pager sig", "DYFI sig"]
+      }
+    },
+    {
+      "name": "hist2_bins",
+      "expr": "DEFAULTS.hist2_bins",
+      "bind": {"input": "range", "name": "Bins", "min": 1, "max": 100, "step": 1, "element": "#hist2_controls"}
+    },
+    {"name": "hist2_rule", "value": 10},
+    {"name": "HIST2_X_LOG", "expr": "DEFAULTS.HIST2_X_LOG", "bind": {"input": "checkbox", "name": "Log X", "element": "#hist2_controls"}},
+    {"name": "HIST2_COUNTS_LOG", "expr": "DEFAULTS.HIST2_COUNTS_LOG", "bind": {"input": "checkbox", "name": "Log counts", "element": "#hist2_controls"}},
+    {
+      "name": "HIST3",
+      "expr": "DEFAULTS.HIST3",
+      "bind": {
+        "input": "select",
+        "name": "Histogram 3",
+        "element": "#hist3_controls",
+        "options": ["time", "mag", "depth", "sig", "lat", "lon", "cdi", "felt", "mmi", "mag_sig", "pager_sig", "dyfi_sig"],
+        "labels": ["Time", "Magnitude", "Depth", "Significance", "Latitude", "Longitude", "CDI", "Felt reports", "MMI", "Mag sig", "Pager sig", "DYFI sig"]
+      }
+    },
+    {
+      "name": "hist3_bins",
+      "expr": "DEFAULTS.hist3_bins",
+      "bind": {"input": "range", "name": "Bins", "min": 1, "max": 100, "step": 1, "element": "#hist3_controls"}
+    },
+    {"name": "hist3_rule", "value": 10},
+    {"name": "HIST3_X_LOG", "expr": "DEFAULTS.HIST3_X_LOG", "bind": {"input": "checkbox", "name": "Log X", "element": "#hist3_controls"}},
+    {"name": "HIST3_COUNTS_LOG", "expr": "DEFAULTS.HIST3_COUNTS_LOG", "bind": {"input": "checkbox", "name": "Log counts", "element": "#hist3_controls"}},
+    {
+      "name": "HEAT_X",
+      "expr": "DEFAULTS.HEAT_X",
+      "bind": {
+        "input": "select",
+        "name": "Heatmap X",
+        "element": "#heat_controls",
+        "options": ["time", "mag", "depth", "sig", "lat", "lon", "cdi", "felt", "mmi", "mag_sig", "pager_sig", "dyfi_sig"],
+        "labels": ["Time", "Magnitude", "Depth", "Significance", "Latitude", "Longitude", "CDI", "Felt reports", "MMI", "Mag sig", "Pager sig", "DYFI sig"]
+      }
+    },
+    {
+      "name": "heat_x_bins",
+      "expr": "DEFAULTS.heat_x_bins",
+      "bind": {"input": "range", "name": "X bins", "min": 1, "max": 100, "step": 1, "element": "#heat_controls"}
+    },
+    {
+      "name": "HEAT_Y",
+      "expr": "DEFAULTS.HEAT_Y",
+      "bind": {
+        "input": "select",
+        "name": "Heatmap Y",
+        "element": "#heat_controls",
+        "options": ["time", "mag", "depth", "sig", "lat", "lon", "cdi", "felt", "mmi", "mag_sig", "pager_sig", "dyfi_sig"],
+        "labels": ["Time", "Magnitude", "Depth", "Significance", "Latitude", "Longitude", "CDI", "Felt reports", "MMI", "Mag sig", "Pager sig", "DYFI sig"]
+      }
+    },
+    {
+      "name": "heat_y_bins",
+      "expr": "DEFAULTS.heat_y_bins",
+      "bind": {"input": "range", "name": "Y bins", "min": 1, "max": 100, "step": 1, "element": "#heat_controls"}
+    },
+    {
+      "name": "HEAT_COLOR",
+      "expr": "DEFAULTS.HEAT_COLOR",
+      "bind": {
+        "input": "select",
+        "name": "Colour",
+        "element": "#heat_controls",
+        "options": ["count", "time", "mag", "depth", "sig", "lat", "lon", "cdi", "felt", "mmi", "mag_sig", "pager_sig", "dyfi_sig"],
+        "labels": ["Count", "Time", "Magnitude", "Depth", "Significance", "Latitude", "Longitude", "CDI", "Felt reports", "MMI", "Mag sig", "Pager sig", "DYFI sig"]
+      }
+    },
+    {
+      "name": "CELL_METRIC",
+      "expr": "DEFAULTS.CELL_METRIC",
+      "bind": {
+        "input": "select",
+        "name": "Statistic",
+        "element": "#heat_controls",
+        "options": ["mean", "max", "min", "median"],
+        "labels": ["Mean", "Max", "Min", "Median"]
+      }
+    },
+    {"name": "HEAT_X_LOG", "expr": "DEFAULTS.HEAT_X_LOG", "bind": {"input": "checkbox", "name": "Log X", "element": "#heat_controls"}},
+    {"name": "HEAT_Y_LOG", "expr": "DEFAULTS.HEAT_Y_LOG", "bind": {"input": "checkbox", "name": "Log Y", "element": "#heat_controls"}},
+    {
+      "name": "HEAT_EXP_LOG",
+      "expr": "DEFAULTS.HEAT_EXP_LOG",
+      "bind": {"input": "range", "name": "Colour contrast", "min": -1, "max": 1, "step": 0.1, "element": "#heat_controls"}
+    },
+    {"name": "HEAT_EXP_OFF", "expr": "DEFAULTS.HEAT_EXP_OFF", "bind": {"input": "checkbox", "name": "No contrast", "element": "#heat_controls"}},
+    {"name": "HEAT_EXP", "expr": "HEAT_EXP_OFF ? 0 : pow(10, HEAT_EXP_LOG)"},
+    {
+      "name": "HEAT_OPACITY",
+      "expr": "DEFAULTS.HEAT_OPACITY",
+      "bind": {
+        "input": "select",
+        "name": "Opacity",
+        "element": "#heat_controls",
+        "options": ["count", "time", "mag", "depth", "sig", "lat", "lon", "cdi", "felt", "mmi", "mag_sig", "pager_sig", "dyfi_sig"],
+        "labels": ["Count", "Time", "Magnitude", "Depth", "Significance", "Latitude", "Longitude", "CDI", "Felt reports", "MMI", "Mag sig", "Pager sig", "DYFI sig"]
+      }
+    },
+    {
+      "name": "HEAT_OPACITY_METRIC",
+      "expr": "DEFAULTS.HEAT_OPACITY_METRIC",
+      "bind": {
+        "input": "select",
+        "name": "Statistic",
+        "element": "#heat_controls",
+        "options": ["mean", "max", "min", "median"],
+        "labels": ["Mean", "Max", "Min", "Median"]
+      }
+    },
+    {
+      "name": "HEAT_OPACITY_EXP_LOG",
+      "expr": "DEFAULTS.HEAT_OPACITY_EXP_LOG",
+      "bind": {"input": "range", "name": "Opacity contrast", "min": -1, "max": 1, "step": 0.1, "element": "#heat_controls"}
+    },
+    {"name": "HEAT_OPACITY_EXP", "expr": "pow(10, HEAT_OPACITY_EXP_LOG)"},
+    {"name": "PLOT_WIDTH", "value": 700},
+    {"name": "sizeFloor", "expr": "extent(pluck(data('eq'), SIZE_VAR))[0] || 0"},
+    {"name": "opacityFloor", "expr": "extent(pluck(data('eq'), OPACITY_VAR))[0] || 0"},
+    {"name": "colourFloor", "expr": "extent(pluck(data('eq'), COLOR_VAR))[0] || 0"},
+    {"name": "heatColourFloor", "expr": "HEAT_COLOR === 'count' ? 0 : extent(pluck(data('eq'), HEAT_COLOR))[0] || 0"},
+    {"name": "heatColourCeil", "expr": "HEAT_COLOR === 'count' ? domain('heat_view_strokeWidth')[1] || 0 : extent(pluck(data('eq'), HEAT_COLOR))[1] || 0"},
+    {"name": "heatOpacityFloor", "expr": "extent(pluck(data('eq'), HEAT_OPACITY))[0] || 0"},
+    {"name": "heatOpacityCeil", "expr": "extent(pluck(data('eq'), HEAT_OPACITY))[1] || 0"},
+    {"name": "sizeFloorUnit", "expr": "pow(10, floor(log(abs(sizeFloor)) / LN10))"},
+    {"name": "sizeShift", "expr": "sizeFloor < 0 ? min(sizeFloor, floor(sizeFloor / sizeFloorUnit) * sizeFloorUnit) : 0"},
+    {"name": "opacityFloorUnit", "expr": "pow(10, floor(log(abs(opacityFloor)) / LN10))"},
+    {"name": "opacityShift", "expr": "opacityFloor < 0 ? min(opacityFloor, floor(opacityFloor / opacityFloorUnit) * opacityFloorUnit) : 0"},
+    {"name": "colourFloorUnit", "expr": "pow(10, floor(log(abs(colourFloor)) / LN10))"},
+    {"name": "colourShift", "expr": "colourFloor < 0 ? min(colourFloor, floor(colourFloor / colourFloorUnit) * colourFloorUnit) : 0"},
+    {"name": "heatColourFloorUnit", "expr": "pow(10, floor(log(abs(heatColourFloor)) / LN10))"},
+    {"name": "heatColourShift", "expr": "HEAT_COLOR === 'time' ? heatColourFloor : heatColourFloor < 0 ? min(heatColourFloor, floor(heatColourFloor / heatColourFloorUnit) * heatColourFloorUnit) : 0"},
+    {"name": "heatOpacityFloorUnit", "expr": "pow(10, floor(log(abs(heatOpacityFloor)) / LN10))"},
+    {"name": "heatOpacityShift", "expr": "HEAT_OPACITY === 'time' ? heatOpacityFloor : heatOpacityFloor < 0 ? min(heatOpacityFloor, floor(heatOpacityFloor / heatOpacityFloorUnit) * heatOpacityFloorUnit) : 0"},
+    {"name": "colourTickStep", "expr": "(domain('color')[1] - domain('color')[0]) / max(2, 2 * floor(LEGEND_BAR / 100))"},
+    {"name": "colourTickPower", "expr": "floor(log(colourTickStep) / LN10)"},
+    {"name": "colourTickFactor", "expr": "colourTickStep / pow(10, colourTickPower) >= sqrt(50) ? 10 : colourTickStep / pow(10, colourTickPower) >= sqrt(10) ? 5 : colourTickStep / pow(10, colourTickPower) >= sqrt(2) ? 2 : 1"},
+    {"name": "colourTickInc", "expr": "colourTickPower < 0 ? -(pow(10, -colourTickPower) / colourTickFactor) : pow(10, colourTickPower) * colourTickFactor"},
+    {"name": "colourTickFirst", "expr": "colourTickInc < 0 ? (round(domain('color')[0] * -colourTickInc) / -colourTickInc < domain('color')[0] ? round(domain('color')[0] * -colourTickInc) + 1 : round(domain('color')[0] * -colourTickInc)) : (round(domain('color')[0] / colourTickInc) * colourTickInc < domain('color')[0] ? round(domain('color')[0] / colourTickInc) + 1 : round(domain('color')[0] / colourTickInc))"},
+    {"name": "colourTickLast", "expr": "colourTickInc < 0 ? (round(domain('color')[1] * -colourTickInc) / -colourTickInc > domain('color')[1] ? round(domain('color')[1] * -colourTickInc) - 1 : round(domain('color')[1] * -colourTickInc)) : (round(domain('color')[1] / colourTickInc) * colourTickInc > domain('color')[1] ? round(domain('color')[1] / colourTickInc) - 1 : round(domain('color')[1] / colourTickInc))"},
+    {"name": "colourFlat", "expr": "!(domain('color')[1] - domain('color')[0]) || !isFinite(domain('color')[1] - domain('color')[0]) || pow(domain('color')[1], COLOR_EXP) === pow(domain('color')[0], COLOR_EXP)"},
+    {"name": "colourPowLo", "expr": "pow(domain('color')[0], COLOR_EXP)"},
+    {"name": "colourPowSpan", "expr": "pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)"},
+    {"name": "colourTicks", "expr": "colourTickLast - colourTickFirst + 1"},
+    {"name": "colourCandidates", "expr": "!isFinite(domain('color')[1] - domain('color')[0]) ? 0 : !(domain('color')[1] - domain('color')[0]) ? 1 : colourTicks >= 3 ? min(colourTicks, 7) : 2"},
+    {"name": "colourCand", "expr": "[colourCandidates > 0 ? (colourTicks >= 3 ? (colourTickInc < 0 ? (colourTickFirst + 0) / -colourTickInc : (colourTickFirst + 0) * colourTickInc) : domain('color')[0]) : NaN, colourCandidates > 1 ? (colourTicks >= 3 ? (colourTickInc < 0 ? (colourTickFirst + 1) / -colourTickInc : (colourTickFirst + 1) * colourTickInc) : domain('color')[1]) : NaN, colourCandidates > 2 ? (colourTicks >= 3 ? (colourTickInc < 0 ? (colourTickFirst + 2) / -colourTickInc : (colourTickFirst + 2) * colourTickInc) : domain('color')[1]) : NaN, colourCandidates > 3 ? (colourTicks >= 3 ? (colourTickInc < 0 ? (colourTickFirst + 3) / -colourTickInc : (colourTickFirst + 3) * colourTickInc) : domain('color')[1]) : NaN, colourCandidates > 4 ? (colourTicks >= 3 ? (colourTickInc < 0 ? (colourTickFirst + 4) / -colourTickInc : (colourTickFirst + 4) * colourTickInc) : domain('color')[1]) : NaN, colourCandidates > 5 ? (colourTicks >= 3 ? (colourTickInc < 0 ? (colourTickFirst + 5) / -colourTickInc : (colourTickFirst + 5) * colourTickInc) : domain('color')[1]) : NaN, colourCandidates > 6 ? (colourTicks >= 3 ? (colourTickInc < 0 ? (colourTickFirst + 6) / -colourTickInc : (colourTickFirst + 6) * colourTickInc) : domain('color')[1]) : NaN]"},
+    {"name": "colourPerc", "expr": "[colourFlat ? 0.5 : (pow(colourCand[0], COLOR_EXP) - colourPowLo) / colourPowSpan, colourFlat ? 0.5 : (pow(colourCand[1], COLOR_EXP) - colourPowLo) / colourPowSpan, colourFlat ? 0.5 : (pow(colourCand[2], COLOR_EXP) - colourPowLo) / colourPowSpan, colourFlat ? 0.5 : (pow(colourCand[3], COLOR_EXP) - colourPowLo) / colourPowSpan, colourFlat ? 0.5 : (pow(colourCand[4], COLOR_EXP) - colourPowLo) / colourPowSpan, colourFlat ? 0.5 : (pow(colourCand[5], COLOR_EXP) - colourPowLo) / colourPowSpan, colourFlat ? 0.5 : (pow(colourCand[6], COLOR_EXP) - colourPowLo) / colourPowSpan]"},
+    {"name": "colourTop", "expr": "[(1 - colourPerc[0]) * LEGEND_BAR - (colourPerc[0] <= 0 ? LEGEND_LABEL : colourPerc[0] >= 1 ? 0 : LEGEND_LABEL / 2), (1 - colourPerc[1]) * LEGEND_BAR - (colourPerc[1] <= 0 ? LEGEND_LABEL : colourPerc[1] >= 1 ? 0 : LEGEND_LABEL / 2), (1 - colourPerc[2]) * LEGEND_BAR - (colourPerc[2] <= 0 ? LEGEND_LABEL : colourPerc[2] >= 1 ? 0 : LEGEND_LABEL / 2), (1 - colourPerc[3]) * LEGEND_BAR - (colourPerc[3] <= 0 ? LEGEND_LABEL : colourPerc[3] >= 1 ? 0 : LEGEND_LABEL / 2), (1 - colourPerc[4]) * LEGEND_BAR - (colourPerc[4] <= 0 ? LEGEND_LABEL : colourPerc[4] >= 1 ? 0 : LEGEND_LABEL / 2), (1 - colourPerc[5]) * LEGEND_BAR - (colourPerc[5] <= 0 ? LEGEND_LABEL : colourPerc[5] >= 1 ? 0 : LEGEND_LABEL / 2), (1 - colourPerc[6]) * LEGEND_BAR - (colourPerc[6] <= 0 ? LEGEND_LABEL : colourPerc[6] >= 1 ? 0 : LEGEND_LABEL / 2)]"},
+    {"name": "colourBottom", "expr": "[(1 - colourPerc[0]) * LEGEND_BAR + (colourPerc[0] <= 0 ? 0 : colourPerc[0] >= 1 ? LEGEND_LABEL : LEGEND_LABEL / 2), (1 - colourPerc[1]) * LEGEND_BAR + (colourPerc[1] <= 0 ? 0 : colourPerc[1] >= 1 ? LEGEND_LABEL : LEGEND_LABEL / 2), (1 - colourPerc[2]) * LEGEND_BAR + (colourPerc[2] <= 0 ? 0 : colourPerc[2] >= 1 ? LEGEND_LABEL : LEGEND_LABEL / 2), (1 - colourPerc[3]) * LEGEND_BAR + (colourPerc[3] <= 0 ? 0 : colourPerc[3] >= 1 ? LEGEND_LABEL : LEGEND_LABEL / 2), (1 - colourPerc[4]) * LEGEND_BAR + (colourPerc[4] <= 0 ? 0 : colourPerc[4] >= 1 ? LEGEND_LABEL : LEGEND_LABEL / 2), (1 - colourPerc[5]) * LEGEND_BAR + (colourPerc[5] <= 0 ? 0 : colourPerc[5] >= 1 ? LEGEND_LABEL : LEGEND_LABEL / 2), (1 - colourPerc[6]) * LEGEND_BAR + (colourPerc[6] <= 0 ? 0 : colourPerc[6] >= 1 ? LEGEND_LABEL : LEGEND_LABEL / 2)]"},
+    {"name": "colourKept0", "expr": "isFinite(colourCand[0]) && 1 / 0 - colourBottom[0] >= LEGEND_GAP ? colourTop[0] : 1 / 0"},
+    {"name": "colourKept1", "expr": "isFinite(colourCand[1]) && colourKept0 - colourBottom[1] >= LEGEND_GAP ? colourTop[1] : colourKept0"},
+    {"name": "colourKept2", "expr": "isFinite(colourCand[2]) && colourKept1 - colourBottom[2] >= LEGEND_GAP ? colourTop[2] : colourKept1"},
+    {"name": "colourKept3", "expr": "isFinite(colourCand[3]) && colourKept2 - colourBottom[3] >= LEGEND_GAP ? colourTop[3] : colourKept2"},
+    {"name": "colourKept4", "expr": "isFinite(colourCand[4]) && colourKept3 - colourBottom[4] >= LEGEND_GAP ? colourTop[4] : colourKept3"},
+    {"name": "colourKept5", "expr": "isFinite(colourCand[5]) && colourKept4 - colourBottom[5] >= LEGEND_GAP ? colourTop[5] : colourKept4"},
+    {"name": "colourKept6", "expr": "isFinite(colourCand[6]) && colourKept5 - colourBottom[6] >= LEGEND_GAP ? colourTop[6] : colourKept5"},
+    {"name": "colourShownRound", "expr": "(colourKept0 < 1 / 0) + (colourKept1 < colourKept0) + (colourKept2 < colourKept1) + (colourKept3 < colourKept2) + (colourKept4 < colourKept3) + (colourKept5 < colourKept4) + (colourKept6 < colourKept5)"},
+    {"name": "colourTopUp", "expr": "!colourFlat && colourCandidates >= 2 && colourShownRound < 3"},
+    {"name": "colourMidExact", "expr": "pow(colourPowLo + 0.5 * colourPowSpan, 1 / COLOR_EXP)"},
+    {"name": "colourMidPower", "expr": "floor(log(abs((colourMidExact + colourShift))) / LN10)"},
+    {"name": "colourMids", "expr": "[(colourMidPower >= 0 ? round((colourMidExact + colourShift) / pow(10, colourMidPower)) * pow(10, colourMidPower) : round((colourMidExact + colourShift) * pow(10, -colourMidPower)) / pow(10, -colourMidPower)) - colourShift, (colourMidPower - 1 >= 0 ? round((colourMidExact + colourShift) / pow(10, colourMidPower - 1)) * pow(10, colourMidPower - 1) : round((colourMidExact + colourShift) * pow(10, 1 - colourMidPower)) / pow(10, 1 - colourMidPower)) - colourShift, (colourMidPower - 2 >= 0 ? round((colourMidExact + colourShift) / pow(10, colourMidPower - 2)) * pow(10, colourMidPower - 2) : round((colourMidExact + colourShift) * pow(10, 2 - colourMidPower)) / pow(10, 2 - colourMidPower)) - colourShift, (colourMidPower - 3 >= 0 ? round((colourMidExact + colourShift) / pow(10, colourMidPower - 3)) * pow(10, colourMidPower - 3) : round((colourMidExact + colourShift) * pow(10, 3 - colourMidPower)) / pow(10, 3 - colourMidPower)) - colourShift]"},
+    {"name": "colourMid", "expr": "colourMids[0] > domain('color')[0] && colourMids[0] < domain('color')[1] && abs((pow(colourMids[0], COLOR_EXP) - colourPowLo) / colourPowSpan - 0.5) <= LEGEND_MID_SLACK ? colourMids[0] : colourMids[1] > domain('color')[0] && colourMids[1] < domain('color')[1] && abs((pow(colourMids[1], COLOR_EXP) - colourPowLo) / colourPowSpan - 0.5) <= LEGEND_MID_SLACK ? colourMids[1] : colourMids[2] > domain('color')[0] && colourMids[2] < domain('color')[1] && abs((pow(colourMids[2], COLOR_EXP) - colourPowLo) / colourPowSpan - 0.5) <= LEGEND_MID_SLACK ? colourMids[2] : colourMids[3] > domain('color')[0] && colourMids[3] < domain('color')[1] && abs((pow(colourMids[3], COLOR_EXP) - colourPowLo) / colourPowSpan - 0.5) <= LEGEND_MID_SLACK ? colourMids[3] : colourMidExact"},
+    {"name": "colourMidPerc", "expr": "colourFlat ? 0.5 : (pow(colourMid, COLOR_EXP) - colourPowLo) / colourPowSpan"},
+    {"name": "colourMidTop", "expr": "(1 - colourMidPerc) * LEGEND_BAR - (colourMidPerc <= 0 ? LEGEND_LABEL : colourMidPerc >= 1 ? 0 : LEGEND_LABEL / 2)"},
+    {"name": "colourMidBottom", "expr": "(1 - colourMidPerc) * LEGEND_BAR + (colourMidPerc <= 0 ? 0 : colourMidPerc >= 1 ? LEGEND_LABEL : LEGEND_LABEL / 2)"},
+    {"name": "colourBelow0", "expr": "colourTopUp && colourMidPerc < colourPerc[0] ? min(1 / 0, colourMidTop) : 1 / 0"},
+    {"name": "colourShow0", "expr": "isFinite(colourCand[0]) && colourBelow0 - colourBottom[0] >= LEGEND_GAP && (!colourTopUp || (colourMidPerc > colourPerc[0] ? colourTop[0] - colourMidBottom : colourTop[0] - LEGEND_LABEL) >= LEGEND_GAP) ? colourTop[0] : colourBelow0"},
+    {"name": "colourBelow1", "expr": "colourTopUp && colourMidPerc < colourPerc[1] ? min(colourShow0, colourMidTop) : colourShow0"},
+    {"name": "colourShow1", "expr": "isFinite(colourCand[1]) && colourBelow1 - colourBottom[1] >= LEGEND_GAP && (!colourTopUp || (colourMidPerc > colourPerc[1] ? colourTop[1] - colourMidBottom : colourTop[1] - LEGEND_LABEL) >= LEGEND_GAP) ? colourTop[1] : colourBelow1"},
+    {"name": "colourBelow2", "expr": "colourTopUp && colourMidPerc < colourPerc[2] ? min(colourShow1, colourMidTop) : colourShow1"},
+    {"name": "colourShow2", "expr": "isFinite(colourCand[2]) && colourBelow2 - colourBottom[2] >= LEGEND_GAP && (!colourTopUp || (colourMidPerc > colourPerc[2] ? colourTop[2] - colourMidBottom : colourTop[2] - LEGEND_LABEL) >= LEGEND_GAP) ? colourTop[2] : colourBelow2"},
+    {"name": "colourBelow3", "expr": "colourTopUp && colourMidPerc < colourPerc[3] ? min(colourShow2, colourMidTop) : colourShow2"},
+    {"name": "colourShow3", "expr": "isFinite(colourCand[3]) && colourBelow3 - colourBottom[3] >= LEGEND_GAP && (!colourTopUp || (colourMidPerc > colourPerc[3] ? colourTop[3] - colourMidBottom : colourTop[3] - LEGEND_LABEL) >= LEGEND_GAP) ? colourTop[3] : colourBelow3"},
+    {"name": "colourBelow4", "expr": "colourTopUp && colourMidPerc < colourPerc[4] ? min(colourShow3, colourMidTop) : colourShow3"},
+    {"name": "colourShow4", "expr": "isFinite(colourCand[4]) && colourBelow4 - colourBottom[4] >= LEGEND_GAP && (!colourTopUp || (colourMidPerc > colourPerc[4] ? colourTop[4] - colourMidBottom : colourTop[4] - LEGEND_LABEL) >= LEGEND_GAP) ? colourTop[4] : colourBelow4"},
+    {"name": "colourBelow5", "expr": "colourTopUp && colourMidPerc < colourPerc[5] ? min(colourShow4, colourMidTop) : colourShow4"},
+    {"name": "colourShow5", "expr": "isFinite(colourCand[5]) && colourBelow5 - colourBottom[5] >= LEGEND_GAP && (!colourTopUp || (colourMidPerc > colourPerc[5] ? colourTop[5] - colourMidBottom : colourTop[5] - LEGEND_LABEL) >= LEGEND_GAP) ? colourTop[5] : colourBelow5"},
+    {"name": "colourBelow6", "expr": "colourTopUp && colourMidPerc < colourPerc[6] ? min(colourShow5, colourMidTop) : colourShow5"},
+    {"name": "colourShow6", "expr": "isFinite(colourCand[6]) && colourBelow6 - colourBottom[6] >= LEGEND_GAP && (!colourTopUp || (colourMidPerc > colourPerc[6] ? colourTop[6] - colourMidBottom : colourTop[6] - LEGEND_LABEL) >= LEGEND_GAP) ? colourTop[6] : colourBelow6"},
+    {"name": "colourValues", "expr": "slice([colourCandidates > 0 ? colourCand[0] : colourCandidates === 0 ? colourMid : domain('color')[1], colourCandidates > 1 ? colourCand[1] : colourCandidates === 1 ? colourMid : domain('color')[1], colourCandidates > 2 ? colourCand[2] : colourCandidates === 2 ? colourMid : domain('color')[1], colourCandidates > 3 ? colourCand[3] : colourCandidates === 3 ? colourMid : domain('color')[1], colourCandidates > 4 ? colourCand[4] : colourCandidates === 4 ? colourMid : domain('color')[1], colourCandidates > 5 ? colourCand[5] : colourCandidates === 5 ? colourMid : domain('color')[1], colourCandidates > 6 ? colourCand[6] : colourCandidates === 6 ? colourMid : domain('color')[1], colourCandidates === 7 ? colourMid : domain('color')[1], domain('color')[1]], 0, colourCandidates + (colourTopUp ? 2 : 0))"},
+    {"name": "colourShown", "expr": "[colourCandidates > 0 ? colourShow0 < colourBelow0 : colourTopUp, colourCandidates > 1 ? colourShow1 < colourBelow1 : colourTopUp, colourCandidates > 2 ? colourShow2 < colourBelow2 : colourTopUp, colourCandidates > 3 ? colourShow3 < colourBelow3 : colourTopUp, colourCandidates > 4 ? colourShow4 < colourBelow4 : colourTopUp, colourCandidates > 5 ? colourShow5 < colourBelow5 : colourTopUp, colourCandidates > 6 ? colourShow6 < colourBelow6 : colourTopUp, colourTopUp, colourTopUp]"},
+    {"name": "heatColourTickStep", "expr": "(domain('heat_view_fill')[1] - domain('heat_view_fill')[0]) / max(2, 2 * floor(LEGEND_BAR / 100))"},
+    {"name": "heatColourTickPower", "expr": "floor(log(heatColourTickStep) / LN10)"},
+    {"name": "heatColourTickFactor", "expr": "heatColourTickStep / pow(10, heatColourTickPower) >= sqrt(50) ? 10 : heatColourTickStep / pow(10, heatColourTickPower) >= sqrt(10) ? 5 : heatColourTickStep / pow(10, heatColourTickPower) >= sqrt(2) ? 2 : 1"},
+    {"name": "heatColourTickInc", "expr": "heatColourTickPower < 0 ? -(pow(10, -heatColourTickPower) / heatColourTickFactor) : pow(10, heatColourTickPower) * heatColourTickFactor"},
+    {"name": "heatColourTickFirst", "expr": "heatColourTickInc < 0 ? (round(domain('heat_view_fill')[0] * -heatColourTickInc) / -heatColourTickInc < domain('heat_view_fill')[0] ? round(domain('heat_view_fill')[0] * -heatColourTickInc) + 1 : round(domain('heat_view_fill')[0] * -heatColourTickInc)) : (round(domain('heat_view_fill')[0] / heatColourTickInc) * heatColourTickInc < domain('heat_view_fill')[0] ? round(domain('heat_view_fill')[0] / heatColourTickInc) + 1 : round(domain('heat_view_fill')[0] / heatColourTickInc))"},
+    {"name": "heatColourTickLast", "expr": "heatColourTickInc < 0 ? (round(domain('heat_view_fill')[1] * -heatColourTickInc) / -heatColourTickInc > domain('heat_view_fill')[1] ? round(domain('heat_view_fill')[1] * -heatColourTickInc) - 1 : round(domain('heat_view_fill')[1] * -heatColourTickInc)) : (round(domain('heat_view_fill')[1] / heatColourTickInc) * heatColourTickInc > domain('heat_view_fill')[1] ? round(domain('heat_view_fill')[1] / heatColourTickInc) - 1 : round(domain('heat_view_fill')[1] / heatColourTickInc))"},
+    {"name": "heatColourFlat", "expr": "!(domain('heat_view_fill')[1] - domain('heat_view_fill')[0]) || !isFinite(domain('heat_view_fill')[1] - domain('heat_view_fill')[0]) || pow(domain('heat_view_fill')[1], HEAT_EXP) === pow(domain('heat_view_fill')[0], HEAT_EXP)"},
+    {"name": "heatColourPowLo", "expr": "pow(domain('heat_view_fill')[0], HEAT_EXP)"},
+    {"name": "heatColourPowSpan", "expr": "pow(domain('heat_view_fill')[1], HEAT_EXP) - pow(domain('heat_view_fill')[0], HEAT_EXP)"},
+    {"name": "heatColourTicks", "expr": "heatColourTickLast - heatColourTickFirst + 1"},
+    {"name": "heatColourCandidates", "expr": "!isFinite(domain('heat_view_fill')[1] - domain('heat_view_fill')[0]) ? 0 : !(domain('heat_view_fill')[1] - domain('heat_view_fill')[0]) ? 1 : heatColourTicks >= 3 ? min(heatColourTicks, 7) : 2"},
+    {"name": "heatColourCand", "expr": "[heatColourCandidates > 0 ? (heatColourTicks >= 3 ? (heatColourTickInc < 0 ? (heatColourTickFirst + 0) / -heatColourTickInc : (heatColourTickFirst + 0) * heatColourTickInc) : domain('heat_view_fill')[0]) : NaN, heatColourCandidates > 1 ? (heatColourTicks >= 3 ? (heatColourTickInc < 0 ? (heatColourTickFirst + 1) / -heatColourTickInc : (heatColourTickFirst + 1) * heatColourTickInc) : domain('heat_view_fill')[1]) : NaN, heatColourCandidates > 2 ? (heatColourTicks >= 3 ? (heatColourTickInc < 0 ? (heatColourTickFirst + 2) / -heatColourTickInc : (heatColourTickFirst + 2) * heatColourTickInc) : domain('heat_view_fill')[1]) : NaN, heatColourCandidates > 3 ? (heatColourTicks >= 3 ? (heatColourTickInc < 0 ? (heatColourTickFirst + 3) / -heatColourTickInc : (heatColourTickFirst + 3) * heatColourTickInc) : domain('heat_view_fill')[1]) : NaN, heatColourCandidates > 4 ? (heatColourTicks >= 3 ? (heatColourTickInc < 0 ? (heatColourTickFirst + 4) / -heatColourTickInc : (heatColourTickFirst + 4) * heatColourTickInc) : domain('heat_view_fill')[1]) : NaN, heatColourCandidates > 5 ? (heatColourTicks >= 3 ? (heatColourTickInc < 0 ? (heatColourTickFirst + 5) / -heatColourTickInc : (heatColourTickFirst + 5) * heatColourTickInc) : domain('heat_view_fill')[1]) : NaN, heatColourCandidates > 6 ? (heatColourTicks >= 3 ? (heatColourTickInc < 0 ? (heatColourTickFirst + 6) / -heatColourTickInc : (heatColourTickFirst + 6) * heatColourTickInc) : domain('heat_view_fill')[1]) : NaN]"},
+    {"name": "heatColourPerc", "expr": "[heatColourFlat ? 0.5 : (pow(heatColourCand[0], HEAT_EXP) - heatColourPowLo) / heatColourPowSpan, heatColourFlat ? 0.5 : (pow(heatColourCand[1], HEAT_EXP) - heatColourPowLo) / heatColourPowSpan, heatColourFlat ? 0.5 : (pow(heatColourCand[2], HEAT_EXP) - heatColourPowLo) / heatColourPowSpan, heatColourFlat ? 0.5 : (pow(heatColourCand[3], HEAT_EXP) - heatColourPowLo) / heatColourPowSpan, heatColourFlat ? 0.5 : (pow(heatColourCand[4], HEAT_EXP) - heatColourPowLo) / heatColourPowSpan, heatColourFlat ? 0.5 : (pow(heatColourCand[5], HEAT_EXP) - heatColourPowLo) / heatColourPowSpan, heatColourFlat ? 0.5 : (pow(heatColourCand[6], HEAT_EXP) - heatColourPowLo) / heatColourPowSpan]"},
+    {"name": "heatColourTop", "expr": "[(1 - heatColourPerc[0]) * LEGEND_BAR - (heatColourPerc[0] <= 0 ? LEGEND_LABEL : heatColourPerc[0] >= 1 ? 0 : LEGEND_LABEL / 2), (1 - heatColourPerc[1]) * LEGEND_BAR - (heatColourPerc[1] <= 0 ? LEGEND_LABEL : heatColourPerc[1] >= 1 ? 0 : LEGEND_LABEL / 2), (1 - heatColourPerc[2]) * LEGEND_BAR - (heatColourPerc[2] <= 0 ? LEGEND_LABEL : heatColourPerc[2] >= 1 ? 0 : LEGEND_LABEL / 2), (1 - heatColourPerc[3]) * LEGEND_BAR - (heatColourPerc[3] <= 0 ? LEGEND_LABEL : heatColourPerc[3] >= 1 ? 0 : LEGEND_LABEL / 2), (1 - heatColourPerc[4]) * LEGEND_BAR - (heatColourPerc[4] <= 0 ? LEGEND_LABEL : heatColourPerc[4] >= 1 ? 0 : LEGEND_LABEL / 2), (1 - heatColourPerc[5]) * LEGEND_BAR - (heatColourPerc[5] <= 0 ? LEGEND_LABEL : heatColourPerc[5] >= 1 ? 0 : LEGEND_LABEL / 2), (1 - heatColourPerc[6]) * LEGEND_BAR - (heatColourPerc[6] <= 0 ? LEGEND_LABEL : heatColourPerc[6] >= 1 ? 0 : LEGEND_LABEL / 2)]"},
+    {"name": "heatColourBottom", "expr": "[(1 - heatColourPerc[0]) * LEGEND_BAR + (heatColourPerc[0] <= 0 ? 0 : heatColourPerc[0] >= 1 ? LEGEND_LABEL : LEGEND_LABEL / 2), (1 - heatColourPerc[1]) * LEGEND_BAR + (heatColourPerc[1] <= 0 ? 0 : heatColourPerc[1] >= 1 ? LEGEND_LABEL : LEGEND_LABEL / 2), (1 - heatColourPerc[2]) * LEGEND_BAR + (heatColourPerc[2] <= 0 ? 0 : heatColourPerc[2] >= 1 ? LEGEND_LABEL : LEGEND_LABEL / 2), (1 - heatColourPerc[3]) * LEGEND_BAR + (heatColourPerc[3] <= 0 ? 0 : heatColourPerc[3] >= 1 ? LEGEND_LABEL : LEGEND_LABEL / 2), (1 - heatColourPerc[4]) * LEGEND_BAR + (heatColourPerc[4] <= 0 ? 0 : heatColourPerc[4] >= 1 ? LEGEND_LABEL : LEGEND_LABEL / 2), (1 - heatColourPerc[5]) * LEGEND_BAR + (heatColourPerc[5] <= 0 ? 0 : heatColourPerc[5] >= 1 ? LEGEND_LABEL : LEGEND_LABEL / 2), (1 - heatColourPerc[6]) * LEGEND_BAR + (heatColourPerc[6] <= 0 ? 0 : heatColourPerc[6] >= 1 ? LEGEND_LABEL : LEGEND_LABEL / 2)]"},
+    {"name": "heatColourKept0", "expr": "isFinite(heatColourCand[0]) && 1 / 0 - heatColourBottom[0] >= LEGEND_GAP ? heatColourTop[0] : 1 / 0"},
+    {"name": "heatColourKept1", "expr": "isFinite(heatColourCand[1]) && heatColourKept0 - heatColourBottom[1] >= LEGEND_GAP ? heatColourTop[1] : heatColourKept0"},
+    {"name": "heatColourKept2", "expr": "isFinite(heatColourCand[2]) && heatColourKept1 - heatColourBottom[2] >= LEGEND_GAP ? heatColourTop[2] : heatColourKept1"},
+    {"name": "heatColourKept3", "expr": "isFinite(heatColourCand[3]) && heatColourKept2 - heatColourBottom[3] >= LEGEND_GAP ? heatColourTop[3] : heatColourKept2"},
+    {"name": "heatColourKept4", "expr": "isFinite(heatColourCand[4]) && heatColourKept3 - heatColourBottom[4] >= LEGEND_GAP ? heatColourTop[4] : heatColourKept3"},
+    {"name": "heatColourKept5", "expr": "isFinite(heatColourCand[5]) && heatColourKept4 - heatColourBottom[5] >= LEGEND_GAP ? heatColourTop[5] : heatColourKept4"},
+    {"name": "heatColourKept6", "expr": "isFinite(heatColourCand[6]) && heatColourKept5 - heatColourBottom[6] >= LEGEND_GAP ? heatColourTop[6] : heatColourKept5"},
+    {"name": "heatColourShownRound", "expr": "(heatColourKept0 < 1 / 0) + (heatColourKept1 < heatColourKept0) + (heatColourKept2 < heatColourKept1) + (heatColourKept3 < heatColourKept2) + (heatColourKept4 < heatColourKept3) + (heatColourKept5 < heatColourKept4) + (heatColourKept6 < heatColourKept5)"},
+    {"name": "heatColourTopUp", "expr": "!heatColourFlat && heatColourCandidates >= 2 && heatColourShownRound < 3"},
+    {"name": "heatColourMidExact", "expr": "pow(heatColourPowLo + 0.5 * heatColourPowSpan, 1 / HEAT_EXP)"},
+    {"name": "heatColourMidPower", "expr": "floor(log(abs((heatColourMidExact + heatColourShift))) / LN10)"},
+    {"name": "heatColourMids", "expr": "[(heatColourMidPower >= 0 ? round((heatColourMidExact + heatColourShift) / pow(10, heatColourMidPower)) * pow(10, heatColourMidPower) : round((heatColourMidExact + heatColourShift) * pow(10, -heatColourMidPower)) / pow(10, -heatColourMidPower)) - heatColourShift, (heatColourMidPower - 1 >= 0 ? round((heatColourMidExact + heatColourShift) / pow(10, heatColourMidPower - 1)) * pow(10, heatColourMidPower - 1) : round((heatColourMidExact + heatColourShift) * pow(10, 1 - heatColourMidPower)) / pow(10, 1 - heatColourMidPower)) - heatColourShift, (heatColourMidPower - 2 >= 0 ? round((heatColourMidExact + heatColourShift) / pow(10, heatColourMidPower - 2)) * pow(10, heatColourMidPower - 2) : round((heatColourMidExact + heatColourShift) * pow(10, 2 - heatColourMidPower)) / pow(10, 2 - heatColourMidPower)) - heatColourShift, (heatColourMidPower - 3 >= 0 ? round((heatColourMidExact + heatColourShift) / pow(10, heatColourMidPower - 3)) * pow(10, heatColourMidPower - 3) : round((heatColourMidExact + heatColourShift) * pow(10, 3 - heatColourMidPower)) / pow(10, 3 - heatColourMidPower)) - heatColourShift]"},
+    {"name": "heatColourMidDay", "expr": "round((heatColourMidExact + heatColourShift) / DAY_MS) * DAY_MS - heatColourShift"},
+    {"name": "heatColourMid", "expr": "HEAT_COLOR === 'time' ? (heatColourMidDay > domain('heat_view_fill')[0] && heatColourMidDay < domain('heat_view_fill')[1] && abs((pow(heatColourMidDay, HEAT_EXP) - heatColourPowLo) / heatColourPowSpan - 0.5) <= LEGEND_MID_SLACK ? heatColourMidDay : heatColourMidExact) : heatColourMids[0] > domain('heat_view_fill')[0] && heatColourMids[0] < domain('heat_view_fill')[1] && abs((pow(heatColourMids[0], HEAT_EXP) - heatColourPowLo) / heatColourPowSpan - 0.5) <= LEGEND_MID_SLACK ? heatColourMids[0] : heatColourMids[1] > domain('heat_view_fill')[0] && heatColourMids[1] < domain('heat_view_fill')[1] && abs((pow(heatColourMids[1], HEAT_EXP) - heatColourPowLo) / heatColourPowSpan - 0.5) <= LEGEND_MID_SLACK ? heatColourMids[1] : heatColourMids[2] > domain('heat_view_fill')[0] && heatColourMids[2] < domain('heat_view_fill')[1] && abs((pow(heatColourMids[2], HEAT_EXP) - heatColourPowLo) / heatColourPowSpan - 0.5) <= LEGEND_MID_SLACK ? heatColourMids[2] : heatColourMids[3] > domain('heat_view_fill')[0] && heatColourMids[3] < domain('heat_view_fill')[1] && abs((pow(heatColourMids[3], HEAT_EXP) - heatColourPowLo) / heatColourPowSpan - 0.5) <= LEGEND_MID_SLACK ? heatColourMids[3] : heatColourMidExact"},
+    {"name": "heatColourMidPerc", "expr": "heatColourFlat ? 0.5 : (pow(heatColourMid, HEAT_EXP) - heatColourPowLo) / heatColourPowSpan"},
+    {"name": "heatColourMidTop", "expr": "(1 - heatColourMidPerc) * LEGEND_BAR - (heatColourMidPerc <= 0 ? LEGEND_LABEL : heatColourMidPerc >= 1 ? 0 : LEGEND_LABEL / 2)"},
+    {"name": "heatColourMidBottom", "expr": "(1 - heatColourMidPerc) * LEGEND_BAR + (heatColourMidPerc <= 0 ? 0 : heatColourMidPerc >= 1 ? LEGEND_LABEL : LEGEND_LABEL / 2)"},
+    {"name": "heatColourBelow0", "expr": "heatColourTopUp && heatColourMidPerc < heatColourPerc[0] ? min(1 / 0, heatColourMidTop) : 1 / 0"},
+    {"name": "heatColourShow0", "expr": "isFinite(heatColourCand[0]) && heatColourBelow0 - heatColourBottom[0] >= LEGEND_GAP && (!heatColourTopUp || (heatColourMidPerc > heatColourPerc[0] ? heatColourTop[0] - heatColourMidBottom : heatColourTop[0] - LEGEND_LABEL) >= LEGEND_GAP) ? heatColourTop[0] : heatColourBelow0"},
+    {"name": "heatColourBelow1", "expr": "heatColourTopUp && heatColourMidPerc < heatColourPerc[1] ? min(heatColourShow0, heatColourMidTop) : heatColourShow0"},
+    {"name": "heatColourShow1", "expr": "isFinite(heatColourCand[1]) && heatColourBelow1 - heatColourBottom[1] >= LEGEND_GAP && (!heatColourTopUp || (heatColourMidPerc > heatColourPerc[1] ? heatColourTop[1] - heatColourMidBottom : heatColourTop[1] - LEGEND_LABEL) >= LEGEND_GAP) ? heatColourTop[1] : heatColourBelow1"},
+    {"name": "heatColourBelow2", "expr": "heatColourTopUp && heatColourMidPerc < heatColourPerc[2] ? min(heatColourShow1, heatColourMidTop) : heatColourShow1"},
+    {"name": "heatColourShow2", "expr": "isFinite(heatColourCand[2]) && heatColourBelow2 - heatColourBottom[2] >= LEGEND_GAP && (!heatColourTopUp || (heatColourMidPerc > heatColourPerc[2] ? heatColourTop[2] - heatColourMidBottom : heatColourTop[2] - LEGEND_LABEL) >= LEGEND_GAP) ? heatColourTop[2] : heatColourBelow2"},
+    {"name": "heatColourBelow3", "expr": "heatColourTopUp && heatColourMidPerc < heatColourPerc[3] ? min(heatColourShow2, heatColourMidTop) : heatColourShow2"},
+    {"name": "heatColourShow3", "expr": "isFinite(heatColourCand[3]) && heatColourBelow3 - heatColourBottom[3] >= LEGEND_GAP && (!heatColourTopUp || (heatColourMidPerc > heatColourPerc[3] ? heatColourTop[3] - heatColourMidBottom : heatColourTop[3] - LEGEND_LABEL) >= LEGEND_GAP) ? heatColourTop[3] : heatColourBelow3"},
+    {"name": "heatColourBelow4", "expr": "heatColourTopUp && heatColourMidPerc < heatColourPerc[4] ? min(heatColourShow3, heatColourMidTop) : heatColourShow3"},
+    {"name": "heatColourShow4", "expr": "isFinite(heatColourCand[4]) && heatColourBelow4 - heatColourBottom[4] >= LEGEND_GAP && (!heatColourTopUp || (heatColourMidPerc > heatColourPerc[4] ? heatColourTop[4] - heatColourMidBottom : heatColourTop[4] - LEGEND_LABEL) >= LEGEND_GAP) ? heatColourTop[4] : heatColourBelow4"},
+    {"name": "heatColourBelow5", "expr": "heatColourTopUp && heatColourMidPerc < heatColourPerc[5] ? min(heatColourShow4, heatColourMidTop) : heatColourShow4"},
+    {"name": "heatColourShow5", "expr": "isFinite(heatColourCand[5]) && heatColourBelow5 - heatColourBottom[5] >= LEGEND_GAP && (!heatColourTopUp || (heatColourMidPerc > heatColourPerc[5] ? heatColourTop[5] - heatColourMidBottom : heatColourTop[5] - LEGEND_LABEL) >= LEGEND_GAP) ? heatColourTop[5] : heatColourBelow5"},
+    {"name": "heatColourBelow6", "expr": "heatColourTopUp && heatColourMidPerc < heatColourPerc[6] ? min(heatColourShow5, heatColourMidTop) : heatColourShow5"},
+    {"name": "heatColourShow6", "expr": "isFinite(heatColourCand[6]) && heatColourBelow6 - heatColourBottom[6] >= LEGEND_GAP && (!heatColourTopUp || (heatColourMidPerc > heatColourPerc[6] ? heatColourTop[6] - heatColourMidBottom : heatColourTop[6] - LEGEND_LABEL) >= LEGEND_GAP) ? heatColourTop[6] : heatColourBelow6"},
+    {"name": "heatColourValues", "expr": "slice([heatColourCandidates > 0 ? heatColourCand[0] : heatColourCandidates === 0 ? heatColourMid : domain('heat_view_fill')[1], heatColourCandidates > 1 ? heatColourCand[1] : heatColourCandidates === 1 ? heatColourMid : domain('heat_view_fill')[1], heatColourCandidates > 2 ? heatColourCand[2] : heatColourCandidates === 2 ? heatColourMid : domain('heat_view_fill')[1], heatColourCandidates > 3 ? heatColourCand[3] : heatColourCandidates === 3 ? heatColourMid : domain('heat_view_fill')[1], heatColourCandidates > 4 ? heatColourCand[4] : heatColourCandidates === 4 ? heatColourMid : domain('heat_view_fill')[1], heatColourCandidates > 5 ? heatColourCand[5] : heatColourCandidates === 5 ? heatColourMid : domain('heat_view_fill')[1], heatColourCandidates > 6 ? heatColourCand[6] : heatColourCandidates === 6 ? heatColourMid : domain('heat_view_fill')[1], heatColourCandidates === 7 ? heatColourMid : domain('heat_view_fill')[1], domain('heat_view_fill')[1]], 0, heatColourCandidates + (heatColourTopUp ? 2 : 0))"},
+    {"name": "heatColourShown", "expr": "[heatColourCandidates > 0 ? heatColourShow0 < heatColourBelow0 : heatColourTopUp, heatColourCandidates > 1 ? heatColourShow1 < heatColourBelow1 : heatColourTopUp, heatColourCandidates > 2 ? heatColourShow2 < heatColourBelow2 : heatColourTopUp, heatColourCandidates > 3 ? heatColourShow3 < heatColourBelow3 : heatColourTopUp, heatColourCandidates > 4 ? heatColourShow4 < heatColourBelow4 : heatColourTopUp, heatColourCandidates > 5 ? heatColourShow5 < heatColourBelow5 : heatColourTopUp, heatColourCandidates > 6 ? heatColourShow6 < heatColourBelow6 : heatColourTopUp, heatColourTopUp, heatColourTopUp]"},
+    {"name": "fillFixed", "expr": "FILL_VAR === 'always' ? 1 : FILL_VAR === 'none' ? 0 : null"},
+    {"name": "fillByFlag", "expr": "FILL_VAR === 'tsunami' || FILL_VAR === 'is_sig'"},
+    {"name": "fillExtent", "expr": "extent(pluck(data('eq'), FILL_VAR))"},
+    {"name": "fillSpan", "expr": "(fillExtent[1] - fillExtent[0]) || 1"},
+    {"name": "hist1Extent", "expr": "extent(pluck(data('eq'), HIST1))"},
+    {"name": "hist1Span", "expr": "(hist1Extent[1] - hist1Extent[0]) || 1"},
+    {"name": "hist1Log", "expr": "HIST1_X_LOG && HIST1 !== 'time'"},
+    {"name": "hist1Lo", "expr": "hist1Log ? (hist1Extent[0] < 0 ? -1 : 1) * log(1 + abs(hist1Extent[0])) : hist1Extent[0]"},
+    {"name": "hist1Reach", "expr": "((hist1Log ? (hist1Extent[1] < 0 ? -1 : 1) * log(1 + abs(hist1Extent[1])) : hist1Extent[1]) - hist1Lo) || 1"},
+    {"name": "hist1LowAbs", "expr": "abs(hist1Extent[0])"},
+    {"name": "hist1LowDecade", "expr": "floor(log(hist1LowAbs) / LN10 + EPS)"},
+    {"name": "hist1LowLead", "expr": "hist1LowAbs / pow(10, hist1LowDecade)"},
+    {"name": "hist1LowRank", "expr": "hist1LowAbs < 1 ? 0 : 3 * hist1LowDecade + (hist1LowLead >= 5 ? 3 : hist1LowLead >= 2 ? 2 : 1)"},
+    {"name": "hist1LowIsRound", "expr": "hist1LowAbs >= 1 && (hist1LowLead === 1 || hist1LowLead === 2 || hist1LowLead === 5)"},
+    {"name": "hist1HighAbs", "expr": "abs(hist1Extent[1])"},
+    {"name": "hist1HighDecade", "expr": "floor(log(hist1HighAbs) / LN10 + EPS)"},
+    {"name": "hist1HighLead", "expr": "hist1HighAbs / pow(10, hist1HighDecade)"},
+    {"name": "hist1HighRank", "expr": "hist1HighAbs < 1 ? 0 : 3 * hist1HighDecade + (hist1HighLead >= 5 ? 3 : hist1HighLead >= 2 ? 2 : 1)"},
+    {"name": "hist1HighIsRound", "expr": "hist1HighAbs >= 1 && (hist1HighLead === 1 || hist1HighLead === 2 || hist1HighLead === 5)"},
+    {"name": "hist1RoundCount", "expr": "hist1Extent[0] > 0 ? hist1HighRank - hist1LowRank + (hist1LowIsRound ? 1 : 0) : hist1Extent[1] < 0 ? hist1LowRank - hist1HighRank + (hist1HighIsRound ? 1 : 0) : hist1LowRank + hist1HighRank + 1"},
+    {"name": "hist1Round", "expr": "hist1Log && hist1RoundCount >= 3"},
+    {"name": "hist1LogTicks", "expr": "[((LOG_TICKS[0] - hist1Lo) / hist1Reach > 1 - EPS ? (LOG_TICKS[0] - hist1Lo) / hist1Reach + 2 : (LOG_TICKS[0] - hist1Lo) / hist1Reach < EPS ? (LOG_TICKS[0] - hist1Lo) / hist1Reach - 2 : (LOG_TICKS[0] - hist1Lo) / hist1Reach), ((LOG_TICKS[1] - hist1Lo) / hist1Reach > 1 - EPS ? (LOG_TICKS[1] - hist1Lo) / hist1Reach + 2 : (LOG_TICKS[1] - hist1Lo) / hist1Reach < EPS ? (LOG_TICKS[1] - hist1Lo) / hist1Reach - 2 : (LOG_TICKS[1] - hist1Lo) / hist1Reach), ((LOG_TICKS[2] - hist1Lo) / hist1Reach > 1 - EPS ? (LOG_TICKS[2] - hist1Lo) / hist1Reach + 2 : (LOG_TICKS[2] - hist1Lo) / hist1Reach < EPS ? (LOG_TICKS[2] - hist1Lo) / hist1Reach - 2 : (LOG_TICKS[2] - hist1Lo) / hist1Reach), ((LOG_TICKS[3] - hist1Lo) / hist1Reach > 1 - EPS ? (LOG_TICKS[3] - hist1Lo) / hist1Reach + 2 : (LOG_TICKS[3] - hist1Lo) / hist1Reach < EPS ? (LOG_TICKS[3] - hist1Lo) / hist1Reach - 2 : (LOG_TICKS[3] - hist1Lo) / hist1Reach), ((LOG_TICKS[4] - hist1Lo) / hist1Reach > 1 - EPS ? (LOG_TICKS[4] - hist1Lo) / hist1Reach + 2 : (LOG_TICKS[4] - hist1Lo) / hist1Reach < EPS ? (LOG_TICKS[4] - hist1Lo) / hist1Reach - 2 : (LOG_TICKS[4] - hist1Lo) / hist1Reach), ((LOG_TICKS[5] - hist1Lo) / hist1Reach > 1 - EPS ? (LOG_TICKS[5] - hist1Lo) / hist1Reach + 2 : (LOG_TICKS[5] - hist1Lo) / hist1Reach < EPS ? (LOG_TICKS[5] - hist1Lo) / hist1Reach - 2 : (LOG_TICKS[5] - hist1Lo) / hist1Reach), ((LOG_TICKS[6] - hist1Lo) / hist1Reach > 1 - EPS ? (LOG_TICKS[6] - hist1Lo) / hist1Reach + 2 : (LOG_TICKS[6] - hist1Lo) / hist1Reach < EPS ? (LOG_TICKS[6] - hist1Lo) / hist1Reach - 2 : (LOG_TICKS[6] - hist1Lo) / hist1Reach), ((LOG_TICKS[7] - hist1Lo) / hist1Reach > 1 - EPS ? (LOG_TICKS[7] - hist1Lo) / hist1Reach + 2 : (LOG_TICKS[7] - hist1Lo) / hist1Reach < EPS ? (LOG_TICKS[7] - hist1Lo) / hist1Reach - 2 : (LOG_TICKS[7] - hist1Lo) / hist1Reach), ((LOG_TICKS[8] - hist1Lo) / hist1Reach > 1 - EPS ? (LOG_TICKS[8] - hist1Lo) / hist1Reach + 2 : (LOG_TICKS[8] - hist1Lo) / hist1Reach < EPS ? (LOG_TICKS[8] - hist1Lo) / hist1Reach - 2 : (LOG_TICKS[8] - hist1Lo) / hist1Reach), ((LOG_TICKS[9] - hist1Lo) / hist1Reach > 1 - EPS ? (LOG_TICKS[9] - hist1Lo) / hist1Reach + 2 : (LOG_TICKS[9] - hist1Lo) / hist1Reach < EPS ? (LOG_TICKS[9] - hist1Lo) / hist1Reach - 2 : (LOG_TICKS[9] - hist1Lo) / hist1Reach), ((LOG_TICKS[10] - hist1Lo) / hist1Reach > 1 - EPS ? (LOG_TICKS[10] - hist1Lo) / hist1Reach + 2 : (LOG_TICKS[10] - hist1Lo) / hist1Reach < EPS ? (LOG_TICKS[10] - hist1Lo) / hist1Reach - 2 : (LOG_TICKS[10] - hist1Lo) / hist1Reach), ((LOG_TICKS[11] - hist1Lo) / hist1Reach > 1 - EPS ? (LOG_TICKS[11] - hist1Lo) / hist1Reach + 2 : (LOG_TICKS[11] - hist1Lo) / hist1Reach < EPS ? (LOG_TICKS[11] - hist1Lo) / hist1Reach - 2 : (LOG_TICKS[11] - hist1Lo) / hist1Reach), ((LOG_TICKS[12] - hist1Lo) / hist1Reach > 1 - EPS ? (LOG_TICKS[12] - hist1Lo) / hist1Reach + 2 : (LOG_TICKS[12] - hist1Lo) / hist1Reach < EPS ? (LOG_TICKS[12] - hist1Lo) / hist1Reach - 2 : (LOG_TICKS[12] - hist1Lo) / hist1Reach), ((LOG_TICKS[13] - hist1Lo) / hist1Reach > 1 - EPS ? (LOG_TICKS[13] - hist1Lo) / hist1Reach + 2 : (LOG_TICKS[13] - hist1Lo) / hist1Reach < EPS ? (LOG_TICKS[13] - hist1Lo) / hist1Reach - 2 : (LOG_TICKS[13] - hist1Lo) / hist1Reach), ((LOG_TICKS[14] - hist1Lo) / hist1Reach > 1 - EPS ? (LOG_TICKS[14] - hist1Lo) / hist1Reach + 2 : (LOG_TICKS[14] - hist1Lo) / hist1Reach < EPS ? (LOG_TICKS[14] - hist1Lo) / hist1Reach - 2 : (LOG_TICKS[14] - hist1Lo) / hist1Reach), ((LOG_TICKS[15] - hist1Lo) / hist1Reach > 1 - EPS ? (LOG_TICKS[15] - hist1Lo) / hist1Reach + 2 : (LOG_TICKS[15] - hist1Lo) / hist1Reach < EPS ? (LOG_TICKS[15] - hist1Lo) / hist1Reach - 2 : (LOG_TICKS[15] - hist1Lo) / hist1Reach), ((LOG_TICKS[16] - hist1Lo) / hist1Reach > 1 - EPS ? (LOG_TICKS[16] - hist1Lo) / hist1Reach + 2 : (LOG_TICKS[16] - hist1Lo) / hist1Reach < EPS ? (LOG_TICKS[16] - hist1Lo) / hist1Reach - 2 : (LOG_TICKS[16] - hist1Lo) / hist1Reach), ((LOG_TICKS[17] - hist1Lo) / hist1Reach > 1 - EPS ? (LOG_TICKS[17] - hist1Lo) / hist1Reach + 2 : (LOG_TICKS[17] - hist1Lo) / hist1Reach < EPS ? (LOG_TICKS[17] - hist1Lo) / hist1Reach - 2 : (LOG_TICKS[17] - hist1Lo) / hist1Reach), ((LOG_TICKS[18] - hist1Lo) / hist1Reach > 1 - EPS ? (LOG_TICKS[18] - hist1Lo) / hist1Reach + 2 : (LOG_TICKS[18] - hist1Lo) / hist1Reach < EPS ? (LOG_TICKS[18] - hist1Lo) / hist1Reach - 2 : (LOG_TICKS[18] - hist1Lo) / hist1Reach), ((LOG_TICKS[19] - hist1Lo) / hist1Reach > 1 - EPS ? (LOG_TICKS[19] - hist1Lo) / hist1Reach + 2 : (LOG_TICKS[19] - hist1Lo) / hist1Reach < EPS ? (LOG_TICKS[19] - hist1Lo) / hist1Reach - 2 : (LOG_TICKS[19] - hist1Lo) / hist1Reach), ((LOG_TICKS[20] - hist1Lo) / hist1Reach > 1 - EPS ? (LOG_TICKS[20] - hist1Lo) / hist1Reach + 2 : (LOG_TICKS[20] - hist1Lo) / hist1Reach < EPS ? (LOG_TICKS[20] - hist1Lo) / hist1Reach - 2 : (LOG_TICKS[20] - hist1Lo) / hist1Reach), ((LOG_TICKS[21] - hist1Lo) / hist1Reach > 1 - EPS ? (LOG_TICKS[21] - hist1Lo) / hist1Reach + 2 : (LOG_TICKS[21] - hist1Lo) / hist1Reach < EPS ? (LOG_TICKS[21] - hist1Lo) / hist1Reach - 2 : (LOG_TICKS[21] - hist1Lo) / hist1Reach), ((LOG_TICKS[22] - hist1Lo) / hist1Reach > 1 - EPS ? (LOG_TICKS[22] - hist1Lo) / hist1Reach + 2 : (LOG_TICKS[22] - hist1Lo) / hist1Reach < EPS ? (LOG_TICKS[22] - hist1Lo) / hist1Reach - 2 : (LOG_TICKS[22] - hist1Lo) / hist1Reach), ((LOG_TICKS[23] - hist1Lo) / hist1Reach > 1 - EPS ? (LOG_TICKS[23] - hist1Lo) / hist1Reach + 2 : (LOG_TICKS[23] - hist1Lo) / hist1Reach < EPS ? (LOG_TICKS[23] - hist1Lo) / hist1Reach - 2 : (LOG_TICKS[23] - hist1Lo) / hist1Reach), ((LOG_TICKS[24] - hist1Lo) / hist1Reach > 1 - EPS ? (LOG_TICKS[24] - hist1Lo) / hist1Reach + 2 : (LOG_TICKS[24] - hist1Lo) / hist1Reach < EPS ? (LOG_TICKS[24] - hist1Lo) / hist1Reach - 2 : (LOG_TICKS[24] - hist1Lo) / hist1Reach), ((LOG_TICKS[25] - hist1Lo) / hist1Reach > 1 - EPS ? (LOG_TICKS[25] - hist1Lo) / hist1Reach + 2 : (LOG_TICKS[25] - hist1Lo) / hist1Reach < EPS ? (LOG_TICKS[25] - hist1Lo) / hist1Reach - 2 : (LOG_TICKS[25] - hist1Lo) / hist1Reach), ((LOG_TICKS[26] - hist1Lo) / hist1Reach > 1 - EPS ? (LOG_TICKS[26] - hist1Lo) / hist1Reach + 2 : (LOG_TICKS[26] - hist1Lo) / hist1Reach < EPS ? (LOG_TICKS[26] - hist1Lo) / hist1Reach - 2 : (LOG_TICKS[26] - hist1Lo) / hist1Reach), ((LOG_TICKS[27] - hist1Lo) / hist1Reach > 1 - EPS ? (LOG_TICKS[27] - hist1Lo) / hist1Reach + 2 : (LOG_TICKS[27] - hist1Lo) / hist1Reach < EPS ? (LOG_TICKS[27] - hist1Lo) / hist1Reach - 2 : (LOG_TICKS[27] - hist1Lo) / hist1Reach), ((LOG_TICKS[28] - hist1Lo) / hist1Reach > 1 - EPS ? (LOG_TICKS[28] - hist1Lo) / hist1Reach + 2 : (LOG_TICKS[28] - hist1Lo) / hist1Reach < EPS ? (LOG_TICKS[28] - hist1Lo) / hist1Reach - 2 : (LOG_TICKS[28] - hist1Lo) / hist1Reach), ((LOG_TICKS[29] - hist1Lo) / hist1Reach > 1 - EPS ? (LOG_TICKS[29] - hist1Lo) / hist1Reach + 2 : (LOG_TICKS[29] - hist1Lo) / hist1Reach < EPS ? (LOG_TICKS[29] - hist1Lo) / hist1Reach - 2 : (LOG_TICKS[29] - hist1Lo) / hist1Reach), ((LOG_TICKS[30] - hist1Lo) / hist1Reach > 1 - EPS ? (LOG_TICKS[30] - hist1Lo) / hist1Reach + 2 : (LOG_TICKS[30] - hist1Lo) / hist1Reach < EPS ? (LOG_TICKS[30] - hist1Lo) / hist1Reach - 2 : (LOG_TICKS[30] - hist1Lo) / hist1Reach), ((LOG_TICKS[31] - hist1Lo) / hist1Reach > 1 - EPS ? (LOG_TICKS[31] - hist1Lo) / hist1Reach + 2 : (LOG_TICKS[31] - hist1Lo) / hist1Reach < EPS ? (LOG_TICKS[31] - hist1Lo) / hist1Reach - 2 : (LOG_TICKS[31] - hist1Lo) / hist1Reach), ((LOG_TICKS[32] - hist1Lo) / hist1Reach > 1 - EPS ? (LOG_TICKS[32] - hist1Lo) / hist1Reach + 2 : (LOG_TICKS[32] - hist1Lo) / hist1Reach < EPS ? (LOG_TICKS[32] - hist1Lo) / hist1Reach - 2 : (LOG_TICKS[32] - hist1Lo) / hist1Reach), ((LOG_TICKS[33] - hist1Lo) / hist1Reach > 1 - EPS ? (LOG_TICKS[33] - hist1Lo) / hist1Reach + 2 : (LOG_TICKS[33] - hist1Lo) / hist1Reach < EPS ? (LOG_TICKS[33] - hist1Lo) / hist1Reach - 2 : (LOG_TICKS[33] - hist1Lo) / hist1Reach), ((LOG_TICKS[34] - hist1Lo) / hist1Reach > 1 - EPS ? (LOG_TICKS[34] - hist1Lo) / hist1Reach + 2 : (LOG_TICKS[34] - hist1Lo) / hist1Reach < EPS ? (LOG_TICKS[34] - hist1Lo) / hist1Reach - 2 : (LOG_TICKS[34] - hist1Lo) / hist1Reach), ((LOG_TICKS[35] - hist1Lo) / hist1Reach > 1 - EPS ? (LOG_TICKS[35] - hist1Lo) / hist1Reach + 2 : (LOG_TICKS[35] - hist1Lo) / hist1Reach < EPS ? (LOG_TICKS[35] - hist1Lo) / hist1Reach - 2 : (LOG_TICKS[35] - hist1Lo) / hist1Reach), ((LOG_TICKS[36] - hist1Lo) / hist1Reach > 1 - EPS ? (LOG_TICKS[36] - hist1Lo) / hist1Reach + 2 : (LOG_TICKS[36] - hist1Lo) / hist1Reach < EPS ? (LOG_TICKS[36] - hist1Lo) / hist1Reach - 2 : (LOG_TICKS[36] - hist1Lo) / hist1Reach), ((LOG_TICKS[37] - hist1Lo) / hist1Reach > 1 - EPS ? (LOG_TICKS[37] - hist1Lo) / hist1Reach + 2 : (LOG_TICKS[37] - hist1Lo) / hist1Reach < EPS ? (LOG_TICKS[37] - hist1Lo) / hist1Reach - 2 : (LOG_TICKS[37] - hist1Lo) / hist1Reach), ((LOG_TICKS[38] - hist1Lo) / hist1Reach > 1 - EPS ? (LOG_TICKS[38] - hist1Lo) / hist1Reach + 2 : (LOG_TICKS[38] - hist1Lo) / hist1Reach < EPS ? (LOG_TICKS[38] - hist1Lo) / hist1Reach - 2 : (LOG_TICKS[38] - hist1Lo) / hist1Reach), ((LOG_TICKS[39] - hist1Lo) / hist1Reach > 1 - EPS ? (LOG_TICKS[39] - hist1Lo) / hist1Reach + 2 : (LOG_TICKS[39] - hist1Lo) / hist1Reach < EPS ? (LOG_TICKS[39] - hist1Lo) / hist1Reach - 2 : (LOG_TICKS[39] - hist1Lo) / hist1Reach), ((LOG_TICKS[40] - hist1Lo) / hist1Reach > 1 - EPS ? (LOG_TICKS[40] - hist1Lo) / hist1Reach + 2 : (LOG_TICKS[40] - hist1Lo) / hist1Reach < EPS ? (LOG_TICKS[40] - hist1Lo) / hist1Reach - 2 : (LOG_TICKS[40] - hist1Lo) / hist1Reach), ((LOG_TICKS[41] - hist1Lo) / hist1Reach > 1 - EPS ? (LOG_TICKS[41] - hist1Lo) / hist1Reach + 2 : (LOG_TICKS[41] - hist1Lo) / hist1Reach < EPS ? (LOG_TICKS[41] - hist1Lo) / hist1Reach - 2 : (LOG_TICKS[41] - hist1Lo) / hist1Reach), ((LOG_TICKS[42] - hist1Lo) / hist1Reach > 1 - EPS ? (LOG_TICKS[42] - hist1Lo) / hist1Reach + 2 : (LOG_TICKS[42] - hist1Lo) / hist1Reach < EPS ? (LOG_TICKS[42] - hist1Lo) / hist1Reach - 2 : (LOG_TICKS[42] - hist1Lo) / hist1Reach), ((LOG_TICKS[43] - hist1Lo) / hist1Reach > 1 - EPS ? (LOG_TICKS[43] - hist1Lo) / hist1Reach + 2 : (LOG_TICKS[43] - hist1Lo) / hist1Reach < EPS ? (LOG_TICKS[43] - hist1Lo) / hist1Reach - 2 : (LOG_TICKS[43] - hist1Lo) / hist1Reach), ((LOG_TICKS[44] - hist1Lo) / hist1Reach > 1 - EPS ? (LOG_TICKS[44] - hist1Lo) / hist1Reach + 2 : (LOG_TICKS[44] - hist1Lo) / hist1Reach < EPS ? (LOG_TICKS[44] - hist1Lo) / hist1Reach - 2 : (LOG_TICKS[44] - hist1Lo) / hist1Reach)]"},
+    {"name": "hist1TimeFormat", "expr": "hist1Span > MONTH_LABELS_OVER ? '%b %Y' : hist1Span < HOUR_LABELS_UNDER ? '%b %d %H:%M' : '%b %d'"},
+    {"name": "hist1TickBase", "expr": "pow(10, floor(log(hist1Span / TICK_TARGET) / LN10))"},
+    {"name": "hist1TickRatio", "expr": "hist1Span / TICK_TARGET / hist1TickBase"},
+    {"name": "hist1TickStep", "expr": "(hist1TickRatio < 1.5 ? 1 : hist1TickRatio < 3.5 ? 2 : hist1TickRatio < 7.5 ? 5 : 10) * hist1TickBase"},
+    {"name": "hist1FromLabel", "expr": "format((hist1Lo + 0 * hist1Reach < 0 ? -1 : 1) * (exp(abs(hist1Lo + 0 * hist1Reach)) - 1), abs((hist1Lo + 0 * hist1Reach < 0 ? -1 : 1) * (exp(abs(hist1Lo + 0 * hist1Reach)) - 1)) >= 100 ? ',.0f' : abs((hist1Lo + 0 * hist1Reach < 0 ? -1 : 1) * (exp(abs(hist1Lo + 0 * hist1Reach)) - 1)) >= 10 ? '.1~f' : '.2~f')"},
+    {"name": "hist1ToLabel", "expr": "format((hist1Lo + 1 * hist1Reach < 0 ? -1 : 1) * (exp(abs(hist1Lo + 1 * hist1Reach)) - 1), abs((hist1Lo + 1 * hist1Reach < 0 ? -1 : 1) * (exp(abs(hist1Lo + 1 * hist1Reach)) - 1)) >= 100 ? ',.0f' : abs((hist1Lo + 1 * hist1Reach < 0 ? -1 : 1) * (exp(abs(hist1Lo + 1 * hist1Reach)) - 1)) >= 10 ? '.1~f' : '.2~f')"},
+    {
+      "name": "hist1Ticks",
+      "expr": "HIST1 === 'time' ? sequence(0, 1 + EPS, 0.2) : hist1Round ? hist1LogTicks : hist1Log ? [-2, 0.2, 0.4, 0.6, 0.8, 3] : sequence((ceil(hist1Extent[0] / hist1TickStep - EPS) * hist1TickStep - hist1Extent[0]) / hist1Span, 1 + EPS, hist1TickStep / hist1Span)"
+    },
+    {"name": "hist2Extent", "expr": "extent(pluck(data('eq'), HIST2))"},
+    {"name": "hist2Span", "expr": "(hist2Extent[1] - hist2Extent[0]) || 1"},
+    {"name": "hist2Log", "expr": "HIST2_X_LOG && HIST2 !== 'time'"},
+    {"name": "hist2Lo", "expr": "hist2Log ? (hist2Extent[0] < 0 ? -1 : 1) * log(1 + abs(hist2Extent[0])) : hist2Extent[0]"},
+    {"name": "hist2Reach", "expr": "((hist2Log ? (hist2Extent[1] < 0 ? -1 : 1) * log(1 + abs(hist2Extent[1])) : hist2Extent[1]) - hist2Lo) || 1"},
+    {"name": "hist2LowAbs", "expr": "abs(hist2Extent[0])"},
+    {"name": "hist2LowDecade", "expr": "floor(log(hist2LowAbs) / LN10 + EPS)"},
+    {"name": "hist2LowLead", "expr": "hist2LowAbs / pow(10, hist2LowDecade)"},
+    {"name": "hist2LowRank", "expr": "hist2LowAbs < 1 ? 0 : 3 * hist2LowDecade + (hist2LowLead >= 5 ? 3 : hist2LowLead >= 2 ? 2 : 1)"},
+    {"name": "hist2LowIsRound", "expr": "hist2LowAbs >= 1 && (hist2LowLead === 1 || hist2LowLead === 2 || hist2LowLead === 5)"},
+    {"name": "hist2HighAbs", "expr": "abs(hist2Extent[1])"},
+    {"name": "hist2HighDecade", "expr": "floor(log(hist2HighAbs) / LN10 + EPS)"},
+    {"name": "hist2HighLead", "expr": "hist2HighAbs / pow(10, hist2HighDecade)"},
+    {"name": "hist2HighRank", "expr": "hist2HighAbs < 1 ? 0 : 3 * hist2HighDecade + (hist2HighLead >= 5 ? 3 : hist2HighLead >= 2 ? 2 : 1)"},
+    {"name": "hist2HighIsRound", "expr": "hist2HighAbs >= 1 && (hist2HighLead === 1 || hist2HighLead === 2 || hist2HighLead === 5)"},
+    {"name": "hist2RoundCount", "expr": "hist2Extent[0] > 0 ? hist2HighRank - hist2LowRank + (hist2LowIsRound ? 1 : 0) : hist2Extent[1] < 0 ? hist2LowRank - hist2HighRank + (hist2HighIsRound ? 1 : 0) : hist2LowRank + hist2HighRank + 1"},
+    {"name": "hist2Round", "expr": "hist2Log && hist2RoundCount >= 3"},
+    {"name": "hist2LogTicks", "expr": "[((LOG_TICKS[0] - hist2Lo) / hist2Reach > 1 - EPS ? (LOG_TICKS[0] - hist2Lo) / hist2Reach + 2 : (LOG_TICKS[0] - hist2Lo) / hist2Reach < EPS ? (LOG_TICKS[0] - hist2Lo) / hist2Reach - 2 : (LOG_TICKS[0] - hist2Lo) / hist2Reach), ((LOG_TICKS[1] - hist2Lo) / hist2Reach > 1 - EPS ? (LOG_TICKS[1] - hist2Lo) / hist2Reach + 2 : (LOG_TICKS[1] - hist2Lo) / hist2Reach < EPS ? (LOG_TICKS[1] - hist2Lo) / hist2Reach - 2 : (LOG_TICKS[1] - hist2Lo) / hist2Reach), ((LOG_TICKS[2] - hist2Lo) / hist2Reach > 1 - EPS ? (LOG_TICKS[2] - hist2Lo) / hist2Reach + 2 : (LOG_TICKS[2] - hist2Lo) / hist2Reach < EPS ? (LOG_TICKS[2] - hist2Lo) / hist2Reach - 2 : (LOG_TICKS[2] - hist2Lo) / hist2Reach), ((LOG_TICKS[3] - hist2Lo) / hist2Reach > 1 - EPS ? (LOG_TICKS[3] - hist2Lo) / hist2Reach + 2 : (LOG_TICKS[3] - hist2Lo) / hist2Reach < EPS ? (LOG_TICKS[3] - hist2Lo) / hist2Reach - 2 : (LOG_TICKS[3] - hist2Lo) / hist2Reach), ((LOG_TICKS[4] - hist2Lo) / hist2Reach > 1 - EPS ? (LOG_TICKS[4] - hist2Lo) / hist2Reach + 2 : (LOG_TICKS[4] - hist2Lo) / hist2Reach < EPS ? (LOG_TICKS[4] - hist2Lo) / hist2Reach - 2 : (LOG_TICKS[4] - hist2Lo) / hist2Reach), ((LOG_TICKS[5] - hist2Lo) / hist2Reach > 1 - EPS ? (LOG_TICKS[5] - hist2Lo) / hist2Reach + 2 : (LOG_TICKS[5] - hist2Lo) / hist2Reach < EPS ? (LOG_TICKS[5] - hist2Lo) / hist2Reach - 2 : (LOG_TICKS[5] - hist2Lo) / hist2Reach), ((LOG_TICKS[6] - hist2Lo) / hist2Reach > 1 - EPS ? (LOG_TICKS[6] - hist2Lo) / hist2Reach + 2 : (LOG_TICKS[6] - hist2Lo) / hist2Reach < EPS ? (LOG_TICKS[6] - hist2Lo) / hist2Reach - 2 : (LOG_TICKS[6] - hist2Lo) / hist2Reach), ((LOG_TICKS[7] - hist2Lo) / hist2Reach > 1 - EPS ? (LOG_TICKS[7] - hist2Lo) / hist2Reach + 2 : (LOG_TICKS[7] - hist2Lo) / hist2Reach < EPS ? (LOG_TICKS[7] - hist2Lo) / hist2Reach - 2 : (LOG_TICKS[7] - hist2Lo) / hist2Reach), ((LOG_TICKS[8] - hist2Lo) / hist2Reach > 1 - EPS ? (LOG_TICKS[8] - hist2Lo) / hist2Reach + 2 : (LOG_TICKS[8] - hist2Lo) / hist2Reach < EPS ? (LOG_TICKS[8] - hist2Lo) / hist2Reach - 2 : (LOG_TICKS[8] - hist2Lo) / hist2Reach), ((LOG_TICKS[9] - hist2Lo) / hist2Reach > 1 - EPS ? (LOG_TICKS[9] - hist2Lo) / hist2Reach + 2 : (LOG_TICKS[9] - hist2Lo) / hist2Reach < EPS ? (LOG_TICKS[9] - hist2Lo) / hist2Reach - 2 : (LOG_TICKS[9] - hist2Lo) / hist2Reach), ((LOG_TICKS[10] - hist2Lo) / hist2Reach > 1 - EPS ? (LOG_TICKS[10] - hist2Lo) / hist2Reach + 2 : (LOG_TICKS[10] - hist2Lo) / hist2Reach < EPS ? (LOG_TICKS[10] - hist2Lo) / hist2Reach - 2 : (LOG_TICKS[10] - hist2Lo) / hist2Reach), ((LOG_TICKS[11] - hist2Lo) / hist2Reach > 1 - EPS ? (LOG_TICKS[11] - hist2Lo) / hist2Reach + 2 : (LOG_TICKS[11] - hist2Lo) / hist2Reach < EPS ? (LOG_TICKS[11] - hist2Lo) / hist2Reach - 2 : (LOG_TICKS[11] - hist2Lo) / hist2Reach), ((LOG_TICKS[12] - hist2Lo) / hist2Reach > 1 - EPS ? (LOG_TICKS[12] - hist2Lo) / hist2Reach + 2 : (LOG_TICKS[12] - hist2Lo) / hist2Reach < EPS ? (LOG_TICKS[12] - hist2Lo) / hist2Reach - 2 : (LOG_TICKS[12] - hist2Lo) / hist2Reach), ((LOG_TICKS[13] - hist2Lo) / hist2Reach > 1 - EPS ? (LOG_TICKS[13] - hist2Lo) / hist2Reach + 2 : (LOG_TICKS[13] - hist2Lo) / hist2Reach < EPS ? (LOG_TICKS[13] - hist2Lo) / hist2Reach - 2 : (LOG_TICKS[13] - hist2Lo) / hist2Reach), ((LOG_TICKS[14] - hist2Lo) / hist2Reach > 1 - EPS ? (LOG_TICKS[14] - hist2Lo) / hist2Reach + 2 : (LOG_TICKS[14] - hist2Lo) / hist2Reach < EPS ? (LOG_TICKS[14] - hist2Lo) / hist2Reach - 2 : (LOG_TICKS[14] - hist2Lo) / hist2Reach), ((LOG_TICKS[15] - hist2Lo) / hist2Reach > 1 - EPS ? (LOG_TICKS[15] - hist2Lo) / hist2Reach + 2 : (LOG_TICKS[15] - hist2Lo) / hist2Reach < EPS ? (LOG_TICKS[15] - hist2Lo) / hist2Reach - 2 : (LOG_TICKS[15] - hist2Lo) / hist2Reach), ((LOG_TICKS[16] - hist2Lo) / hist2Reach > 1 - EPS ? (LOG_TICKS[16] - hist2Lo) / hist2Reach + 2 : (LOG_TICKS[16] - hist2Lo) / hist2Reach < EPS ? (LOG_TICKS[16] - hist2Lo) / hist2Reach - 2 : (LOG_TICKS[16] - hist2Lo) / hist2Reach), ((LOG_TICKS[17] - hist2Lo) / hist2Reach > 1 - EPS ? (LOG_TICKS[17] - hist2Lo) / hist2Reach + 2 : (LOG_TICKS[17] - hist2Lo) / hist2Reach < EPS ? (LOG_TICKS[17] - hist2Lo) / hist2Reach - 2 : (LOG_TICKS[17] - hist2Lo) / hist2Reach), ((LOG_TICKS[18] - hist2Lo) / hist2Reach > 1 - EPS ? (LOG_TICKS[18] - hist2Lo) / hist2Reach + 2 : (LOG_TICKS[18] - hist2Lo) / hist2Reach < EPS ? (LOG_TICKS[18] - hist2Lo) / hist2Reach - 2 : (LOG_TICKS[18] - hist2Lo) / hist2Reach), ((LOG_TICKS[19] - hist2Lo) / hist2Reach > 1 - EPS ? (LOG_TICKS[19] - hist2Lo) / hist2Reach + 2 : (LOG_TICKS[19] - hist2Lo) / hist2Reach < EPS ? (LOG_TICKS[19] - hist2Lo) / hist2Reach - 2 : (LOG_TICKS[19] - hist2Lo) / hist2Reach), ((LOG_TICKS[20] - hist2Lo) / hist2Reach > 1 - EPS ? (LOG_TICKS[20] - hist2Lo) / hist2Reach + 2 : (LOG_TICKS[20] - hist2Lo) / hist2Reach < EPS ? (LOG_TICKS[20] - hist2Lo) / hist2Reach - 2 : (LOG_TICKS[20] - hist2Lo) / hist2Reach), ((LOG_TICKS[21] - hist2Lo) / hist2Reach > 1 - EPS ? (LOG_TICKS[21] - hist2Lo) / hist2Reach + 2 : (LOG_TICKS[21] - hist2Lo) / hist2Reach < EPS ? (LOG_TICKS[21] - hist2Lo) / hist2Reach - 2 : (LOG_TICKS[21] - hist2Lo) / hist2Reach), ((LOG_TICKS[22] - hist2Lo) / hist2Reach > 1 - EPS ? (LOG_TICKS[22] - hist2Lo) / hist2Reach + 2 : (LOG_TICKS[22] - hist2Lo) / hist2Reach < EPS ? (LOG_TICKS[22] - hist2Lo) / hist2Reach - 2 : (LOG_TICKS[22] - hist2Lo) / hist2Reach), ((LOG_TICKS[23] - hist2Lo) / hist2Reach > 1 - EPS ? (LOG_TICKS[23] - hist2Lo) / hist2Reach + 2 : (LOG_TICKS[23] - hist2Lo) / hist2Reach < EPS ? (LOG_TICKS[23] - hist2Lo) / hist2Reach - 2 : (LOG_TICKS[23] - hist2Lo) / hist2Reach), ((LOG_TICKS[24] - hist2Lo) / hist2Reach > 1 - EPS ? (LOG_TICKS[24] - hist2Lo) / hist2Reach + 2 : (LOG_TICKS[24] - hist2Lo) / hist2Reach < EPS ? (LOG_TICKS[24] - hist2Lo) / hist2Reach - 2 : (LOG_TICKS[24] - hist2Lo) / hist2Reach), ((LOG_TICKS[25] - hist2Lo) / hist2Reach > 1 - EPS ? (LOG_TICKS[25] - hist2Lo) / hist2Reach + 2 : (LOG_TICKS[25] - hist2Lo) / hist2Reach < EPS ? (LOG_TICKS[25] - hist2Lo) / hist2Reach - 2 : (LOG_TICKS[25] - hist2Lo) / hist2Reach), ((LOG_TICKS[26] - hist2Lo) / hist2Reach > 1 - EPS ? (LOG_TICKS[26] - hist2Lo) / hist2Reach + 2 : (LOG_TICKS[26] - hist2Lo) / hist2Reach < EPS ? (LOG_TICKS[26] - hist2Lo) / hist2Reach - 2 : (LOG_TICKS[26] - hist2Lo) / hist2Reach), ((LOG_TICKS[27] - hist2Lo) / hist2Reach > 1 - EPS ? (LOG_TICKS[27] - hist2Lo) / hist2Reach + 2 : (LOG_TICKS[27] - hist2Lo) / hist2Reach < EPS ? (LOG_TICKS[27] - hist2Lo) / hist2Reach - 2 : (LOG_TICKS[27] - hist2Lo) / hist2Reach), ((LOG_TICKS[28] - hist2Lo) / hist2Reach > 1 - EPS ? (LOG_TICKS[28] - hist2Lo) / hist2Reach + 2 : (LOG_TICKS[28] - hist2Lo) / hist2Reach < EPS ? (LOG_TICKS[28] - hist2Lo) / hist2Reach - 2 : (LOG_TICKS[28] - hist2Lo) / hist2Reach), ((LOG_TICKS[29] - hist2Lo) / hist2Reach > 1 - EPS ? (LOG_TICKS[29] - hist2Lo) / hist2Reach + 2 : (LOG_TICKS[29] - hist2Lo) / hist2Reach < EPS ? (LOG_TICKS[29] - hist2Lo) / hist2Reach - 2 : (LOG_TICKS[29] - hist2Lo) / hist2Reach), ((LOG_TICKS[30] - hist2Lo) / hist2Reach > 1 - EPS ? (LOG_TICKS[30] - hist2Lo) / hist2Reach + 2 : (LOG_TICKS[30] - hist2Lo) / hist2Reach < EPS ? (LOG_TICKS[30] - hist2Lo) / hist2Reach - 2 : (LOG_TICKS[30] - hist2Lo) / hist2Reach), ((LOG_TICKS[31] - hist2Lo) / hist2Reach > 1 - EPS ? (LOG_TICKS[31] - hist2Lo) / hist2Reach + 2 : (LOG_TICKS[31] - hist2Lo) / hist2Reach < EPS ? (LOG_TICKS[31] - hist2Lo) / hist2Reach - 2 : (LOG_TICKS[31] - hist2Lo) / hist2Reach), ((LOG_TICKS[32] - hist2Lo) / hist2Reach > 1 - EPS ? (LOG_TICKS[32] - hist2Lo) / hist2Reach + 2 : (LOG_TICKS[32] - hist2Lo) / hist2Reach < EPS ? (LOG_TICKS[32] - hist2Lo) / hist2Reach - 2 : (LOG_TICKS[32] - hist2Lo) / hist2Reach), ((LOG_TICKS[33] - hist2Lo) / hist2Reach > 1 - EPS ? (LOG_TICKS[33] - hist2Lo) / hist2Reach + 2 : (LOG_TICKS[33] - hist2Lo) / hist2Reach < EPS ? (LOG_TICKS[33] - hist2Lo) / hist2Reach - 2 : (LOG_TICKS[33] - hist2Lo) / hist2Reach), ((LOG_TICKS[34] - hist2Lo) / hist2Reach > 1 - EPS ? (LOG_TICKS[34] - hist2Lo) / hist2Reach + 2 : (LOG_TICKS[34] - hist2Lo) / hist2Reach < EPS ? (LOG_TICKS[34] - hist2Lo) / hist2Reach - 2 : (LOG_TICKS[34] - hist2Lo) / hist2Reach), ((LOG_TICKS[35] - hist2Lo) / hist2Reach > 1 - EPS ? (LOG_TICKS[35] - hist2Lo) / hist2Reach + 2 : (LOG_TICKS[35] - hist2Lo) / hist2Reach < EPS ? (LOG_TICKS[35] - hist2Lo) / hist2Reach - 2 : (LOG_TICKS[35] - hist2Lo) / hist2Reach), ((LOG_TICKS[36] - hist2Lo) / hist2Reach > 1 - EPS ? (LOG_TICKS[36] - hist2Lo) / hist2Reach + 2 : (LOG_TICKS[36] - hist2Lo) / hist2Reach < EPS ? (LOG_TICKS[36] - hist2Lo) / hist2Reach - 2 : (LOG_TICKS[36] - hist2Lo) / hist2Reach), ((LOG_TICKS[37] - hist2Lo) / hist2Reach > 1 - EPS ? (LOG_TICKS[37] - hist2Lo) / hist2Reach + 2 : (LOG_TICKS[37] - hist2Lo) / hist2Reach < EPS ? (LOG_TICKS[37] - hist2Lo) / hist2Reach - 2 : (LOG_TICKS[37] - hist2Lo) / hist2Reach), ((LOG_TICKS[38] - hist2Lo) / hist2Reach > 1 - EPS ? (LOG_TICKS[38] - hist2Lo) / hist2Reach + 2 : (LOG_TICKS[38] - hist2Lo) / hist2Reach < EPS ? (LOG_TICKS[38] - hist2Lo) / hist2Reach - 2 : (LOG_TICKS[38] - hist2Lo) / hist2Reach), ((LOG_TICKS[39] - hist2Lo) / hist2Reach > 1 - EPS ? (LOG_TICKS[39] - hist2Lo) / hist2Reach + 2 : (LOG_TICKS[39] - hist2Lo) / hist2Reach < EPS ? (LOG_TICKS[39] - hist2Lo) / hist2Reach - 2 : (LOG_TICKS[39] - hist2Lo) / hist2Reach), ((LOG_TICKS[40] - hist2Lo) / hist2Reach > 1 - EPS ? (LOG_TICKS[40] - hist2Lo) / hist2Reach + 2 : (LOG_TICKS[40] - hist2Lo) / hist2Reach < EPS ? (LOG_TICKS[40] - hist2Lo) / hist2Reach - 2 : (LOG_TICKS[40] - hist2Lo) / hist2Reach), ((LOG_TICKS[41] - hist2Lo) / hist2Reach > 1 - EPS ? (LOG_TICKS[41] - hist2Lo) / hist2Reach + 2 : (LOG_TICKS[41] - hist2Lo) / hist2Reach < EPS ? (LOG_TICKS[41] - hist2Lo) / hist2Reach - 2 : (LOG_TICKS[41] - hist2Lo) / hist2Reach), ((LOG_TICKS[42] - hist2Lo) / hist2Reach > 1 - EPS ? (LOG_TICKS[42] - hist2Lo) / hist2Reach + 2 : (LOG_TICKS[42] - hist2Lo) / hist2Reach < EPS ? (LOG_TICKS[42] - hist2Lo) / hist2Reach - 2 : (LOG_TICKS[42] - hist2Lo) / hist2Reach), ((LOG_TICKS[43] - hist2Lo) / hist2Reach > 1 - EPS ? (LOG_TICKS[43] - hist2Lo) / hist2Reach + 2 : (LOG_TICKS[43] - hist2Lo) / hist2Reach < EPS ? (LOG_TICKS[43] - hist2Lo) / hist2Reach - 2 : (LOG_TICKS[43] - hist2Lo) / hist2Reach), ((LOG_TICKS[44] - hist2Lo) / hist2Reach > 1 - EPS ? (LOG_TICKS[44] - hist2Lo) / hist2Reach + 2 : (LOG_TICKS[44] - hist2Lo) / hist2Reach < EPS ? (LOG_TICKS[44] - hist2Lo) / hist2Reach - 2 : (LOG_TICKS[44] - hist2Lo) / hist2Reach)]"},
+    {"name": "hist2TimeFormat", "expr": "hist2Span > MONTH_LABELS_OVER ? '%b %Y' : hist2Span < HOUR_LABELS_UNDER ? '%b %d %H:%M' : '%b %d'"},
+    {"name": "hist2TickBase", "expr": "pow(10, floor(log(hist2Span / TICK_TARGET) / LN10))"},
+    {"name": "hist2TickRatio", "expr": "hist2Span / TICK_TARGET / hist2TickBase"},
+    {"name": "hist2TickStep", "expr": "(hist2TickRatio < 1.5 ? 1 : hist2TickRatio < 3.5 ? 2 : hist2TickRatio < 7.5 ? 5 : 10) * hist2TickBase"},
+    {"name": "hist2FromLabel", "expr": "format((hist2Lo + 0 * hist2Reach < 0 ? -1 : 1) * (exp(abs(hist2Lo + 0 * hist2Reach)) - 1), abs((hist2Lo + 0 * hist2Reach < 0 ? -1 : 1) * (exp(abs(hist2Lo + 0 * hist2Reach)) - 1)) >= 100 ? ',.0f' : abs((hist2Lo + 0 * hist2Reach < 0 ? -1 : 1) * (exp(abs(hist2Lo + 0 * hist2Reach)) - 1)) >= 10 ? '.1~f' : '.2~f')"},
+    {"name": "hist2ToLabel", "expr": "format((hist2Lo + 1 * hist2Reach < 0 ? -1 : 1) * (exp(abs(hist2Lo + 1 * hist2Reach)) - 1), abs((hist2Lo + 1 * hist2Reach < 0 ? -1 : 1) * (exp(abs(hist2Lo + 1 * hist2Reach)) - 1)) >= 100 ? ',.0f' : abs((hist2Lo + 1 * hist2Reach < 0 ? -1 : 1) * (exp(abs(hist2Lo + 1 * hist2Reach)) - 1)) >= 10 ? '.1~f' : '.2~f')"},
+    {
+      "name": "hist2Ticks",
+      "expr": "HIST2 === 'time' ? sequence(0, 1 + EPS, 0.2) : hist2Round ? hist2LogTicks : hist2Log ? [-2, 0.2, 0.4, 0.6, 0.8, 3] : sequence((ceil(hist2Extent[0] / hist2TickStep - EPS) * hist2TickStep - hist2Extent[0]) / hist2Span, 1 + EPS, hist2TickStep / hist2Span)"
+    },
+    {"name": "hist3Extent", "expr": "extent(pluck(data('eq'), HIST3))"},
+    {"name": "hist3Span", "expr": "(hist3Extent[1] - hist3Extent[0]) || 1"},
+    {"name": "hist3Log", "expr": "HIST3_X_LOG && HIST3 !== 'time'"},
+    {"name": "hist3Lo", "expr": "hist3Log ? (hist3Extent[0] < 0 ? -1 : 1) * log(1 + abs(hist3Extent[0])) : hist3Extent[0]"},
+    {"name": "hist3Reach", "expr": "((hist3Log ? (hist3Extent[1] < 0 ? -1 : 1) * log(1 + abs(hist3Extent[1])) : hist3Extent[1]) - hist3Lo) || 1"},
+    {"name": "hist3LowAbs", "expr": "abs(hist3Extent[0])"},
+    {"name": "hist3LowDecade", "expr": "floor(log(hist3LowAbs) / LN10 + EPS)"},
+    {"name": "hist3LowLead", "expr": "hist3LowAbs / pow(10, hist3LowDecade)"},
+    {"name": "hist3LowRank", "expr": "hist3LowAbs < 1 ? 0 : 3 * hist3LowDecade + (hist3LowLead >= 5 ? 3 : hist3LowLead >= 2 ? 2 : 1)"},
+    {"name": "hist3LowIsRound", "expr": "hist3LowAbs >= 1 && (hist3LowLead === 1 || hist3LowLead === 2 || hist3LowLead === 5)"},
+    {"name": "hist3HighAbs", "expr": "abs(hist3Extent[1])"},
+    {"name": "hist3HighDecade", "expr": "floor(log(hist3HighAbs) / LN10 + EPS)"},
+    {"name": "hist3HighLead", "expr": "hist3HighAbs / pow(10, hist3HighDecade)"},
+    {"name": "hist3HighRank", "expr": "hist3HighAbs < 1 ? 0 : 3 * hist3HighDecade + (hist3HighLead >= 5 ? 3 : hist3HighLead >= 2 ? 2 : 1)"},
+    {"name": "hist3HighIsRound", "expr": "hist3HighAbs >= 1 && (hist3HighLead === 1 || hist3HighLead === 2 || hist3HighLead === 5)"},
+    {"name": "hist3RoundCount", "expr": "hist3Extent[0] > 0 ? hist3HighRank - hist3LowRank + (hist3LowIsRound ? 1 : 0) : hist3Extent[1] < 0 ? hist3LowRank - hist3HighRank + (hist3HighIsRound ? 1 : 0) : hist3LowRank + hist3HighRank + 1"},
+    {"name": "hist3Round", "expr": "hist3Log && hist3RoundCount >= 3"},
+    {"name": "hist3LogTicks", "expr": "[((LOG_TICKS[0] - hist3Lo) / hist3Reach > 1 - EPS ? (LOG_TICKS[0] - hist3Lo) / hist3Reach + 2 : (LOG_TICKS[0] - hist3Lo) / hist3Reach < EPS ? (LOG_TICKS[0] - hist3Lo) / hist3Reach - 2 : (LOG_TICKS[0] - hist3Lo) / hist3Reach), ((LOG_TICKS[1] - hist3Lo) / hist3Reach > 1 - EPS ? (LOG_TICKS[1] - hist3Lo) / hist3Reach + 2 : (LOG_TICKS[1] - hist3Lo) / hist3Reach < EPS ? (LOG_TICKS[1] - hist3Lo) / hist3Reach - 2 : (LOG_TICKS[1] - hist3Lo) / hist3Reach), ((LOG_TICKS[2] - hist3Lo) / hist3Reach > 1 - EPS ? (LOG_TICKS[2] - hist3Lo) / hist3Reach + 2 : (LOG_TICKS[2] - hist3Lo) / hist3Reach < EPS ? (LOG_TICKS[2] - hist3Lo) / hist3Reach - 2 : (LOG_TICKS[2] - hist3Lo) / hist3Reach), ((LOG_TICKS[3] - hist3Lo) / hist3Reach > 1 - EPS ? (LOG_TICKS[3] - hist3Lo) / hist3Reach + 2 : (LOG_TICKS[3] - hist3Lo) / hist3Reach < EPS ? (LOG_TICKS[3] - hist3Lo) / hist3Reach - 2 : (LOG_TICKS[3] - hist3Lo) / hist3Reach), ((LOG_TICKS[4] - hist3Lo) / hist3Reach > 1 - EPS ? (LOG_TICKS[4] - hist3Lo) / hist3Reach + 2 : (LOG_TICKS[4] - hist3Lo) / hist3Reach < EPS ? (LOG_TICKS[4] - hist3Lo) / hist3Reach - 2 : (LOG_TICKS[4] - hist3Lo) / hist3Reach), ((LOG_TICKS[5] - hist3Lo) / hist3Reach > 1 - EPS ? (LOG_TICKS[5] - hist3Lo) / hist3Reach + 2 : (LOG_TICKS[5] - hist3Lo) / hist3Reach < EPS ? (LOG_TICKS[5] - hist3Lo) / hist3Reach - 2 : (LOG_TICKS[5] - hist3Lo) / hist3Reach), ((LOG_TICKS[6] - hist3Lo) / hist3Reach > 1 - EPS ? (LOG_TICKS[6] - hist3Lo) / hist3Reach + 2 : (LOG_TICKS[6] - hist3Lo) / hist3Reach < EPS ? (LOG_TICKS[6] - hist3Lo) / hist3Reach - 2 : (LOG_TICKS[6] - hist3Lo) / hist3Reach), ((LOG_TICKS[7] - hist3Lo) / hist3Reach > 1 - EPS ? (LOG_TICKS[7] - hist3Lo) / hist3Reach + 2 : (LOG_TICKS[7] - hist3Lo) / hist3Reach < EPS ? (LOG_TICKS[7] - hist3Lo) / hist3Reach - 2 : (LOG_TICKS[7] - hist3Lo) / hist3Reach), ((LOG_TICKS[8] - hist3Lo) / hist3Reach > 1 - EPS ? (LOG_TICKS[8] - hist3Lo) / hist3Reach + 2 : (LOG_TICKS[8] - hist3Lo) / hist3Reach < EPS ? (LOG_TICKS[8] - hist3Lo) / hist3Reach - 2 : (LOG_TICKS[8] - hist3Lo) / hist3Reach), ((LOG_TICKS[9] - hist3Lo) / hist3Reach > 1 - EPS ? (LOG_TICKS[9] - hist3Lo) / hist3Reach + 2 : (LOG_TICKS[9] - hist3Lo) / hist3Reach < EPS ? (LOG_TICKS[9] - hist3Lo) / hist3Reach - 2 : (LOG_TICKS[9] - hist3Lo) / hist3Reach), ((LOG_TICKS[10] - hist3Lo) / hist3Reach > 1 - EPS ? (LOG_TICKS[10] - hist3Lo) / hist3Reach + 2 : (LOG_TICKS[10] - hist3Lo) / hist3Reach < EPS ? (LOG_TICKS[10] - hist3Lo) / hist3Reach - 2 : (LOG_TICKS[10] - hist3Lo) / hist3Reach), ((LOG_TICKS[11] - hist3Lo) / hist3Reach > 1 - EPS ? (LOG_TICKS[11] - hist3Lo) / hist3Reach + 2 : (LOG_TICKS[11] - hist3Lo) / hist3Reach < EPS ? (LOG_TICKS[11] - hist3Lo) / hist3Reach - 2 : (LOG_TICKS[11] - hist3Lo) / hist3Reach), ((LOG_TICKS[12] - hist3Lo) / hist3Reach > 1 - EPS ? (LOG_TICKS[12] - hist3Lo) / hist3Reach + 2 : (LOG_TICKS[12] - hist3Lo) / hist3Reach < EPS ? (LOG_TICKS[12] - hist3Lo) / hist3Reach - 2 : (LOG_TICKS[12] - hist3Lo) / hist3Reach), ((LOG_TICKS[13] - hist3Lo) / hist3Reach > 1 - EPS ? (LOG_TICKS[13] - hist3Lo) / hist3Reach + 2 : (LOG_TICKS[13] - hist3Lo) / hist3Reach < EPS ? (LOG_TICKS[13] - hist3Lo) / hist3Reach - 2 : (LOG_TICKS[13] - hist3Lo) / hist3Reach), ((LOG_TICKS[14] - hist3Lo) / hist3Reach > 1 - EPS ? (LOG_TICKS[14] - hist3Lo) / hist3Reach + 2 : (LOG_TICKS[14] - hist3Lo) / hist3Reach < EPS ? (LOG_TICKS[14] - hist3Lo) / hist3Reach - 2 : (LOG_TICKS[14] - hist3Lo) / hist3Reach), ((LOG_TICKS[15] - hist3Lo) / hist3Reach > 1 - EPS ? (LOG_TICKS[15] - hist3Lo) / hist3Reach + 2 : (LOG_TICKS[15] - hist3Lo) / hist3Reach < EPS ? (LOG_TICKS[15] - hist3Lo) / hist3Reach - 2 : (LOG_TICKS[15] - hist3Lo) / hist3Reach), ((LOG_TICKS[16] - hist3Lo) / hist3Reach > 1 - EPS ? (LOG_TICKS[16] - hist3Lo) / hist3Reach + 2 : (LOG_TICKS[16] - hist3Lo) / hist3Reach < EPS ? (LOG_TICKS[16] - hist3Lo) / hist3Reach - 2 : (LOG_TICKS[16] - hist3Lo) / hist3Reach), ((LOG_TICKS[17] - hist3Lo) / hist3Reach > 1 - EPS ? (LOG_TICKS[17] - hist3Lo) / hist3Reach + 2 : (LOG_TICKS[17] - hist3Lo) / hist3Reach < EPS ? (LOG_TICKS[17] - hist3Lo) / hist3Reach - 2 : (LOG_TICKS[17] - hist3Lo) / hist3Reach), ((LOG_TICKS[18] - hist3Lo) / hist3Reach > 1 - EPS ? (LOG_TICKS[18] - hist3Lo) / hist3Reach + 2 : (LOG_TICKS[18] - hist3Lo) / hist3Reach < EPS ? (LOG_TICKS[18] - hist3Lo) / hist3Reach - 2 : (LOG_TICKS[18] - hist3Lo) / hist3Reach), ((LOG_TICKS[19] - hist3Lo) / hist3Reach > 1 - EPS ? (LOG_TICKS[19] - hist3Lo) / hist3Reach + 2 : (LOG_TICKS[19] - hist3Lo) / hist3Reach < EPS ? (LOG_TICKS[19] - hist3Lo) / hist3Reach - 2 : (LOG_TICKS[19] - hist3Lo) / hist3Reach), ((LOG_TICKS[20] - hist3Lo) / hist3Reach > 1 - EPS ? (LOG_TICKS[20] - hist3Lo) / hist3Reach + 2 : (LOG_TICKS[20] - hist3Lo) / hist3Reach < EPS ? (LOG_TICKS[20] - hist3Lo) / hist3Reach - 2 : (LOG_TICKS[20] - hist3Lo) / hist3Reach), ((LOG_TICKS[21] - hist3Lo) / hist3Reach > 1 - EPS ? (LOG_TICKS[21] - hist3Lo) / hist3Reach + 2 : (LOG_TICKS[21] - hist3Lo) / hist3Reach < EPS ? (LOG_TICKS[21] - hist3Lo) / hist3Reach - 2 : (LOG_TICKS[21] - hist3Lo) / hist3Reach), ((LOG_TICKS[22] - hist3Lo) / hist3Reach > 1 - EPS ? (LOG_TICKS[22] - hist3Lo) / hist3Reach + 2 : (LOG_TICKS[22] - hist3Lo) / hist3Reach < EPS ? (LOG_TICKS[22] - hist3Lo) / hist3Reach - 2 : (LOG_TICKS[22] - hist3Lo) / hist3Reach), ((LOG_TICKS[23] - hist3Lo) / hist3Reach > 1 - EPS ? (LOG_TICKS[23] - hist3Lo) / hist3Reach + 2 : (LOG_TICKS[23] - hist3Lo) / hist3Reach < EPS ? (LOG_TICKS[23] - hist3Lo) / hist3Reach - 2 : (LOG_TICKS[23] - hist3Lo) / hist3Reach), ((LOG_TICKS[24] - hist3Lo) / hist3Reach > 1 - EPS ? (LOG_TICKS[24] - hist3Lo) / hist3Reach + 2 : (LOG_TICKS[24] - hist3Lo) / hist3Reach < EPS ? (LOG_TICKS[24] - hist3Lo) / hist3Reach - 2 : (LOG_TICKS[24] - hist3Lo) / hist3Reach), ((LOG_TICKS[25] - hist3Lo) / hist3Reach > 1 - EPS ? (LOG_TICKS[25] - hist3Lo) / hist3Reach + 2 : (LOG_TICKS[25] - hist3Lo) / hist3Reach < EPS ? (LOG_TICKS[25] - hist3Lo) / hist3Reach - 2 : (LOG_TICKS[25] - hist3Lo) / hist3Reach), ((LOG_TICKS[26] - hist3Lo) / hist3Reach > 1 - EPS ? (LOG_TICKS[26] - hist3Lo) / hist3Reach + 2 : (LOG_TICKS[26] - hist3Lo) / hist3Reach < EPS ? (LOG_TICKS[26] - hist3Lo) / hist3Reach - 2 : (LOG_TICKS[26] - hist3Lo) / hist3Reach), ((LOG_TICKS[27] - hist3Lo) / hist3Reach > 1 - EPS ? (LOG_TICKS[27] - hist3Lo) / hist3Reach + 2 : (LOG_TICKS[27] - hist3Lo) / hist3Reach < EPS ? (LOG_TICKS[27] - hist3Lo) / hist3Reach - 2 : (LOG_TICKS[27] - hist3Lo) / hist3Reach), ((LOG_TICKS[28] - hist3Lo) / hist3Reach > 1 - EPS ? (LOG_TICKS[28] - hist3Lo) / hist3Reach + 2 : (LOG_TICKS[28] - hist3Lo) / hist3Reach < EPS ? (LOG_TICKS[28] - hist3Lo) / hist3Reach - 2 : (LOG_TICKS[28] - hist3Lo) / hist3Reach), ((LOG_TICKS[29] - hist3Lo) / hist3Reach > 1 - EPS ? (LOG_TICKS[29] - hist3Lo) / hist3Reach + 2 : (LOG_TICKS[29] - hist3Lo) / hist3Reach < EPS ? (LOG_TICKS[29] - hist3Lo) / hist3Reach - 2 : (LOG_TICKS[29] - hist3Lo) / hist3Reach), ((LOG_TICKS[30] - hist3Lo) / hist3Reach > 1 - EPS ? (LOG_TICKS[30] - hist3Lo) / hist3Reach + 2 : (LOG_TICKS[30] - hist3Lo) / hist3Reach < EPS ? (LOG_TICKS[30] - hist3Lo) / hist3Reach - 2 : (LOG_TICKS[30] - hist3Lo) / hist3Reach), ((LOG_TICKS[31] - hist3Lo) / hist3Reach > 1 - EPS ? (LOG_TICKS[31] - hist3Lo) / hist3Reach + 2 : (LOG_TICKS[31] - hist3Lo) / hist3Reach < EPS ? (LOG_TICKS[31] - hist3Lo) / hist3Reach - 2 : (LOG_TICKS[31] - hist3Lo) / hist3Reach), ((LOG_TICKS[32] - hist3Lo) / hist3Reach > 1 - EPS ? (LOG_TICKS[32] - hist3Lo) / hist3Reach + 2 : (LOG_TICKS[32] - hist3Lo) / hist3Reach < EPS ? (LOG_TICKS[32] - hist3Lo) / hist3Reach - 2 : (LOG_TICKS[32] - hist3Lo) / hist3Reach), ((LOG_TICKS[33] - hist3Lo) / hist3Reach > 1 - EPS ? (LOG_TICKS[33] - hist3Lo) / hist3Reach + 2 : (LOG_TICKS[33] - hist3Lo) / hist3Reach < EPS ? (LOG_TICKS[33] - hist3Lo) / hist3Reach - 2 : (LOG_TICKS[33] - hist3Lo) / hist3Reach), ((LOG_TICKS[34] - hist3Lo) / hist3Reach > 1 - EPS ? (LOG_TICKS[34] - hist3Lo) / hist3Reach + 2 : (LOG_TICKS[34] - hist3Lo) / hist3Reach < EPS ? (LOG_TICKS[34] - hist3Lo) / hist3Reach - 2 : (LOG_TICKS[34] - hist3Lo) / hist3Reach), ((LOG_TICKS[35] - hist3Lo) / hist3Reach > 1 - EPS ? (LOG_TICKS[35] - hist3Lo) / hist3Reach + 2 : (LOG_TICKS[35] - hist3Lo) / hist3Reach < EPS ? (LOG_TICKS[35] - hist3Lo) / hist3Reach - 2 : (LOG_TICKS[35] - hist3Lo) / hist3Reach), ((LOG_TICKS[36] - hist3Lo) / hist3Reach > 1 - EPS ? (LOG_TICKS[36] - hist3Lo) / hist3Reach + 2 : (LOG_TICKS[36] - hist3Lo) / hist3Reach < EPS ? (LOG_TICKS[36] - hist3Lo) / hist3Reach - 2 : (LOG_TICKS[36] - hist3Lo) / hist3Reach), ((LOG_TICKS[37] - hist3Lo) / hist3Reach > 1 - EPS ? (LOG_TICKS[37] - hist3Lo) / hist3Reach + 2 : (LOG_TICKS[37] - hist3Lo) / hist3Reach < EPS ? (LOG_TICKS[37] - hist3Lo) / hist3Reach - 2 : (LOG_TICKS[37] - hist3Lo) / hist3Reach), ((LOG_TICKS[38] - hist3Lo) / hist3Reach > 1 - EPS ? (LOG_TICKS[38] - hist3Lo) / hist3Reach + 2 : (LOG_TICKS[38] - hist3Lo) / hist3Reach < EPS ? (LOG_TICKS[38] - hist3Lo) / hist3Reach - 2 : (LOG_TICKS[38] - hist3Lo) / hist3Reach), ((LOG_TICKS[39] - hist3Lo) / hist3Reach > 1 - EPS ? (LOG_TICKS[39] - hist3Lo) / hist3Reach + 2 : (LOG_TICKS[39] - hist3Lo) / hist3Reach < EPS ? (LOG_TICKS[39] - hist3Lo) / hist3Reach - 2 : (LOG_TICKS[39] - hist3Lo) / hist3Reach), ((LOG_TICKS[40] - hist3Lo) / hist3Reach > 1 - EPS ? (LOG_TICKS[40] - hist3Lo) / hist3Reach + 2 : (LOG_TICKS[40] - hist3Lo) / hist3Reach < EPS ? (LOG_TICKS[40] - hist3Lo) / hist3Reach - 2 : (LOG_TICKS[40] - hist3Lo) / hist3Reach), ((LOG_TICKS[41] - hist3Lo) / hist3Reach > 1 - EPS ? (LOG_TICKS[41] - hist3Lo) / hist3Reach + 2 : (LOG_TICKS[41] - hist3Lo) / hist3Reach < EPS ? (LOG_TICKS[41] - hist3Lo) / hist3Reach - 2 : (LOG_TICKS[41] - hist3Lo) / hist3Reach), ((LOG_TICKS[42] - hist3Lo) / hist3Reach > 1 - EPS ? (LOG_TICKS[42] - hist3Lo) / hist3Reach + 2 : (LOG_TICKS[42] - hist3Lo) / hist3Reach < EPS ? (LOG_TICKS[42] - hist3Lo) / hist3Reach - 2 : (LOG_TICKS[42] - hist3Lo) / hist3Reach), ((LOG_TICKS[43] - hist3Lo) / hist3Reach > 1 - EPS ? (LOG_TICKS[43] - hist3Lo) / hist3Reach + 2 : (LOG_TICKS[43] - hist3Lo) / hist3Reach < EPS ? (LOG_TICKS[43] - hist3Lo) / hist3Reach - 2 : (LOG_TICKS[43] - hist3Lo) / hist3Reach), ((LOG_TICKS[44] - hist3Lo) / hist3Reach > 1 - EPS ? (LOG_TICKS[44] - hist3Lo) / hist3Reach + 2 : (LOG_TICKS[44] - hist3Lo) / hist3Reach < EPS ? (LOG_TICKS[44] - hist3Lo) / hist3Reach - 2 : (LOG_TICKS[44] - hist3Lo) / hist3Reach)]"},
+    {"name": "hist3TimeFormat", "expr": "hist3Span > MONTH_LABELS_OVER ? '%b %Y' : hist3Span < HOUR_LABELS_UNDER ? '%b %d %H:%M' : '%b %d'"},
+    {"name": "hist3TickBase", "expr": "pow(10, floor(log(hist3Span / TICK_TARGET) / LN10))"},
+    {"name": "hist3TickRatio", "expr": "hist3Span / TICK_TARGET / hist3TickBase"},
+    {"name": "hist3TickStep", "expr": "(hist3TickRatio < 1.5 ? 1 : hist3TickRatio < 3.5 ? 2 : hist3TickRatio < 7.5 ? 5 : 10) * hist3TickBase"},
+    {"name": "hist3FromLabel", "expr": "format((hist3Lo + 0 * hist3Reach < 0 ? -1 : 1) * (exp(abs(hist3Lo + 0 * hist3Reach)) - 1), abs((hist3Lo + 0 * hist3Reach < 0 ? -1 : 1) * (exp(abs(hist3Lo + 0 * hist3Reach)) - 1)) >= 100 ? ',.0f' : abs((hist3Lo + 0 * hist3Reach < 0 ? -1 : 1) * (exp(abs(hist3Lo + 0 * hist3Reach)) - 1)) >= 10 ? '.1~f' : '.2~f')"},
+    {"name": "hist3ToLabel", "expr": "format((hist3Lo + 1 * hist3Reach < 0 ? -1 : 1) * (exp(abs(hist3Lo + 1 * hist3Reach)) - 1), abs((hist3Lo + 1 * hist3Reach < 0 ? -1 : 1) * (exp(abs(hist3Lo + 1 * hist3Reach)) - 1)) >= 100 ? ',.0f' : abs((hist3Lo + 1 * hist3Reach < 0 ? -1 : 1) * (exp(abs(hist3Lo + 1 * hist3Reach)) - 1)) >= 10 ? '.1~f' : '.2~f')"},
+    {
+      "name": "hist3Ticks",
+      "expr": "HIST3 === 'time' ? sequence(0, 1 + EPS, 0.2) : hist3Round ? hist3LogTicks : hist3Log ? [-2, 0.2, 0.4, 0.6, 0.8, 3] : sequence((ceil(hist3Extent[0] / hist3TickStep - EPS) * hist3TickStep - hist3Extent[0]) / hist3Span, 1 + EPS, hist3TickStep / hist3Span)"
+    },
+    {"name": "heatXExtent", "expr": "extent(pluck(data('eq'), HEAT_X))"},
+    {"name": "heatXSpan", "expr": "(heatXExtent[1] - heatXExtent[0]) || 1"},
+    {"name": "heatXTimeFormat", "expr": "heatXSpan > MONTH_LABELS_OVER ? '%b %Y' : heatXSpan < HOUR_LABELS_UNDER ? '%b %d %H:%M' : '%b %d'"},
+    {"name": "heatXLog", "expr": "HEAT_X_LOG && HEAT_X !== 'time'"},
+    {"name": "heatXLo", "expr": "heatXLog ? (heatXExtent[0] < 0 ? -1 : 1) * log(1 + abs(heatXExtent[0])) : heatXExtent[0]"},
+    {"name": "heatXReach", "expr": "((heatXLog ? (heatXExtent[1] < 0 ? -1 : 1) * log(1 + abs(heatXExtent[1])) : heatXExtent[1]) - heatXLo) || 1"},
+    {"name": "heatXFrom", "expr": "heatXLog ? heatXLo : 0"},
+    {"name": "heatXTo", "expr": "heatXLog ? heatXLo + heatXReach : 1"},
+    {"name": "heatXLowAbs", "expr": "abs(heatXExtent[0])"},
+    {"name": "heatXLowDecade", "expr": "floor(log(heatXLowAbs) / LN10 + EPS)"},
+    {"name": "heatXLowLead", "expr": "heatXLowAbs / pow(10, heatXLowDecade)"},
+    {"name": "heatXLowRank", "expr": "heatXLowAbs < 1 ? 0 : 3 * heatXLowDecade + (heatXLowLead >= 5 ? 3 : heatXLowLead >= 2 ? 2 : 1)"},
+    {"name": "heatXLowIsRound", "expr": "heatXLowAbs >= 1 && (heatXLowLead === 1 || heatXLowLead === 2 || heatXLowLead === 5)"},
+    {"name": "heatXHighAbs", "expr": "abs(heatXExtent[1])"},
+    {"name": "heatXHighDecade", "expr": "floor(log(heatXHighAbs) / LN10 + EPS)"},
+    {"name": "heatXHighLead", "expr": "heatXHighAbs / pow(10, heatXHighDecade)"},
+    {"name": "heatXHighRank", "expr": "heatXHighAbs < 1 ? 0 : 3 * heatXHighDecade + (heatXHighLead >= 5 ? 3 : heatXHighLead >= 2 ? 2 : 1)"},
+    {"name": "heatXHighIsRound", "expr": "heatXHighAbs >= 1 && (heatXHighLead === 1 || heatXHighLead === 2 || heatXHighLead === 5)"},
+    {
+      "name": "heatXRoundCount",
+      "expr": "heatXExtent[0] > 0 ? heatXHighRank - heatXLowRank + (heatXLowIsRound ? 1 : 0) : heatXExtent[1] < 0 ? heatXLowRank - heatXHighRank + (heatXHighIsRound ? 1 : 0) : heatXLowRank + heatXHighRank + 1"
+    },
+    {"name": "heatXRound", "expr": "heatXLog && heatXRoundCount >= 3"},
+    {"name": "heatXTickBase", "expr": "pow(10, floor(log(heatXSpan / TICK_TARGET) / LN10))"},
+    {"name": "heatXTickRatio", "expr": "heatXSpan / TICK_TARGET / heatXTickBase"},
+    {"name": "heatXTickStep", "expr": "(heatXTickRatio < 1.5 ? 1 : heatXTickRatio < 3.5 ? 2 : heatXTickRatio < 7.5 ? 5 : 10) * heatXTickBase"},
+    {"name": "heatXStep", "expr": "heatXTickStep / heatXSpan"},
+    {"name": "heatXFromLabel", "expr": "HEAT_X === 'time' ? utcFormat(heatXExtent[0] + heatXFrom * heatXSpan, heatXTimeFormat) : heatXLog ? format((heatXFrom < 0 ? -1 : 1) * (exp(abs(heatXFrom)) - 1), abs((heatXFrom < 0 ? -1 : 1) * (exp(abs(heatXFrom)) - 1)) >= 100 ? ',.0f' : abs((heatXFrom < 0 ? -1 : 1) * (exp(abs(heatXFrom)) - 1)) >= 10 ? '.1~f' : '.2~f') : format(abs(heatXExtent[0] + heatXFrom * heatXSpan) < heatXSpan * EPS ? 0 : heatXExtent[0] + heatXFrom * heatXSpan, NUMBER_FORMAT)"},
+    {"name": "heatXToLabel", "expr": "HEAT_X === 'time' ? utcFormat(heatXExtent[0] + heatXTo * heatXSpan, heatXTimeFormat) : heatXLog ? format((heatXTo < 0 ? -1 : 1) * (exp(abs(heatXTo)) - 1), abs((heatXTo < 0 ? -1 : 1) * (exp(abs(heatXTo)) - 1)) >= 100 ? ',.0f' : abs((heatXTo < 0 ? -1 : 1) * (exp(abs(heatXTo)) - 1)) >= 10 ? '.1~f' : '.2~f') : format(abs(heatXExtent[0] + heatXTo * heatXSpan) < heatXSpan * EPS ? 0 : heatXExtent[0] + heatXTo * heatXSpan, NUMBER_FORMAT)"},
+    {
+      "name": "heatXTicks",
+      "expr": "HEAT_X === 'time' ? sequence(0, 1 + EPS, 0.2) : heatXRound ? LOG_TICKS : heatXLog ? sequence(heatXLo, heatXLo + heatXReach * (1 + EPS), heatXReach / 5) : sequence((ceil(heatXExtent[0] / heatXTickStep - EPS) * heatXTickStep - heatXExtent[0]) / heatXSpan - heatXStep, 1 + 1.5 * heatXStep, heatXStep)"
+    },
+    {"name": "heatYExtent", "expr": "extent(pluck(data('eq'), HEAT_Y))"},
+    {"name": "heatYSpan", "expr": "(heatYExtent[1] - heatYExtent[0]) || 1"},
+    {"name": "heatYTimeFormat", "expr": "heatYSpan > MONTH_LABELS_OVER ? '%b %Y' : heatYSpan < HOUR_LABELS_UNDER ? '%b %d %H:%M' : '%b %d'"},
+    {"name": "heatYLog", "expr": "HEAT_Y_LOG && HEAT_Y !== 'time'"},
+    {"name": "heatYLo", "expr": "heatYLog ? (heatYExtent[0] < 0 ? -1 : 1) * log(1 + abs(heatYExtent[0])) : heatYExtent[0]"},
+    {"name": "heatYReach", "expr": "((heatYLog ? (heatYExtent[1] < 0 ? -1 : 1) * log(1 + abs(heatYExtent[1])) : heatYExtent[1]) - heatYLo) || 1"},
+    {"name": "heatYFrom", "expr": "heatYLog ? heatYLo : 0"},
+    {"name": "heatYTo", "expr": "heatYLog ? heatYLo + heatYReach : 1"},
+    {"name": "heatYLowAbs", "expr": "abs(heatYExtent[0])"},
+    {"name": "heatYLowDecade", "expr": "floor(log(heatYLowAbs) / LN10 + EPS)"},
+    {"name": "heatYLowLead", "expr": "heatYLowAbs / pow(10, heatYLowDecade)"},
+    {"name": "heatYLowRank", "expr": "heatYLowAbs < 1 ? 0 : 3 * heatYLowDecade + (heatYLowLead >= 5 ? 3 : heatYLowLead >= 2 ? 2 : 1)"},
+    {"name": "heatYLowIsRound", "expr": "heatYLowAbs >= 1 && (heatYLowLead === 1 || heatYLowLead === 2 || heatYLowLead === 5)"},
+    {"name": "heatYHighAbs", "expr": "abs(heatYExtent[1])"},
+    {"name": "heatYHighDecade", "expr": "floor(log(heatYHighAbs) / LN10 + EPS)"},
+    {"name": "heatYHighLead", "expr": "heatYHighAbs / pow(10, heatYHighDecade)"},
+    {"name": "heatYHighRank", "expr": "heatYHighAbs < 1 ? 0 : 3 * heatYHighDecade + (heatYHighLead >= 5 ? 3 : heatYHighLead >= 2 ? 2 : 1)"},
+    {"name": "heatYHighIsRound", "expr": "heatYHighAbs >= 1 && (heatYHighLead === 1 || heatYHighLead === 2 || heatYHighLead === 5)"},
+    {
+      "name": "heatYRoundCount",
+      "expr": "heatYExtent[0] > 0 ? heatYHighRank - heatYLowRank + (heatYLowIsRound ? 1 : 0) : heatYExtent[1] < 0 ? heatYLowRank - heatYHighRank + (heatYHighIsRound ? 1 : 0) : heatYLowRank + heatYHighRank + 1"
+    },
+    {"name": "heatYRound", "expr": "heatYLog && heatYRoundCount >= 3"},
+    {"name": "heatYTickBase", "expr": "pow(10, floor(log(heatYSpan / TICK_TARGET) / LN10))"},
+    {"name": "heatYTickRatio", "expr": "heatYSpan / TICK_TARGET / heatYTickBase"},
+    {"name": "heatYTickStep", "expr": "(heatYTickRatio < 1.5 ? 1 : heatYTickRatio < 3.5 ? 2 : heatYTickRatio < 7.5 ? 5 : 10) * heatYTickBase"},
+    {"name": "heatYStep", "expr": "heatYTickStep / heatYSpan"},
+    {"name": "heatYFromLabel", "expr": "HEAT_Y === 'time' ? utcFormat(heatYExtent[0] + heatYFrom * heatYSpan, heatYTimeFormat) : heatYLog ? format((heatYFrom < 0 ? -1 : 1) * (exp(abs(heatYFrom)) - 1), abs((heatYFrom < 0 ? -1 : 1) * (exp(abs(heatYFrom)) - 1)) >= 100 ? ',.0f' : abs((heatYFrom < 0 ? -1 : 1) * (exp(abs(heatYFrom)) - 1)) >= 10 ? '.1~f' : '.2~f') : format(abs(heatYExtent[0] + heatYFrom * heatYSpan) < heatYSpan * EPS ? 0 : heatYExtent[0] + heatYFrom * heatYSpan, NUMBER_FORMAT)"},
+    {"name": "heatYToLabel", "expr": "HEAT_Y === 'time' ? utcFormat(heatYExtent[0] + heatYTo * heatYSpan, heatYTimeFormat) : heatYLog ? format((heatYTo < 0 ? -1 : 1) * (exp(abs(heatYTo)) - 1), abs((heatYTo < 0 ? -1 : 1) * (exp(abs(heatYTo)) - 1)) >= 100 ? ',.0f' : abs((heatYTo < 0 ? -1 : 1) * (exp(abs(heatYTo)) - 1)) >= 10 ? '.1~f' : '.2~f') : format(abs(heatYExtent[0] + heatYTo * heatYSpan) < heatYSpan * EPS ? 0 : heatYExtent[0] + heatYTo * heatYSpan, NUMBER_FORMAT)"},
+    {
+      "name": "heatYTicks",
+      "expr": "HEAT_Y === 'time' ? sequence(0, 1 + EPS, 0.2) : heatYRound ? LOG_TICKS : heatYLog ? sequence(heatYLo, heatYLo + heatYReach * (1 + EPS), heatYReach / 5) : sequence((ceil(heatYExtent[0] / heatYTickStep - EPS) * heatYTickStep - heatYExtent[0]) / heatYSpan - heatYStep, 1 + 1.5 * heatYStep, heatYStep)"
+    }
+  ],
+  "bounds": "flush",
+  "spacing": 560,
+  "vconcat": [
+    {
+      "description": "Map and heatmap",
+      "bounds": "flush",
+      "spacing": 200,
+      "resolve": {
+        "scale": {"opacity": "independent", "fill": "independent", "strokeWidth": "independent"},
+        "legend": {"color": "independent", "size": "independent", "shape": "independent"}
+      },
+      "hconcat": [
+        {
+          "description": "Map View",
+          "name": "map_view",
+          "width": 500,
+          "height": 400,
+          "projection": {
+            "type": {"expr": "PROJECTION"},
+            "rotate": {"expr": "[rotate0, rotate1, rotate2]"},
+            "scale": {"expr": "zoom"}
+          },
+          "layer": [
+            {
+              "description": "blue_marble",
+              "name": "water",
+              "data": {"sphere": true},
+              "mark": {"type": "geoshape", "fill": {"expr": "WATER"}}
+            },
+            {
+              "description": "Geoshape",
+              "name": "land",
+              "data": {
+                "url": "https://cdn.jsdelivr.net/npm/vega-datasets@v1.29.0/data/world-110m.json",
+                "format": {"type": "topojson", "feature": "countries"}
+              },
+              "mark": {
+                "type": "geoshape",
+                "fill": {"expr": "LAND"},
+                "stroke": {"expr": "BORDER"},
+                "opacity": 1
+              }
+            },
+            {
+              "description": "graticule",
+              "name": "graticule",
+              "data": {"graticule": {"step": [30, 30]}},
+              "mark": {
+                "type": "geoshape",
+                "stroke": {"expr": "GRATICULE"},
+                "strokeWidth": 0.5
+              }
+            },
+            {
+              "description": "How many quakes the table holds",
+              "name": "map_readout",
+              "data": {"values": [{}]},
+              "mark": {
+                "type": "text",
+                "style": "readout",
+                "fill": {"expr": "BORDER"},
+                "text": {"expr": "format(length(data('eq')), ',') + ' earthquakes'"}
+              }
+            },
+            {
+              "description": "Every quake, unseen, so the map's scales hold the far side of a globe as it turns; the brush is the points' alone",
+              "name": "map_far",
+              "transform": [
+                {"calculate": "(isValid(datum[SIZE_VAR]) ? datum[SIZE_VAR] : sizeFloor) - sizeShift", "as": "size_value"},
+                {"calculate": "(isValid(datum[OPACITY_VAR]) ? datum[OPACITY_VAR] : opacityFloor) - opacityShift", "as": "opacity_value"},
+                {"calculate": "(isValid(datum[COLOR_VAR]) ? datum[COLOR_VAR] : colourFloor) - colourShift", "as": "color_value"}
+              ],
+              "mark": {"type": "point", "filled": true},
+              "encoding": {
+                "size": {"condition": {"test": "true", "value": 0}, "field": "size_value", "type": "quantitative", "scale": {"type": "pow", "zero": false, "exponent": {"expr": "SIZE_EXP"}, "range": [{"expr": "SIZE_MIN * POINT_AREA"}, {"expr": "POINT_AREA"}]}, "legend": {"title": {"signal": "VAR_LABEL[SIZE_VAR]"}, "tickCount": 4, "labelExpr": "sizeShift ? format(datum.value + sizeShift, NUMBER_FORMAT) : datum.label"}},
+                "opacity": {"condition": {"test": "true", "value": 0}, "field": "opacity_value", "type": "quantitative", "scale": {"type": "pow", "exponent": {"expr": "OPACITY_EXP"}, "range": [{"expr": "OPACITY_MIN"}, 1]}, "legend": {"title": {"signal": "VAR_LABEL[OPACITY_VAR]"}, "tickCount": 4, "labelExpr": "opacityShift ? format(datum.value + opacityShift, NUMBER_FORMAT) : datum.label"}},
+                "color": {"condition": {"test": {"and": [{"param": "BRUSH_MAP"}, {"param": "BRUSH_HIST1"}, {"param": "BRUSH_HIST2"}, {"param": "BRUSH_HIST3"}, "datum.has_colour"]}, "field": "color_value", "type": "quantitative", "scale": {"type": "pow", "exponent": {"expr": "COLOR_EXP"}}, "legend": {"title": {"signal": "VAR_LABEL[COLOR_VAR]"}, "labelExpr": "COLOR_EXP_OFF || !colourShown[datum.index] || !isFinite(datum.value) ? '' : datum.index >= colourCandidates ? format(datum.value + colourShift, LEGEND_FORMAT) : colourShift ? format(datum.value + colourShift, NUMBER_FORMAT) : datum.label", "values": {"expr": "colourValues"}, "labelOverlap": false, "encoding": {"gradient": {"fill": {"value": {"expr": "!isFinite(domain('color')[0]) ? 'transparent' : COLOR_EXP_OFF ? scale('color', domain('color')[0]) : {gradient: 'linear', x1: 0, y1: 1, x2: 0, y2: 0, stops: [{offset: 0.0, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 0.0 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}, {offset: 0.0625, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 0.0625 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}, {offset: 0.125, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 0.125 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}, {offset: 0.1875, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 0.1875 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}, {offset: 0.25, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 0.25 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}, {offset: 0.3125, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 0.3125 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}, {offset: 0.375, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 0.375 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}, {offset: 0.4375, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 0.4375 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}, {offset: 0.5, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 0.5 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}, {offset: 0.5625, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 0.5625 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}, {offset: 0.625, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 0.625 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}, {offset: 0.6875, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 0.6875 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}, {offset: 0.75, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 0.75 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}, {offset: 0.8125, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 0.8125 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}, {offset: 0.875, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 0.875 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}, {offset: 0.9375, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 0.9375 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}, {offset: 1.0, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 1.0 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}]}"}}}}}}, "value": "grey"},
+                "stroke": {"condition": {"test": {"and": [{"param": "BRUSH_MAP"}, {"param": "BRUSH_HIST1"}, {"param": "BRUSH_HIST2"}, {"param": "BRUSH_HIST3"}, "datum.has_colour"]}, "field": "color_value", "type": "quantitative", "scale": {"type": "pow", "exponent": {"expr": "COLOR_EXP"}}, "legend": null}, "value": "grey"}
+              }
+            },
+            {
+              "description": "Scatterplot",
+              "name": "map_points",
+              "transform": [
+                {
+                  "calculate": "asin(clamp(sin(datum.lat * PI / 180) * sin(-rotate1 * PI / 180) + cos(datum.lat * PI / 180) * cos(-rotate1 * PI / 180) * cos((datum.lon + rotate0) * PI / 180), -1, 1)) * 180 / PI",
+                  "as": "transformed_lat"
+                },
+                {"filter": "datum.transformed_lat >= horizonLat"},
+                {
+                  "calculate": "utcFormat(toDate(datum.time), '%Y-%m-%d %H:%M:%S') + ' UTC'",
+                  "as": "_utc_time"
+                },
+                {
+                  "calculate": "(isValid(datum[SIZE_VAR]) ? datum[SIZE_VAR] : sizeFloor) - sizeShift",
+                  "as": "size_value"
+                },
+                {
+                  "calculate": "(isValid(datum[OPACITY_VAR]) ? datum[OPACITY_VAR] : opacityFloor) - opacityShift",
+                  "as": "opacity_value"
+                },
+                {
+                  "calculate": "(isValid(datum[COLOR_VAR]) ? datum[COLOR_VAR] : colourFloor) - colourShift",
+                  "as": "color_value"
+                },
+                {"calculate": "isValid(datum[COLOR_VAR])", "as": "has_colour"},
+                {
+                  "calculate": "datum[SHAPE_VAR] === true ? 'yes' : datum[SHAPE_VAR] === false ? 'no' : isValid(datum[SHAPE_VAR]) ? '' + datum[SHAPE_VAR] : 'none'",
+                  "as": "shape_value"
+                },
+                {
+                  "calculate": "isValid(fillFixed) ? fillFixed : fillByFlag ? (datum[FILL_VAR] === true ? 1 : 0) : isValid(datum[FILL_VAR]) ? (datum[FILL_VAR] - fillExtent[0]) / fillSpan : 0",
+                  "as": "fill_level"
+                },
+                {"calculate": "isValid(fillFixed) ? 1 - fillFixed : fillByFlag && datum[FILL_VAR] === true ? 0 : 1", "as": "outline_level"}
+              ],
+              "params": [{"name": "BRUSH_MAP", "select": {"type": "interval"}}],
+              "mark": {"type": "point", "filled": true, "strokeWidth": 1.5, "cursor": "pointer"},
+              "encoding": {
+                "latitude": {"field": "lat", "type": "quantitative"},
+                "longitude": {"field": "lon", "type": "quantitative"},
+                "size": {
+                  "field": "size_value",
+                  "type": "quantitative",
+                  "scale": {"type": "pow", "zero": false, "exponent": {"expr": "SIZE_EXP"}, "range": [{"expr": "SIZE_MIN * POINT_AREA"}, {"expr": "POINT_AREA"}]},
+                  "legend": {"title": {"signal": "VAR_LABEL[SIZE_VAR]"}, "tickCount": 4, "labelExpr": "sizeShift ? format(datum.value + sizeShift, NUMBER_FORMAT) : datum.label"}
+                },
+                "opacity": {
+                  "field": "opacity_value",
+                  "type": "quantitative",
+                  "scale": {"type": "pow", "exponent": {"expr": "OPACITY_EXP"}, "range": [{"expr": "OPACITY_MIN"}, 1]},
+                  "legend": {"title": {"signal": "VAR_LABEL[OPACITY_VAR]"}, "tickCount": 4, "labelExpr": "opacityShift ? format(datum.value + opacityShift, NUMBER_FORMAT) : datum.label"}
+                },
+                "color": {
+                  "condition": {
+                    "test": {
+                      "and": [
+                        {"param": "BRUSH_MAP"},
+                        {"param": "BRUSH_HIST1"},
+                        {"param": "BRUSH_HIST2"},
+                        {"param": "BRUSH_HIST3"},
+                        "datum.has_colour"
+                      ]
+                    },
+                    "field": "color_value",
+                    "type": "quantitative",
+                    "scale": {"type": "pow", "exponent": {"expr": "COLOR_EXP"}},
+                    "legend": {
+                      "title": {"signal": "VAR_LABEL[COLOR_VAR]"},
+                      "labelExpr": "COLOR_EXP_OFF || !colourShown[datum.index] || !isFinite(datum.value) ? '' : datum.index >= colourCandidates ? format(datum.value + colourShift, LEGEND_FORMAT) : colourShift ? format(datum.value + colourShift, NUMBER_FORMAT) : datum.label", "values": {"expr": "colourValues"}, "labelOverlap": false,
+                      "encoding": {"gradient": {"fill": {"value": {"expr": "!isFinite(domain('color')[0]) ? 'transparent' : COLOR_EXP_OFF ? scale('color', domain('color')[0]) : {gradient: 'linear', x1: 0, y1: 1, x2: 0, y2: 0, stops: [{offset: 0.0, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 0.0 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}, {offset: 0.0625, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 0.0625 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}, {offset: 0.125, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 0.125 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}, {offset: 0.1875, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 0.1875 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}, {offset: 0.25, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 0.25 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}, {offset: 0.3125, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 0.3125 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}, {offset: 0.375, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 0.375 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}, {offset: 0.4375, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 0.4375 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}, {offset: 0.5, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 0.5 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}, {offset: 0.5625, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 0.5625 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}, {offset: 0.625, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 0.625 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}, {offset: 0.6875, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 0.6875 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}, {offset: 0.75, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 0.75 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}, {offset: 0.8125, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 0.8125 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}, {offset: 0.875, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 0.875 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}, {offset: 0.9375, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 0.9375 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}, {offset: 1.0, color: scale('color', pow(pow(domain('color')[0], COLOR_EXP) + 1.0 * (pow(domain('color')[1], COLOR_EXP) - pow(domain('color')[0], COLOR_EXP)), 1 / COLOR_EXP))}]}"}}}}
+                    }
+                  },
+                  "value": "grey"
+                },
+                "stroke": {
+                  "condition": {
+                    "test": {
+                      "and": [
+                        {"param": "BRUSH_MAP"},
+                        {"param": "BRUSH_HIST1"},
+                        {"param": "BRUSH_HIST2"},
+                        {"param": "BRUSH_HIST3"},
+                        "datum.has_colour"
+                      ]
+                    },
+                    "field": "color_value",
+                    "type": "quantitative",
+                    "scale": {"type": "pow", "exponent": {"expr": "COLOR_EXP"}},
+                    "legend": null
+                  },
+                  "value": "grey"
+                },
+                "fillOpacity": {
+                  "condition": {
+                    "test": {
+                      "and": [
+                        {"param": "BRUSH_MAP"},
+                        {"param": "BRUSH_HIST1"},
+                        {"param": "BRUSH_HIST2"},
+                        {"param": "BRUSH_HIST3"}
+                      ]
+                    },
+                    "value": {"expr": "datum.fill_level"}
+                  },
+                  "value": {"expr": "datum.fill_level * FILTERED_OPACITY"}
+                },
+                "strokeOpacity": {
+                  "condition": {
+                    "test": {
+                      "and": [
+                        {"param": "BRUSH_MAP"},
+                        {"param": "BRUSH_HIST1"},
+                        {"param": "BRUSH_HIST2"},
+                        {"param": "BRUSH_HIST3"}
+                      ]
+                    },
+                    "value": {"expr": "datum.outline_level"}
+                  },
+                  "value": {"expr": "datum.outline_level * FILTERED_OPACITY"}
+                },
+                "order": {
+                  "condition": {
+                    "test": {
+                      "and": [
+                        {"param": "BRUSH_MAP"},
+                        {"param": "BRUSH_HIST1"},
+                        {"param": "BRUSH_HIST2"},
+                        {"param": "BRUSH_HIST3"}
+                      ]
+                    },
+                    "value": 1
+                  },
+                  "value": 0
+                },
+                "shape": {
+                  "field": "shape_value",
+                  "type": "nominal",
+                  "scale": {"domain": {"expr": "SHAPE_VAR === 'alert' ? ['green', 'yellow', 'orange', 'red'] : ['no', 'yes']"}},
+                  "legend": {"title": {"signal": "VAR_LABEL[SHAPE_VAR]"}}
+                },
+                "href": {"field": "url", "type": "nominal"},
+                "tooltip": [
+                  {"field": "place", "type": "nominal", "title": "Location"},
+                  {"field": "_utc_time", "type": "nominal", "title": "Time (UTC)"},
+                  {"field": "mag", "type": "quantitative", "title": "Magnitude"},
+                  {"field": "depth", "type": "quantitative", "title": "Depth (km)"},
+                  {"field": "sig", "type": "quantitative", "title": "Significance"},
+                  {"field": "lat", "type": "quantitative", "title": "Latitude", "format": ".4f"},
+                  {"field": "lon", "type": "quantitative", "title": "Longitude", "format": ".4f"},
+                  {"field": "url", "type": "nominal", "title": "USGS"}
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "description": "Heatmap",
+          "name": "heat_view",
+          "width": 200,
+          "height": 500,
+          "encoding": {
+            "x": {
+              "field": "heat_xa0",
+              "type": "quantitative",
+              "scale": {"domain": {"expr": "[heatXFrom, heatXTo]"}, "nice": false, "clamp": true},
+              "axis": {
+                "title": {"expr": "VAR_LABEL[HEAT_X]"},
+                "values": {"expr": "heatXTicks"},
+                "tickOpacity": {"condition": {"test": "!(datum.value > heatXTo + EPS ? !(heatXTicks[indexof(heatXTicks, datum.value) - 1] < heatXTo - EPS) : datum.value < heatXFrom - EPS ? !(heatXTicks[indexof(heatXTicks, datum.value) + 1] > heatXFrom + EPS) : abs(datum.value - heatXTo) > EPS && abs(datum.value - heatXFrom) > EPS && (scale('heat_view_x', heatXTo) - scale('heat_view_x', datum.value) < (length(heatXToLabel) + length(HEAT_X === 'time' ? utcFormat(heatXExtent[0] + datum.value * heatXSpan, heatXTimeFormat) : heatXLog ? format((datum.value < 0 ? -1 : 1) * (exp(abs(datum.value)) - 1), abs((datum.value < 0 ? -1 : 1) * (exp(abs(datum.value)) - 1)) >= 100 ? ',.0f' : abs((datum.value < 0 ? -1 : 1) * (exp(abs(datum.value)) - 1)) >= 10 ? '.1~f' : '.2~f') : format(abs(heatXExtent[0] + datum.value * heatXSpan) < heatXSpan * EPS ? 0 : heatXExtent[0] + datum.value * heatXSpan, NUMBER_FORMAT)) / 2) * LABEL_CHAR_PX + LABEL_SEP || scale('heat_view_x', datum.value) - scale('heat_view_x', heatXFrom) < (length(heatXFromLabel) + length(HEAT_X === 'time' ? utcFormat(heatXExtent[0] + datum.value * heatXSpan, heatXTimeFormat) : heatXLog ? format((datum.value < 0 ? -1 : 1) * (exp(abs(datum.value)) - 1), abs((datum.value < 0 ? -1 : 1) * (exp(abs(datum.value)) - 1)) >= 100 ? ',.0f' : abs((datum.value < 0 ? -1 : 1) * (exp(abs(datum.value)) - 1)) >= 10 ? '.1~f' : '.2~f') : format(abs(heatXExtent[0] + datum.value * heatXSpan) < heatXSpan * EPS ? 0 : heatXExtent[0] + datum.value * heatXSpan, NUMBER_FORMAT)) / 2) * LABEL_CHAR_PX + LABEL_SEP))", "value": 1}, "value": 0},
+                "gridOpacity": {"condition": {"test": "!(datum.value > heatXTo + EPS ? !(heatXTicks[indexof(heatXTicks, datum.value) - 1] < heatXTo - EPS) : datum.value < heatXFrom - EPS ? !(heatXTicks[indexof(heatXTicks, datum.value) + 1] > heatXFrom + EPS) : abs(datum.value - heatXTo) > EPS && abs(datum.value - heatXFrom) > EPS && (scale('heat_view_x', heatXTo) - scale('heat_view_x', datum.value) < (length(heatXToLabel) + length(HEAT_X === 'time' ? utcFormat(heatXExtent[0] + datum.value * heatXSpan, heatXTimeFormat) : heatXLog ? format((datum.value < 0 ? -1 : 1) * (exp(abs(datum.value)) - 1), abs((datum.value < 0 ? -1 : 1) * (exp(abs(datum.value)) - 1)) >= 100 ? ',.0f' : abs((datum.value < 0 ? -1 : 1) * (exp(abs(datum.value)) - 1)) >= 10 ? '.1~f' : '.2~f') : format(abs(heatXExtent[0] + datum.value * heatXSpan) < heatXSpan * EPS ? 0 : heatXExtent[0] + datum.value * heatXSpan, NUMBER_FORMAT)) / 2) * LABEL_CHAR_PX + LABEL_SEP || scale('heat_view_x', datum.value) - scale('heat_view_x', heatXFrom) < (length(heatXFromLabel) + length(HEAT_X === 'time' ? utcFormat(heatXExtent[0] + datum.value * heatXSpan, heatXTimeFormat) : heatXLog ? format((datum.value < 0 ? -1 : 1) * (exp(abs(datum.value)) - 1), abs((datum.value < 0 ? -1 : 1) * (exp(abs(datum.value)) - 1)) >= 100 ? ',.0f' : abs((datum.value < 0 ? -1 : 1) * (exp(abs(datum.value)) - 1)) >= 10 ? '.1~f' : '.2~f') : format(abs(heatXExtent[0] + datum.value * heatXSpan) < heatXSpan * EPS ? 0 : heatXExtent[0] + datum.value * heatXSpan, NUMBER_FORMAT)) / 2) * LABEL_CHAR_PX + LABEL_SEP))", "value": 1}, "value": 0},
+                "labelOverlap": "greedy",
+                "labelExpr": "(datum.value > heatXTo + EPS ? !(heatXTicks[indexof(heatXTicks, datum.value) - 1] < heatXTo - EPS) : datum.value < heatXFrom - EPS ? !(heatXTicks[indexof(heatXTicks, datum.value) + 1] > heatXFrom + EPS) : abs(datum.value - heatXTo) > EPS && abs(datum.value - heatXFrom) > EPS && (scale('heat_view_x', heatXTo) - scale('heat_view_x', datum.value) < (length(heatXToLabel) + length(HEAT_X === 'time' ? utcFormat(heatXExtent[0] + datum.value * heatXSpan, heatXTimeFormat) : heatXLog ? format((datum.value < 0 ? -1 : 1) * (exp(abs(datum.value)) - 1), abs((datum.value < 0 ? -1 : 1) * (exp(abs(datum.value)) - 1)) >= 100 ? ',.0f' : abs((datum.value < 0 ? -1 : 1) * (exp(abs(datum.value)) - 1)) >= 10 ? '.1~f' : '.2~f') : format(abs(heatXExtent[0] + datum.value * heatXSpan) < heatXSpan * EPS ? 0 : heatXExtent[0] + datum.value * heatXSpan, NUMBER_FORMAT)) / 2) * LABEL_CHAR_PX + LABEL_SEP || scale('heat_view_x', datum.value) - scale('heat_view_x', heatXFrom) < (length(heatXFromLabel) + length(HEAT_X === 'time' ? utcFormat(heatXExtent[0] + datum.value * heatXSpan, heatXTimeFormat) : heatXLog ? format((datum.value < 0 ? -1 : 1) * (exp(abs(datum.value)) - 1), abs((datum.value < 0 ? -1 : 1) * (exp(abs(datum.value)) - 1)) >= 100 ? ',.0f' : abs((datum.value < 0 ? -1 : 1) * (exp(abs(datum.value)) - 1)) >= 10 ? '.1~f' : '.2~f') : format(abs(heatXExtent[0] + datum.value * heatXSpan) < heatXSpan * EPS ? 0 : heatXExtent[0] + datum.value * heatXSpan, NUMBER_FORMAT)) / 2) * LABEL_CHAR_PX + LABEL_SEP)) ? '' : datum.value > heatXTo + EPS ? heatXToLabel : datum.value < heatXFrom - EPS ? heatXFromLabel : HEAT_X === 'time' ? utcFormat(heatXExtent[0] + datum.value * heatXSpan, heatXTimeFormat) : heatXLog ? format((datum.value < 0 ? -1 : 1) * (exp(abs(datum.value)) - 1), abs((datum.value < 0 ? -1 : 1) * (exp(abs(datum.value)) - 1)) >= 100 ? ',.0f' : abs((datum.value < 0 ? -1 : 1) * (exp(abs(datum.value)) - 1)) >= 10 ? '.1~f' : '.2~f') : format(abs(heatXExtent[0] + datum.value * heatXSpan) < heatXSpan * EPS ? 0 : heatXExtent[0] + datum.value * heatXSpan, NUMBER_FORMAT)"
+              }
+            },
+            "x2": {"field": "heat_xa1"},
+            "y": {
+              "field": "heat_ya0",
+              "type": "quantitative",
+              "scale": {"domain": {"expr": "[heatYFrom, heatYTo]"}, "nice": false, "clamp": true},
+              "axis": {
+                "title": {"expr": "VAR_LABEL[HEAT_Y]"},
+                "values": {"expr": "heatYTicks"},
+                "tickOpacity": {"condition": {"test": "!(datum.value > heatYTo + EPS ? !(heatYTicks[indexof(heatYTicks, datum.value) - 1] < heatYTo - EPS) : datum.value < heatYFrom - EPS ? !(heatYTicks[indexof(heatYTicks, datum.value) + 1] > heatYFrom + EPS) : abs(datum.value - heatYTo) > EPS && abs(datum.value - heatYFrom) > EPS && (abs(scale('heat_view_y', datum.value) - scale('heat_view_y', heatYTo)) < LABEL_GAP_Y || abs(scale('heat_view_y', datum.value) - scale('heat_view_y', heatYFrom)) < LABEL_GAP_Y))", "value": 1}, "value": 0},
+                "gridOpacity": {"condition": {"test": "!(datum.value > heatYTo + EPS ? !(heatYTicks[indexof(heatYTicks, datum.value) - 1] < heatYTo - EPS) : datum.value < heatYFrom - EPS ? !(heatYTicks[indexof(heatYTicks, datum.value) + 1] > heatYFrom + EPS) : abs(datum.value - heatYTo) > EPS && abs(datum.value - heatYFrom) > EPS && (abs(scale('heat_view_y', datum.value) - scale('heat_view_y', heatYTo)) < LABEL_GAP_Y || abs(scale('heat_view_y', datum.value) - scale('heat_view_y', heatYFrom)) < LABEL_GAP_Y))", "value": 1}, "value": 0},
+                "labelOverlap": "greedy",
+                "labelExpr": "(datum.value > heatYTo + EPS ? !(heatYTicks[indexof(heatYTicks, datum.value) - 1] < heatYTo - EPS) : datum.value < heatYFrom - EPS ? !(heatYTicks[indexof(heatYTicks, datum.value) + 1] > heatYFrom + EPS) : abs(datum.value - heatYTo) > EPS && abs(datum.value - heatYFrom) > EPS && (abs(scale('heat_view_y', datum.value) - scale('heat_view_y', heatYTo)) < LABEL_GAP_Y || abs(scale('heat_view_y', datum.value) - scale('heat_view_y', heatYFrom)) < LABEL_GAP_Y)) ? '' : datum.value > heatYTo + EPS ? heatYToLabel : datum.value < heatYFrom - EPS ? heatYFromLabel : HEAT_Y === 'time' ? utcFormat(heatYExtent[0] + datum.value * heatYSpan, heatYTimeFormat) : heatYLog ? format((datum.value < 0 ? -1 : 1) * (exp(abs(datum.value)) - 1), abs((datum.value < 0 ? -1 : 1) * (exp(abs(datum.value)) - 1)) >= 100 ? ',.0f' : abs((datum.value < 0 ? -1 : 1) * (exp(abs(datum.value)) - 1)) >= 10 ? '.1~f' : '.2~f') : format(abs(heatYExtent[0] + datum.value * heatYSpan) < heatYSpan * EPS ? 0 : heatYExtent[0] + datum.value * heatYSpan, NUMBER_FORMAT)"
+              }
+            },
+            "y2": {"field": "heat_ya1"}
+          },
+          "layer": [
+            {
+              "description": "heatmap static",
+              "name": "heat_all",
+              "transform": [
+                {
+                  "calculate": "isValid(datum[HEAT_X]) ? ((heatXLog ? (datum[HEAT_X] < 0 ? -1 : 1) * log(1 + abs(datum[HEAT_X])) : datum[HEAT_X]) - heatXLo) / heatXReach : NaN",
+                  "as": "heat_xn"
+                },
+                {
+                  "calculate": "isValid(datum[HEAT_Y]) ? ((heatYLog ? (datum[HEAT_Y] < 0 ? -1 : 1) * log(1 + abs(datum[HEAT_Y])) : datum[HEAT_Y]) - heatYLo) / heatYReach : NaN",
+                  "as": "heat_yn"
+                },
+                {"filter": "isValid(datum.heat_xn) && isValid(datum.heat_yn)"},
+                {
+                  "calculate": "min(floor(datum.heat_xn * heat_x_bins), heat_x_bins - 1) / heat_x_bins",
+                  "as": "heat_x0"
+                },
+                {"calculate": "datum.heat_x0 + 1 / heat_x_bins", "as": "heat_x1"},
+                {
+                  "calculate": "min(floor(datum.heat_yn * heat_y_bins), heat_y_bins - 1) / heat_y_bins",
+                  "as": "heat_y0"
+                },
+                {"calculate": "datum.heat_y0 + 1 / heat_y_bins", "as": "heat_y1"},
+                {"calculate": "isValid(datum[HEAT_OPACITY]) ? datum[HEAT_OPACITY] - heatOpacityShift : null", "as": "opacity_value"},
+                {
+                  "aggregate": [
+                    {"op": "count", "as": "n"},
+                    {"op": "mean", "field": "opacity_value", "as": "opacity_mean"},
+                    {"op": "max", "field": "opacity_value", "as": "opacity_max"},
+                    {"op": "min", "field": "opacity_value", "as": "opacity_min"},
+                    {"op": "median", "field": "opacity_value", "as": "opacity_median"}
+                  ],
+                  "groupby": ["heat_x0", "heat_x1", "heat_y0", "heat_y1"]
+                },
+                {"calculate": "HEAT_OPACITY === 'count' ? datum.n : datum['opacity_' + HEAT_OPACITY_METRIC]", "as": "opacity_cell"},
+                {"calculate": "isValid(datum.opacity_cell) ? datum.opacity_cell : heatOpacityFloor - heatOpacityShift", "as": "opacity_shown"},
+                {
+                  "calculate": "HEAT_OPACITY === 'count' ? 'count: ' + format(datum.n, ',') : HEAT_OPACITY_METRIC + ' ' + VAR_LABEL[HEAT_OPACITY] + ': ' + (!isValid(datum.opacity_cell) ? 'none' : HEAT_OPACITY === 'time' ? utcFormat(datum.opacity_cell + heatOpacityShift, TIP_TIME_FORMAT) : format(datum.opacity_cell + heatOpacityShift, NUMBER_FORMAT))",
+                  "as": "tip_opacity"
+                },
+                {"calculate": "heatXLog ? heatXLo + datum.heat_x0 * heatXReach : datum.heat_x0", "as": "heat_xa0"},
+                {"calculate": "heatXLog ? heatXLo + datum.heat_x1 * heatXReach : datum.heat_x1", "as": "heat_xa1"},
+                {"calculate": "heatXLog ? ((heatXLo + datum.heat_x0 * heatXReach) < 0 ? -1 : 1) * (exp(abs((heatXLo + datum.heat_x0 * heatXReach))) - 1) : (heatXLo + datum.heat_x0 * heatXReach)", "as": "heat_xv0"},
+                {"calculate": "heatXLog ? ((heatXLo + datum.heat_x1 * heatXReach) < 0 ? -1 : 1) * (exp(abs((heatXLo + datum.heat_x1 * heatXReach))) - 1) : (heatXLo + datum.heat_x1 * heatXReach)", "as": "heat_xv1"},
+                {
+                  "calculate": "VAR_LABEL[HEAT_X] + ': ' + (HEAT_X === 'time' ? utcFormat(datum.heat_xv0, TIP_TIME_FORMAT) + ' to ' + utcFormat(datum.heat_xv1, TIP_TIME_FORMAT) : format(abs(datum.heat_xv0) < heatXSpan * EPS ? 0 : datum.heat_xv0, NUMBER_FORMAT) + ' to ' + format(abs(datum.heat_xv1) < heatXSpan * EPS ? 0 : datum.heat_xv1, NUMBER_FORMAT))",
+                  "as": "tip_x"
+                },
+                {"calculate": "heatYLog ? heatYLo + datum.heat_y0 * heatYReach : datum.heat_y0", "as": "heat_ya0"},
+                {"calculate": "heatYLog ? heatYLo + datum.heat_y1 * heatYReach : datum.heat_y1", "as": "heat_ya1"},
+                {"calculate": "heatYLog ? ((heatYLo + datum.heat_y0 * heatYReach) < 0 ? -1 : 1) * (exp(abs((heatYLo + datum.heat_y0 * heatYReach))) - 1) : (heatYLo + datum.heat_y0 * heatYReach)", "as": "heat_yv0"},
+                {"calculate": "heatYLog ? ((heatYLo + datum.heat_y1 * heatYReach) < 0 ? -1 : 1) * (exp(abs((heatYLo + datum.heat_y1 * heatYReach))) - 1) : (heatYLo + datum.heat_y1 * heatYReach)", "as": "heat_yv1"},
+                {
+                  "calculate": "VAR_LABEL[HEAT_Y] + ': ' + (HEAT_Y === 'time' ? utcFormat(datum.heat_yv0, TIP_TIME_FORMAT) + ' to ' + utcFormat(datum.heat_yv1, TIP_TIME_FORMAT) : format(abs(datum.heat_yv0) < heatYSpan * EPS ? 0 : datum.heat_yv0, NUMBER_FORMAT) + ' to ' + format(abs(datum.heat_yv1) < heatYSpan * EPS ? 0 : datum.heat_yv1, NUMBER_FORMAT))",
+                  "as": "tip_y"
+                }
+              ],
+              "mark": "rect",
+              "encoding": {
+                "color": {"value": "grey"},
+                "opacity": {
+                  "field": "opacity_shown",
+                  "type": "quantitative",
+                  "scale": {"type": "pow", "exponent": {"expr": "HEAT_OPACITY_EXP"}, "domainRaw": {"expr": "HEAT_OPACITY === 'count' ? null : [heatOpacityFloor - heatOpacityShift, heatOpacityCeil - heatOpacityShift]"}},
+                  "legend": {"title": {"signal": "VAR_LABEL[HEAT_OPACITY]"}, "labelExpr": "HEAT_OPACITY === 'time' ? utcFormat(datum.value + heatOpacityShift, '%b %d') : heatOpacityShift ? format(datum.value + heatOpacityShift, NUMBER_FORMAT) : datum.label"}
+                },
+                "strokeWidth": {"field": "n", "type": "quantitative", "scale": {"range": [0, 0]}, "legend": null},
+                "tooltip": [
+                  {"field": "tip_x", "type": "nominal", "title": "X"},
+                  {"field": "tip_y", "type": "nominal", "title": "Y"},
+                  {"field": "n", "type": "quantitative", "title": "Quakes"},
+                  {"field": "tip_opacity", "type": "nominal", "title": "Opacity"}
+                ]
+              }
+            },
+            {
+              "description": "heatmap filtered",
+              "name": "heat_filtered",
+              "transform": [
+                {
+                  "calculate": "asin(clamp(sin(datum.lat * PI / 180) * sin(-rotate1 * PI / 180) + cos(datum.lat * PI / 180) * cos(-rotate1 * PI / 180) * cos((datum.lon + rotate0) * PI / 180), -1, 1)) * 180 / PI",
+                  "as": "transformed_lat"
+                },
+                {"filter": "datum.transformed_lat >= horizonLat"},
+                {"filter": {"param": "BRUSH_MAP"}},
+                {"filter": {"param": "BRUSH_HIST1"}},
+                {"filter": {"param": "BRUSH_HIST2"}},
+                {"filter": {"param": "BRUSH_HIST3"}},
+                {
+                  "calculate": "isValid(datum[HEAT_X]) ? ((heatXLog ? (datum[HEAT_X] < 0 ? -1 : 1) * log(1 + abs(datum[HEAT_X])) : datum[HEAT_X]) - heatXLo) / heatXReach : NaN",
+                  "as": "heat_xn"
+                },
+                {
+                  "calculate": "isValid(datum[HEAT_Y]) ? ((heatYLog ? (datum[HEAT_Y] < 0 ? -1 : 1) * log(1 + abs(datum[HEAT_Y])) : datum[HEAT_Y]) - heatYLo) / heatYReach : NaN",
+                  "as": "heat_yn"
+                },
+                {"filter": "isValid(datum.heat_xn) && isValid(datum.heat_yn)"},
+                {
+                  "calculate": "min(floor(datum.heat_xn * heat_x_bins), heat_x_bins - 1) / heat_x_bins",
+                  "as": "heat_x0"
+                },
+                {"calculate": "datum.heat_x0 + 1 / heat_x_bins", "as": "heat_x1"},
+                {
+                  "calculate": "min(floor(datum.heat_yn * heat_y_bins), heat_y_bins - 1) / heat_y_bins",
+                  "as": "heat_y0"
+                },
+                {"calculate": "datum.heat_y0 + 1 / heat_y_bins", "as": "heat_y1"},
+                {"calculate": "isValid(datum[HEAT_COLOR]) ? datum[HEAT_COLOR] - heatColourShift : null", "as": "color_value"},
+                {"calculate": "isValid(datum[HEAT_OPACITY]) ? datum[HEAT_OPACITY] - heatOpacityShift : null", "as": "opacity_value"},
+                {
+                  "aggregate": [
+                    {"op": "count", "as": "n"},
+                    {"op": "mean", "field": "color_value", "as": "mean"},
+                    {"op": "max", "field": "color_value", "as": "max"},
+                    {"op": "min", "field": "color_value", "as": "min"},
+                    {"op": "median", "field": "color_value", "as": "median"},
+                    {"op": "mean", "field": "opacity_value", "as": "opacity_mean"},
+                    {"op": "max", "field": "opacity_value", "as": "opacity_max"},
+                    {"op": "min", "field": "opacity_value", "as": "opacity_min"},
+                    {"op": "median", "field": "opacity_value", "as": "opacity_median"}
+                  ],
+                  "groupby": ["heat_x0", "heat_x1", "heat_y0", "heat_y1"]
+                },
+                {"calculate": "HEAT_COLOR === 'count' ? datum.n : datum[CELL_METRIC]", "as": "cell_value"},
+                {"calculate": "HEAT_OPACITY === 'count' ? datum.n : datum['opacity_' + HEAT_OPACITY_METRIC]", "as": "opacity_cell"},
+                {"calculate": "isValid(datum.opacity_cell) ? datum.opacity_cell : heatOpacityFloor - heatOpacityShift", "as": "opacity_shown"},
+                {
+                  "calculate": "HEAT_OPACITY === 'count' ? 'count: ' + format(datum.n, ',') : HEAT_OPACITY_METRIC + ' ' + VAR_LABEL[HEAT_OPACITY] + ': ' + (!isValid(datum.opacity_cell) ? 'none' : HEAT_OPACITY === 'time' ? utcFormat(datum.opacity_cell + heatOpacityShift, TIP_TIME_FORMAT) : format(datum.opacity_cell + heatOpacityShift, NUMBER_FORMAT))",
+                  "as": "tip_opacity"
+                },
+                {"calculate": "heatXLog ? heatXLo + datum.heat_x0 * heatXReach : datum.heat_x0", "as": "heat_xa0"},
+                {"calculate": "heatXLog ? heatXLo + datum.heat_x1 * heatXReach : datum.heat_x1", "as": "heat_xa1"},
+                {"calculate": "heatXLog ? ((heatXLo + datum.heat_x0 * heatXReach) < 0 ? -1 : 1) * (exp(abs((heatXLo + datum.heat_x0 * heatXReach))) - 1) : (heatXLo + datum.heat_x0 * heatXReach)", "as": "heat_xv0"},
+                {"calculate": "heatXLog ? ((heatXLo + datum.heat_x1 * heatXReach) < 0 ? -1 : 1) * (exp(abs((heatXLo + datum.heat_x1 * heatXReach))) - 1) : (heatXLo + datum.heat_x1 * heatXReach)", "as": "heat_xv1"},
+                {
+                  "calculate": "VAR_LABEL[HEAT_X] + ': ' + (HEAT_X === 'time' ? utcFormat(datum.heat_xv0, TIP_TIME_FORMAT) + ' to ' + utcFormat(datum.heat_xv1, TIP_TIME_FORMAT) : format(abs(datum.heat_xv0) < heatXSpan * EPS ? 0 : datum.heat_xv0, NUMBER_FORMAT) + ' to ' + format(abs(datum.heat_xv1) < heatXSpan * EPS ? 0 : datum.heat_xv1, NUMBER_FORMAT))",
+                  "as": "tip_x"
+                },
+                {"calculate": "heatYLog ? heatYLo + datum.heat_y0 * heatYReach : datum.heat_y0", "as": "heat_ya0"},
+                {"calculate": "heatYLog ? heatYLo + datum.heat_y1 * heatYReach : datum.heat_y1", "as": "heat_ya1"},
+                {"calculate": "heatYLog ? ((heatYLo + datum.heat_y0 * heatYReach) < 0 ? -1 : 1) * (exp(abs((heatYLo + datum.heat_y0 * heatYReach))) - 1) : (heatYLo + datum.heat_y0 * heatYReach)", "as": "heat_yv0"},
+                {"calculate": "heatYLog ? ((heatYLo + datum.heat_y1 * heatYReach) < 0 ? -1 : 1) * (exp(abs((heatYLo + datum.heat_y1 * heatYReach))) - 1) : (heatYLo + datum.heat_y1 * heatYReach)", "as": "heat_yv1"},
+                {
+                  "calculate": "VAR_LABEL[HEAT_Y] + ': ' + (HEAT_Y === 'time' ? utcFormat(datum.heat_yv0, TIP_TIME_FORMAT) + ' to ' + utcFormat(datum.heat_yv1, TIP_TIME_FORMAT) : format(abs(datum.heat_yv0) < heatYSpan * EPS ? 0 : datum.heat_yv0, NUMBER_FORMAT) + ' to ' + format(abs(datum.heat_yv1) < heatYSpan * EPS ? 0 : datum.heat_yv1, NUMBER_FORMAT))",
+                  "as": "tip_y"
+                },
+                {
+                  "calculate": "HEAT_COLOR === 'count' ? 'count: ' + format(datum.n, ',') : CELL_METRIC + ' ' + VAR_LABEL[HEAT_COLOR] + ': ' + (HEAT_COLOR === 'time' ? utcFormat(datum.cell_value + heatColourShift, TIP_TIME_FORMAT) : format(datum.cell_value + heatColourShift, NUMBER_FORMAT))",
+                  "as": "tip_colour"
+                }
+              ],
+              "mark": "rect",
+              "encoding": {
+                "fill": {
+                  "field": "cell_value",
+                  "type": "quantitative",
+                  "scale": {
+                    "type": "pow",
+                    "exponent": {"expr": "HEAT_EXP"},
+                    "domain": {"expr": "[heatColourFloor - heatColourShift, heatColourCeil - heatColourShift]"}
+                  },
+                  "legend": {
+                    "title": {"signal": "VAR_LABEL[HEAT_COLOR]"},
+                    "labelExpr": "HEAT_EXP_OFF || !heatColourShown[datum.index] || !isFinite(datum.value) ? '' : HEAT_COLOR === 'time' ? utcFormat(datum.value + heatColourShift, '%b %d') : datum.index >= heatColourCandidates ? format(datum.value + heatColourShift, LEGEND_FORMAT) : heatColourShift ? format(datum.value + heatColourShift, NUMBER_FORMAT) : datum.label", "values": {"expr": "heatColourValues"}, "labelOverlap": false,
+                    "encoding": {"gradient": {"fill": {"value": {"expr": "!isFinite(domain('heat_view_fill')[0]) ? 'transparent' : HEAT_EXP_OFF ? scale('heat_view_fill', domain('heat_view_fill')[0]) : {gradient: 'linear', x1: 0, y1: 1, x2: 0, y2: 0, stops: [{offset: 0.0, color: scale('heat_view_fill', pow(pow(domain('heat_view_fill')[0], HEAT_EXP) + 0.0 * (pow(domain('heat_view_fill')[1], HEAT_EXP) - pow(domain('heat_view_fill')[0], HEAT_EXP)), 1 / HEAT_EXP))}, {offset: 0.0625, color: scale('heat_view_fill', pow(pow(domain('heat_view_fill')[0], HEAT_EXP) + 0.0625 * (pow(domain('heat_view_fill')[1], HEAT_EXP) - pow(domain('heat_view_fill')[0], HEAT_EXP)), 1 / HEAT_EXP))}, {offset: 0.125, color: scale('heat_view_fill', pow(pow(domain('heat_view_fill')[0], HEAT_EXP) + 0.125 * (pow(domain('heat_view_fill')[1], HEAT_EXP) - pow(domain('heat_view_fill')[0], HEAT_EXP)), 1 / HEAT_EXP))}, {offset: 0.1875, color: scale('heat_view_fill', pow(pow(domain('heat_view_fill')[0], HEAT_EXP) + 0.1875 * (pow(domain('heat_view_fill')[1], HEAT_EXP) - pow(domain('heat_view_fill')[0], HEAT_EXP)), 1 / HEAT_EXP))}, {offset: 0.25, color: scale('heat_view_fill', pow(pow(domain('heat_view_fill')[0], HEAT_EXP) + 0.25 * (pow(domain('heat_view_fill')[1], HEAT_EXP) - pow(domain('heat_view_fill')[0], HEAT_EXP)), 1 / HEAT_EXP))}, {offset: 0.3125, color: scale('heat_view_fill', pow(pow(domain('heat_view_fill')[0], HEAT_EXP) + 0.3125 * (pow(domain('heat_view_fill')[1], HEAT_EXP) - pow(domain('heat_view_fill')[0], HEAT_EXP)), 1 / HEAT_EXP))}, {offset: 0.375, color: scale('heat_view_fill', pow(pow(domain('heat_view_fill')[0], HEAT_EXP) + 0.375 * (pow(domain('heat_view_fill')[1], HEAT_EXP) - pow(domain('heat_view_fill')[0], HEAT_EXP)), 1 / HEAT_EXP))}, {offset: 0.4375, color: scale('heat_view_fill', pow(pow(domain('heat_view_fill')[0], HEAT_EXP) + 0.4375 * (pow(domain('heat_view_fill')[1], HEAT_EXP) - pow(domain('heat_view_fill')[0], HEAT_EXP)), 1 / HEAT_EXP))}, {offset: 0.5, color: scale('heat_view_fill', pow(pow(domain('heat_view_fill')[0], HEAT_EXP) + 0.5 * (pow(domain('heat_view_fill')[1], HEAT_EXP) - pow(domain('heat_view_fill')[0], HEAT_EXP)), 1 / HEAT_EXP))}, {offset: 0.5625, color: scale('heat_view_fill', pow(pow(domain('heat_view_fill')[0], HEAT_EXP) + 0.5625 * (pow(domain('heat_view_fill')[1], HEAT_EXP) - pow(domain('heat_view_fill')[0], HEAT_EXP)), 1 / HEAT_EXP))}, {offset: 0.625, color: scale('heat_view_fill', pow(pow(domain('heat_view_fill')[0], HEAT_EXP) + 0.625 * (pow(domain('heat_view_fill')[1], HEAT_EXP) - pow(domain('heat_view_fill')[0], HEAT_EXP)), 1 / HEAT_EXP))}, {offset: 0.6875, color: scale('heat_view_fill', pow(pow(domain('heat_view_fill')[0], HEAT_EXP) + 0.6875 * (pow(domain('heat_view_fill')[1], HEAT_EXP) - pow(domain('heat_view_fill')[0], HEAT_EXP)), 1 / HEAT_EXP))}, {offset: 0.75, color: scale('heat_view_fill', pow(pow(domain('heat_view_fill')[0], HEAT_EXP) + 0.75 * (pow(domain('heat_view_fill')[1], HEAT_EXP) - pow(domain('heat_view_fill')[0], HEAT_EXP)), 1 / HEAT_EXP))}, {offset: 0.8125, color: scale('heat_view_fill', pow(pow(domain('heat_view_fill')[0], HEAT_EXP) + 0.8125 * (pow(domain('heat_view_fill')[1], HEAT_EXP) - pow(domain('heat_view_fill')[0], HEAT_EXP)), 1 / HEAT_EXP))}, {offset: 0.875, color: scale('heat_view_fill', pow(pow(domain('heat_view_fill')[0], HEAT_EXP) + 0.875 * (pow(domain('heat_view_fill')[1], HEAT_EXP) - pow(domain('heat_view_fill')[0], HEAT_EXP)), 1 / HEAT_EXP))}, {offset: 0.9375, color: scale('heat_view_fill', pow(pow(domain('heat_view_fill')[0], HEAT_EXP) + 0.9375 * (pow(domain('heat_view_fill')[1], HEAT_EXP) - pow(domain('heat_view_fill')[0], HEAT_EXP)), 1 / HEAT_EXP))}, {offset: 1.0, color: scale('heat_view_fill', pow(pow(domain('heat_view_fill')[0], HEAT_EXP) + 1.0 * (pow(domain('heat_view_fill')[1], HEAT_EXP) - pow(domain('heat_view_fill')[0], HEAT_EXP)), 1 / HEAT_EXP))}]}"}}}}
+                  }
+                },
+                "opacity": {
+                  "field": "opacity_shown",
+                  "type": "quantitative",
+                  "scale": {"type": "pow", "exponent": {"expr": "HEAT_OPACITY_EXP"}, "domainRaw": {"expr": "HEAT_OPACITY === 'count' ? null : [heatOpacityFloor - heatOpacityShift, heatOpacityCeil - heatOpacityShift]"}},
+                  "legend": {"title": {"signal": "VAR_LABEL[HEAT_OPACITY]"}, "labelExpr": "HEAT_OPACITY === 'time' ? utcFormat(datum.value + heatOpacityShift, '%b %d') : heatOpacityShift ? format(datum.value + heatOpacityShift, NUMBER_FORMAT) : datum.label"}
+                },
+                "tooltip": [
+                  {"field": "tip_x", "type": "nominal", "title": "X"},
+                  {"field": "tip_y", "type": "nominal", "title": "Y"},
+                  {"field": "n", "type": "quantitative", "title": "Quakes in selection"},
+                  {"field": "tip_colour", "type": "nominal", "title": "Colour"},
+                  {"field": "tip_opacity", "type": "nominal", "title": "Opacity"}
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "description": "Histograms",
+      "vconcat": [
+        {
+          "description": "Histogram 1 View",
+          "name": "hist1_view",
+          "height": 50,
+          "width": 500,
+          "layer": [
+            {
+              "description": "Histogram 1 Invisible",
+              "name": "hist1_brush",
+              "params": [
+                {
+                  "name": "BRUSH_HIST1",
+                  "select": {
+                    "type": "interval",
+                    "encodings": ["x"],
+                    "fields": ["hist1_norm"]
+                  }
+                }
+              ],
+              "mark": "bar",
+              "encoding": {
+                "x": {
+                  "field": "hist1_norm",
+                  "type": "quantitative",
+                  "scale": {"domain": [0, 1], "nice": false, "clamp": true},
+                  "axis": {
+                    "title": {"expr": "VAR_LABEL[HIST1]"},
+                    "values": {"expr": "hist1Ticks"},
+                    "labelOverlap": {"expr": "hist1Log ? 'greedy' : true"},
+                    "labelExpr": "HIST1 === 'time' ? utcFormat(hist1Extent[0] + datum.value * hist1Span, hist1TimeFormat) : hist1Log ? ((datum.value > 1 + EPS ? !(hist1Ticks[indexof(hist1Ticks, datum.value) - 1] < 1 - EPS) : datum.value < 0 - EPS ? !(hist1Ticks[indexof(hist1Ticks, datum.value) + 1] > 0 + EPS) : abs(datum.value - 1) > EPS && abs(datum.value - 0) > EPS && (scale('hist1_view_x', 1) - scale('hist1_view_x', datum.value) < (length(hist1ToLabel) + length(format((hist1Lo + datum.value * hist1Reach < 0 ? -1 : 1) * (exp(abs(hist1Lo + datum.value * hist1Reach)) - 1), abs((hist1Lo + datum.value * hist1Reach < 0 ? -1 : 1) * (exp(abs(hist1Lo + datum.value * hist1Reach)) - 1)) >= 100 ? ',.0f' : abs((hist1Lo + datum.value * hist1Reach < 0 ? -1 : 1) * (exp(abs(hist1Lo + datum.value * hist1Reach)) - 1)) >= 10 ? '.1~f' : '.2~f')) / 2) * LABEL_CHAR_PX + LABEL_SEP || scale('hist1_view_x', datum.value) - scale('hist1_view_x', 0) < (length(hist1FromLabel) + length(format((hist1Lo + datum.value * hist1Reach < 0 ? -1 : 1) * (exp(abs(hist1Lo + datum.value * hist1Reach)) - 1), abs((hist1Lo + datum.value * hist1Reach < 0 ? -1 : 1) * (exp(abs(hist1Lo + datum.value * hist1Reach)) - 1)) >= 100 ? ',.0f' : abs((hist1Lo + datum.value * hist1Reach < 0 ? -1 : 1) * (exp(abs(hist1Lo + datum.value * hist1Reach)) - 1)) >= 10 ? '.1~f' : '.2~f')) / 2) * LABEL_CHAR_PX + LABEL_SEP)) ? '' : datum.value > 1 + EPS ? hist1ToLabel : datum.value < 0 - EPS ? hist1FromLabel : format((hist1Lo + datum.value * hist1Reach < 0 ? -1 : 1) * (exp(abs(hist1Lo + datum.value * hist1Reach)) - 1), abs((hist1Lo + datum.value * hist1Reach < 0 ? -1 : 1) * (exp(abs(hist1Lo + datum.value * hist1Reach)) - 1)) >= 100 ? ',.0f' : abs((hist1Lo + datum.value * hist1Reach < 0 ? -1 : 1) * (exp(abs(hist1Lo + datum.value * hist1Reach)) - 1)) >= 10 ? '.1~f' : '.2~f')) : format(abs(hist1Extent[0] + datum.value * hist1Span) < hist1Span * EPS ? 0 : hist1Extent[0] + datum.value * hist1Span, NUMBER_FORMAT)",
+                    "tickOpacity": {"condition": {"test": "!hist1Log || !(datum.value > 1 + EPS ? !(hist1Ticks[indexof(hist1Ticks, datum.value) - 1] < 1 - EPS) : datum.value < 0 - EPS ? !(hist1Ticks[indexof(hist1Ticks, datum.value) + 1] > 0 + EPS) : abs(datum.value - 1) > EPS && abs(datum.value - 0) > EPS && (scale('hist1_view_x', 1) - scale('hist1_view_x', datum.value) < (length(hist1ToLabel) + length(format((hist1Lo + datum.value * hist1Reach < 0 ? -1 : 1) * (exp(abs(hist1Lo + datum.value * hist1Reach)) - 1), abs((hist1Lo + datum.value * hist1Reach < 0 ? -1 : 1) * (exp(abs(hist1Lo + datum.value * hist1Reach)) - 1)) >= 100 ? ',.0f' : abs((hist1Lo + datum.value * hist1Reach < 0 ? -1 : 1) * (exp(abs(hist1Lo + datum.value * hist1Reach)) - 1)) >= 10 ? '.1~f' : '.2~f')) / 2) * LABEL_CHAR_PX + LABEL_SEP || scale('hist1_view_x', datum.value) - scale('hist1_view_x', 0) < (length(hist1FromLabel) + length(format((hist1Lo + datum.value * hist1Reach < 0 ? -1 : 1) * (exp(abs(hist1Lo + datum.value * hist1Reach)) - 1), abs((hist1Lo + datum.value * hist1Reach < 0 ? -1 : 1) * (exp(abs(hist1Lo + datum.value * hist1Reach)) - 1)) >= 100 ? ',.0f' : abs((hist1Lo + datum.value * hist1Reach < 0 ? -1 : 1) * (exp(abs(hist1Lo + datum.value * hist1Reach)) - 1)) >= 10 ? '.1~f' : '.2~f')) / 2) * LABEL_CHAR_PX + LABEL_SEP))", "value": 1}, "value": 0},
+                    "gridOpacity": {"condition": {"test": "!hist1Log || !(datum.value > 1 + EPS ? !(hist1Ticks[indexof(hist1Ticks, datum.value) - 1] < 1 - EPS) : datum.value < 0 - EPS ? !(hist1Ticks[indexof(hist1Ticks, datum.value) + 1] > 0 + EPS) : abs(datum.value - 1) > EPS && abs(datum.value - 0) > EPS && (scale('hist1_view_x', 1) - scale('hist1_view_x', datum.value) < (length(hist1ToLabel) + length(format((hist1Lo + datum.value * hist1Reach < 0 ? -1 : 1) * (exp(abs(hist1Lo + datum.value * hist1Reach)) - 1), abs((hist1Lo + datum.value * hist1Reach < 0 ? -1 : 1) * (exp(abs(hist1Lo + datum.value * hist1Reach)) - 1)) >= 100 ? ',.0f' : abs((hist1Lo + datum.value * hist1Reach < 0 ? -1 : 1) * (exp(abs(hist1Lo + datum.value * hist1Reach)) - 1)) >= 10 ? '.1~f' : '.2~f')) / 2) * LABEL_CHAR_PX + LABEL_SEP || scale('hist1_view_x', datum.value) - scale('hist1_view_x', 0) < (length(hist1FromLabel) + length(format((hist1Lo + datum.value * hist1Reach < 0 ? -1 : 1) * (exp(abs(hist1Lo + datum.value * hist1Reach)) - 1), abs((hist1Lo + datum.value * hist1Reach < 0 ? -1 : 1) * (exp(abs(hist1Lo + datum.value * hist1Reach)) - 1)) >= 100 ? ',.0f' : abs((hist1Lo + datum.value * hist1Reach < 0 ? -1 : 1) * (exp(abs(hist1Lo + datum.value * hist1Reach)) - 1)) >= 10 ? '.1~f' : '.2~f')) / 2) * LABEL_CHAR_PX + LABEL_SEP))", "value": 1}, "value": 0}
+                  }
+                },
+                "y": {
+                  "field": "*",
+                  "type": "quantitative",
+                  "aggregate": "count",
+                  "title": "count",
+                  "scale": {"type": "symlog", "constant": {"expr": "HIST1_COUNTS_LOG ? 1 : LINEAR_COUNTS"}},
+                  "axis": {"values": {"expr": "HIST1_COUNTS_LOG ? COUNT_TICKS : null"}}
+                },
+                "opacity": {"value": 0}
+              }
+            },
+            {
+              "description": "Histogram 1 Bars",
+              "name": "hist1_bars",
+              "encoding": {
+              "x": {
+                "field": "bin_start",
+                "bin": {"binned": true},
+                "scale": {"domain": [0, 1], "nice": false, "clamp": true},
+                "axis": {
+                  "title": {"expr": "VAR_LABEL[HIST1]"},
+                  "values": {"expr": "hist1Ticks"},
+                  "labelOverlap": {"expr": "hist1Log ? 'greedy' : true"},
+                  "labelExpr": "HIST1 === 'time' ? utcFormat(hist1Extent[0] + datum.value * hist1Span, hist1TimeFormat) : hist1Log ? ((datum.value > 1 + EPS ? !(hist1Ticks[indexof(hist1Ticks, datum.value) - 1] < 1 - EPS) : datum.value < 0 - EPS ? !(hist1Ticks[indexof(hist1Ticks, datum.value) + 1] > 0 + EPS) : abs(datum.value - 1) > EPS && abs(datum.value - 0) > EPS && (scale('hist1_view_x', 1) - scale('hist1_view_x', datum.value) < (length(hist1ToLabel) + length(format((hist1Lo + datum.value * hist1Reach < 0 ? -1 : 1) * (exp(abs(hist1Lo + datum.value * hist1Reach)) - 1), abs((hist1Lo + datum.value * hist1Reach < 0 ? -1 : 1) * (exp(abs(hist1Lo + datum.value * hist1Reach)) - 1)) >= 100 ? ',.0f' : abs((hist1Lo + datum.value * hist1Reach < 0 ? -1 : 1) * (exp(abs(hist1Lo + datum.value * hist1Reach)) - 1)) >= 10 ? '.1~f' : '.2~f')) / 2) * LABEL_CHAR_PX + LABEL_SEP || scale('hist1_view_x', datum.value) - scale('hist1_view_x', 0) < (length(hist1FromLabel) + length(format((hist1Lo + datum.value * hist1Reach < 0 ? -1 : 1) * (exp(abs(hist1Lo + datum.value * hist1Reach)) - 1), abs((hist1Lo + datum.value * hist1Reach < 0 ? -1 : 1) * (exp(abs(hist1Lo + datum.value * hist1Reach)) - 1)) >= 100 ? ',.0f' : abs((hist1Lo + datum.value * hist1Reach < 0 ? -1 : 1) * (exp(abs(hist1Lo + datum.value * hist1Reach)) - 1)) >= 10 ? '.1~f' : '.2~f')) / 2) * LABEL_CHAR_PX + LABEL_SEP)) ? '' : datum.value > 1 + EPS ? hist1ToLabel : datum.value < 0 - EPS ? hist1FromLabel : format((hist1Lo + datum.value * hist1Reach < 0 ? -1 : 1) * (exp(abs(hist1Lo + datum.value * hist1Reach)) - 1), abs((hist1Lo + datum.value * hist1Reach < 0 ? -1 : 1) * (exp(abs(hist1Lo + datum.value * hist1Reach)) - 1)) >= 100 ? ',.0f' : abs((hist1Lo + datum.value * hist1Reach < 0 ? -1 : 1) * (exp(abs(hist1Lo + datum.value * hist1Reach)) - 1)) >= 10 ? '.1~f' : '.2~f')) : format(abs(hist1Extent[0] + datum.value * hist1Span) < hist1Span * EPS ? 0 : hist1Extent[0] + datum.value * hist1Span, NUMBER_FORMAT)",
+                  "tickOpacity": {"condition": {"test": "!hist1Log || !(datum.value > 1 + EPS ? !(hist1Ticks[indexof(hist1Ticks, datum.value) - 1] < 1 - EPS) : datum.value < 0 - EPS ? !(hist1Ticks[indexof(hist1Ticks, datum.value) + 1] > 0 + EPS) : abs(datum.value - 1) > EPS && abs(datum.value - 0) > EPS && (scale('hist1_view_x', 1) - scale('hist1_view_x', datum.value) < (length(hist1ToLabel) + length(format((hist1Lo + datum.value * hist1Reach < 0 ? -1 : 1) * (exp(abs(hist1Lo + datum.value * hist1Reach)) - 1), abs((hist1Lo + datum.value * hist1Reach < 0 ? -1 : 1) * (exp(abs(hist1Lo + datum.value * hist1Reach)) - 1)) >= 100 ? ',.0f' : abs((hist1Lo + datum.value * hist1Reach < 0 ? -1 : 1) * (exp(abs(hist1Lo + datum.value * hist1Reach)) - 1)) >= 10 ? '.1~f' : '.2~f')) / 2) * LABEL_CHAR_PX + LABEL_SEP || scale('hist1_view_x', datum.value) - scale('hist1_view_x', 0) < (length(hist1FromLabel) + length(format((hist1Lo + datum.value * hist1Reach < 0 ? -1 : 1) * (exp(abs(hist1Lo + datum.value * hist1Reach)) - 1), abs((hist1Lo + datum.value * hist1Reach < 0 ? -1 : 1) * (exp(abs(hist1Lo + datum.value * hist1Reach)) - 1)) >= 100 ? ',.0f' : abs((hist1Lo + datum.value * hist1Reach < 0 ? -1 : 1) * (exp(abs(hist1Lo + datum.value * hist1Reach)) - 1)) >= 10 ? '.1~f' : '.2~f')) / 2) * LABEL_CHAR_PX + LABEL_SEP))", "value": 1}, "value": 0},
+                  "gridOpacity": {"condition": {"test": "!hist1Log || !(datum.value > 1 + EPS ? !(hist1Ticks[indexof(hist1Ticks, datum.value) - 1] < 1 - EPS) : datum.value < 0 - EPS ? !(hist1Ticks[indexof(hist1Ticks, datum.value) + 1] > 0 + EPS) : abs(datum.value - 1) > EPS && abs(datum.value - 0) > EPS && (scale('hist1_view_x', 1) - scale('hist1_view_x', datum.value) < (length(hist1ToLabel) + length(format((hist1Lo + datum.value * hist1Reach < 0 ? -1 : 1) * (exp(abs(hist1Lo + datum.value * hist1Reach)) - 1), abs((hist1Lo + datum.value * hist1Reach < 0 ? -1 : 1) * (exp(abs(hist1Lo + datum.value * hist1Reach)) - 1)) >= 100 ? ',.0f' : abs((hist1Lo + datum.value * hist1Reach < 0 ? -1 : 1) * (exp(abs(hist1Lo + datum.value * hist1Reach)) - 1)) >= 10 ? '.1~f' : '.2~f')) / 2) * LABEL_CHAR_PX + LABEL_SEP || scale('hist1_view_x', datum.value) - scale('hist1_view_x', 0) < (length(hist1FromLabel) + length(format((hist1Lo + datum.value * hist1Reach < 0 ? -1 : 1) * (exp(abs(hist1Lo + datum.value * hist1Reach)) - 1), abs((hist1Lo + datum.value * hist1Reach < 0 ? -1 : 1) * (exp(abs(hist1Lo + datum.value * hist1Reach)) - 1)) >= 100 ? ',.0f' : abs((hist1Lo + datum.value * hist1Reach < 0 ? -1 : 1) * (exp(abs(hist1Lo + datum.value * hist1Reach)) - 1)) >= 10 ? '.1~f' : '.2~f')) / 2) * LABEL_CHAR_PX + LABEL_SEP))", "value": 1}, "value": 0}
+                }
+              },
+              "x2": {"field": "bin_end"},
+              "y": {
+                "aggregate": "count",
+                "title": "count",
+                "scale": {"type": "symlog", "constant": {"expr": "HIST1_COUNTS_LOG ? 1 : LINEAR_COUNTS"}},
+                "axis": {"values": {"expr": "HIST1_COUNTS_LOG ? COUNT_TICKS : null"}}
+              }
+              },
+              "layer": [
+                {
+                  "description": "Histogram 1 Static",
+                  "name": "hist1_all",
+                  "transform": [
+                    {"filter": "isValid(datum.hist1_norm)"},
+                    {
+                      "calculate": "min(floor(datum.hist1_norm * hist1_bins), hist1_bins - 1) / hist1_bins",
+                      "as": "bin_start"
+                    },
+                    {"calculate": "datum.bin_start + 1 / hist1_bins", "as": "bin_end"}
+                  ],
+                  "mark": "bar"
+                },
+                {
+                  "description": "Histogram 1 Filtered",
+                  "name": "hist1_filtered",
+                  "transform": [
+                    {
+                      "calculate": "asin(clamp(sin(datum.lat * PI / 180) * sin(-rotate1 * PI / 180) + cos(datum.lat * PI / 180) * cos(-rotate1 * PI / 180) * cos((datum.lon + rotate0) * PI / 180), -1, 1)) * 180 / PI",
+                      "as": "transformed_lat"
+                    },
+                    {"filter": "datum.transformed_lat >= horizonLat"},
+                    {"filter": {"param": "BRUSH_MAP"}},
+                    {"filter": {"param": "BRUSH_HIST1"}},
+                    {"filter": {"param": "BRUSH_HIST2"}},
+                    {"filter": {"param": "BRUSH_HIST3"}},
+                    {"filter": "isValid(datum.hist1_norm)"},
+                    {
+                      "calculate": "min(floor(datum.hist1_norm * hist1_bins), hist1_bins - 1) / hist1_bins",
+                      "as": "bin_start"
+                    },
+                    {"calculate": "datum.bin_start + 1 / hist1_bins", "as": "bin_end"},
+                    {"calculate": "isValid(datum[COLOR_VAR]) ? datum[COLOR_VAR] - colourShift : null", "as": "color_value"}
+                  ],
+                  "mark": "bar",
+                  "encoding": {
+                    "color": {
+                      "field": "color_value",
+                      "type": "quantitative",
+                      "scale": {"type": "pow", "exponent": {"expr": "COLOR_EXP"}},
+                      "legend": null
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "description": "Histogram 2 View",
+          "name": "hist2_view",
+          "height": 50,
+          "width": 500,
+          "layer": [
+            {
+              "description": "Histogram 2 Invisible",
+              "name": "hist2_brush",
+              "params": [
+                {
+                  "name": "BRUSH_HIST2",
+                  "select": {
+                    "type": "interval",
+                    "encodings": ["x"],
+                    "fields": ["hist2_norm"]
+                  }
+                }
+              ],
+              "mark": "bar",
+              "encoding": {
+                "x": {
+                  "field": "hist2_norm",
+                  "type": "quantitative",
+                  "scale": {"domain": [0, 1], "nice": false, "clamp": true},
+                  "axis": {
+                    "title": {"expr": "VAR_LABEL[HIST2]"},
+                    "values": {"expr": "hist2Ticks"},
+                    "labelOverlap": {"expr": "hist2Log ? 'greedy' : true"},
+                    "labelExpr": "HIST2 === 'time' ? utcFormat(hist2Extent[0] + datum.value * hist2Span, hist2TimeFormat) : hist2Log ? ((datum.value > 1 + EPS ? !(hist2Ticks[indexof(hist2Ticks, datum.value) - 1] < 1 - EPS) : datum.value < 0 - EPS ? !(hist2Ticks[indexof(hist2Ticks, datum.value) + 1] > 0 + EPS) : abs(datum.value - 1) > EPS && abs(datum.value - 0) > EPS && (scale('hist2_view_x', 1) - scale('hist2_view_x', datum.value) < (length(hist2ToLabel) + length(format((hist2Lo + datum.value * hist2Reach < 0 ? -1 : 1) * (exp(abs(hist2Lo + datum.value * hist2Reach)) - 1), abs((hist2Lo + datum.value * hist2Reach < 0 ? -1 : 1) * (exp(abs(hist2Lo + datum.value * hist2Reach)) - 1)) >= 100 ? ',.0f' : abs((hist2Lo + datum.value * hist2Reach < 0 ? -1 : 1) * (exp(abs(hist2Lo + datum.value * hist2Reach)) - 1)) >= 10 ? '.1~f' : '.2~f')) / 2) * LABEL_CHAR_PX + LABEL_SEP || scale('hist2_view_x', datum.value) - scale('hist2_view_x', 0) < (length(hist2FromLabel) + length(format((hist2Lo + datum.value * hist2Reach < 0 ? -1 : 1) * (exp(abs(hist2Lo + datum.value * hist2Reach)) - 1), abs((hist2Lo + datum.value * hist2Reach < 0 ? -1 : 1) * (exp(abs(hist2Lo + datum.value * hist2Reach)) - 1)) >= 100 ? ',.0f' : abs((hist2Lo + datum.value * hist2Reach < 0 ? -1 : 1) * (exp(abs(hist2Lo + datum.value * hist2Reach)) - 1)) >= 10 ? '.1~f' : '.2~f')) / 2) * LABEL_CHAR_PX + LABEL_SEP)) ? '' : datum.value > 1 + EPS ? hist2ToLabel : datum.value < 0 - EPS ? hist2FromLabel : format((hist2Lo + datum.value * hist2Reach < 0 ? -1 : 1) * (exp(abs(hist2Lo + datum.value * hist2Reach)) - 1), abs((hist2Lo + datum.value * hist2Reach < 0 ? -1 : 1) * (exp(abs(hist2Lo + datum.value * hist2Reach)) - 1)) >= 100 ? ',.0f' : abs((hist2Lo + datum.value * hist2Reach < 0 ? -1 : 1) * (exp(abs(hist2Lo + datum.value * hist2Reach)) - 1)) >= 10 ? '.1~f' : '.2~f')) : format(abs(hist2Extent[0] + datum.value * hist2Span) < hist2Span * EPS ? 0 : hist2Extent[0] + datum.value * hist2Span, NUMBER_FORMAT)",
+                    "tickOpacity": {"condition": {"test": "!hist2Log || !(datum.value > 1 + EPS ? !(hist2Ticks[indexof(hist2Ticks, datum.value) - 1] < 1 - EPS) : datum.value < 0 - EPS ? !(hist2Ticks[indexof(hist2Ticks, datum.value) + 1] > 0 + EPS) : abs(datum.value - 1) > EPS && abs(datum.value - 0) > EPS && (scale('hist2_view_x', 1) - scale('hist2_view_x', datum.value) < (length(hist2ToLabel) + length(format((hist2Lo + datum.value * hist2Reach < 0 ? -1 : 1) * (exp(abs(hist2Lo + datum.value * hist2Reach)) - 1), abs((hist2Lo + datum.value * hist2Reach < 0 ? -1 : 1) * (exp(abs(hist2Lo + datum.value * hist2Reach)) - 1)) >= 100 ? ',.0f' : abs((hist2Lo + datum.value * hist2Reach < 0 ? -1 : 1) * (exp(abs(hist2Lo + datum.value * hist2Reach)) - 1)) >= 10 ? '.1~f' : '.2~f')) / 2) * LABEL_CHAR_PX + LABEL_SEP || scale('hist2_view_x', datum.value) - scale('hist2_view_x', 0) < (length(hist2FromLabel) + length(format((hist2Lo + datum.value * hist2Reach < 0 ? -1 : 1) * (exp(abs(hist2Lo + datum.value * hist2Reach)) - 1), abs((hist2Lo + datum.value * hist2Reach < 0 ? -1 : 1) * (exp(abs(hist2Lo + datum.value * hist2Reach)) - 1)) >= 100 ? ',.0f' : abs((hist2Lo + datum.value * hist2Reach < 0 ? -1 : 1) * (exp(abs(hist2Lo + datum.value * hist2Reach)) - 1)) >= 10 ? '.1~f' : '.2~f')) / 2) * LABEL_CHAR_PX + LABEL_SEP))", "value": 1}, "value": 0},
+                    "gridOpacity": {"condition": {"test": "!hist2Log || !(datum.value > 1 + EPS ? !(hist2Ticks[indexof(hist2Ticks, datum.value) - 1] < 1 - EPS) : datum.value < 0 - EPS ? !(hist2Ticks[indexof(hist2Ticks, datum.value) + 1] > 0 + EPS) : abs(datum.value - 1) > EPS && abs(datum.value - 0) > EPS && (scale('hist2_view_x', 1) - scale('hist2_view_x', datum.value) < (length(hist2ToLabel) + length(format((hist2Lo + datum.value * hist2Reach < 0 ? -1 : 1) * (exp(abs(hist2Lo + datum.value * hist2Reach)) - 1), abs((hist2Lo + datum.value * hist2Reach < 0 ? -1 : 1) * (exp(abs(hist2Lo + datum.value * hist2Reach)) - 1)) >= 100 ? ',.0f' : abs((hist2Lo + datum.value * hist2Reach < 0 ? -1 : 1) * (exp(abs(hist2Lo + datum.value * hist2Reach)) - 1)) >= 10 ? '.1~f' : '.2~f')) / 2) * LABEL_CHAR_PX + LABEL_SEP || scale('hist2_view_x', datum.value) - scale('hist2_view_x', 0) < (length(hist2FromLabel) + length(format((hist2Lo + datum.value * hist2Reach < 0 ? -1 : 1) * (exp(abs(hist2Lo + datum.value * hist2Reach)) - 1), abs((hist2Lo + datum.value * hist2Reach < 0 ? -1 : 1) * (exp(abs(hist2Lo + datum.value * hist2Reach)) - 1)) >= 100 ? ',.0f' : abs((hist2Lo + datum.value * hist2Reach < 0 ? -1 : 1) * (exp(abs(hist2Lo + datum.value * hist2Reach)) - 1)) >= 10 ? '.1~f' : '.2~f')) / 2) * LABEL_CHAR_PX + LABEL_SEP))", "value": 1}, "value": 0}
+                  }
+                },
+                "y": {
+                  "field": "*",
+                  "type": "quantitative",
+                  "aggregate": "count",
+                  "title": "count",
+                  "scale": {"type": "symlog", "constant": {"expr": "HIST2_COUNTS_LOG ? 1 : LINEAR_COUNTS"}},
+                  "axis": {"values": {"expr": "HIST2_COUNTS_LOG ? COUNT_TICKS : null"}}
+                },
+                "opacity": {"value": 0}
+              }
+            },
+            {
+              "description": "Histogram 2 Bars",
+              "name": "hist2_bars",
+              "encoding": {
+              "x": {
+                "field": "bin_start",
+                "bin": {"binned": true},
+                "scale": {"domain": [0, 1], "nice": false, "clamp": true},
+                "axis": {
+                  "title": {"expr": "VAR_LABEL[HIST2]"},
+                  "values": {"expr": "hist2Ticks"},
+                  "labelOverlap": {"expr": "hist2Log ? 'greedy' : true"},
+                  "labelExpr": "HIST2 === 'time' ? utcFormat(hist2Extent[0] + datum.value * hist2Span, hist2TimeFormat) : hist2Log ? ((datum.value > 1 + EPS ? !(hist2Ticks[indexof(hist2Ticks, datum.value) - 1] < 1 - EPS) : datum.value < 0 - EPS ? !(hist2Ticks[indexof(hist2Ticks, datum.value) + 1] > 0 + EPS) : abs(datum.value - 1) > EPS && abs(datum.value - 0) > EPS && (scale('hist2_view_x', 1) - scale('hist2_view_x', datum.value) < (length(hist2ToLabel) + length(format((hist2Lo + datum.value * hist2Reach < 0 ? -1 : 1) * (exp(abs(hist2Lo + datum.value * hist2Reach)) - 1), abs((hist2Lo + datum.value * hist2Reach < 0 ? -1 : 1) * (exp(abs(hist2Lo + datum.value * hist2Reach)) - 1)) >= 100 ? ',.0f' : abs((hist2Lo + datum.value * hist2Reach < 0 ? -1 : 1) * (exp(abs(hist2Lo + datum.value * hist2Reach)) - 1)) >= 10 ? '.1~f' : '.2~f')) / 2) * LABEL_CHAR_PX + LABEL_SEP || scale('hist2_view_x', datum.value) - scale('hist2_view_x', 0) < (length(hist2FromLabel) + length(format((hist2Lo + datum.value * hist2Reach < 0 ? -1 : 1) * (exp(abs(hist2Lo + datum.value * hist2Reach)) - 1), abs((hist2Lo + datum.value * hist2Reach < 0 ? -1 : 1) * (exp(abs(hist2Lo + datum.value * hist2Reach)) - 1)) >= 100 ? ',.0f' : abs((hist2Lo + datum.value * hist2Reach < 0 ? -1 : 1) * (exp(abs(hist2Lo + datum.value * hist2Reach)) - 1)) >= 10 ? '.1~f' : '.2~f')) / 2) * LABEL_CHAR_PX + LABEL_SEP)) ? '' : datum.value > 1 + EPS ? hist2ToLabel : datum.value < 0 - EPS ? hist2FromLabel : format((hist2Lo + datum.value * hist2Reach < 0 ? -1 : 1) * (exp(abs(hist2Lo + datum.value * hist2Reach)) - 1), abs((hist2Lo + datum.value * hist2Reach < 0 ? -1 : 1) * (exp(abs(hist2Lo + datum.value * hist2Reach)) - 1)) >= 100 ? ',.0f' : abs((hist2Lo + datum.value * hist2Reach < 0 ? -1 : 1) * (exp(abs(hist2Lo + datum.value * hist2Reach)) - 1)) >= 10 ? '.1~f' : '.2~f')) : format(abs(hist2Extent[0] + datum.value * hist2Span) < hist2Span * EPS ? 0 : hist2Extent[0] + datum.value * hist2Span, NUMBER_FORMAT)",
+                  "tickOpacity": {"condition": {"test": "!hist2Log || !(datum.value > 1 + EPS ? !(hist2Ticks[indexof(hist2Ticks, datum.value) - 1] < 1 - EPS) : datum.value < 0 - EPS ? !(hist2Ticks[indexof(hist2Ticks, datum.value) + 1] > 0 + EPS) : abs(datum.value - 1) > EPS && abs(datum.value - 0) > EPS && (scale('hist2_view_x', 1) - scale('hist2_view_x', datum.value) < (length(hist2ToLabel) + length(format((hist2Lo + datum.value * hist2Reach < 0 ? -1 : 1) * (exp(abs(hist2Lo + datum.value * hist2Reach)) - 1), abs((hist2Lo + datum.value * hist2Reach < 0 ? -1 : 1) * (exp(abs(hist2Lo + datum.value * hist2Reach)) - 1)) >= 100 ? ',.0f' : abs((hist2Lo + datum.value * hist2Reach < 0 ? -1 : 1) * (exp(abs(hist2Lo + datum.value * hist2Reach)) - 1)) >= 10 ? '.1~f' : '.2~f')) / 2) * LABEL_CHAR_PX + LABEL_SEP || scale('hist2_view_x', datum.value) - scale('hist2_view_x', 0) < (length(hist2FromLabel) + length(format((hist2Lo + datum.value * hist2Reach < 0 ? -1 : 1) * (exp(abs(hist2Lo + datum.value * hist2Reach)) - 1), abs((hist2Lo + datum.value * hist2Reach < 0 ? -1 : 1) * (exp(abs(hist2Lo + datum.value * hist2Reach)) - 1)) >= 100 ? ',.0f' : abs((hist2Lo + datum.value * hist2Reach < 0 ? -1 : 1) * (exp(abs(hist2Lo + datum.value * hist2Reach)) - 1)) >= 10 ? '.1~f' : '.2~f')) / 2) * LABEL_CHAR_PX + LABEL_SEP))", "value": 1}, "value": 0},
+                  "gridOpacity": {"condition": {"test": "!hist2Log || !(datum.value > 1 + EPS ? !(hist2Ticks[indexof(hist2Ticks, datum.value) - 1] < 1 - EPS) : datum.value < 0 - EPS ? !(hist2Ticks[indexof(hist2Ticks, datum.value) + 1] > 0 + EPS) : abs(datum.value - 1) > EPS && abs(datum.value - 0) > EPS && (scale('hist2_view_x', 1) - scale('hist2_view_x', datum.value) < (length(hist2ToLabel) + length(format((hist2Lo + datum.value * hist2Reach < 0 ? -1 : 1) * (exp(abs(hist2Lo + datum.value * hist2Reach)) - 1), abs((hist2Lo + datum.value * hist2Reach < 0 ? -1 : 1) * (exp(abs(hist2Lo + datum.value * hist2Reach)) - 1)) >= 100 ? ',.0f' : abs((hist2Lo + datum.value * hist2Reach < 0 ? -1 : 1) * (exp(abs(hist2Lo + datum.value * hist2Reach)) - 1)) >= 10 ? '.1~f' : '.2~f')) / 2) * LABEL_CHAR_PX + LABEL_SEP || scale('hist2_view_x', datum.value) - scale('hist2_view_x', 0) < (length(hist2FromLabel) + length(format((hist2Lo + datum.value * hist2Reach < 0 ? -1 : 1) * (exp(abs(hist2Lo + datum.value * hist2Reach)) - 1), abs((hist2Lo + datum.value * hist2Reach < 0 ? -1 : 1) * (exp(abs(hist2Lo + datum.value * hist2Reach)) - 1)) >= 100 ? ',.0f' : abs((hist2Lo + datum.value * hist2Reach < 0 ? -1 : 1) * (exp(abs(hist2Lo + datum.value * hist2Reach)) - 1)) >= 10 ? '.1~f' : '.2~f')) / 2) * LABEL_CHAR_PX + LABEL_SEP))", "value": 1}, "value": 0}
+                }
+              },
+              "x2": {"field": "bin_end"},
+              "y": {
+                "aggregate": "count",
+                "title": "count",
+                "scale": {"type": "symlog", "constant": {"expr": "HIST2_COUNTS_LOG ? 1 : LINEAR_COUNTS"}},
+                "axis": {"values": {"expr": "HIST2_COUNTS_LOG ? COUNT_TICKS : null"}}
+              }
+              },
+              "layer": [
+                {
+                  "description": "Histogram 2 Static",
+                  "name": "hist2_all",
+                  "transform": [
+                    {"filter": "isValid(datum.hist2_norm)"},
+                    {
+                      "calculate": "min(floor(datum.hist2_norm * hist2_bins), hist2_bins - 1) / hist2_bins",
+                      "as": "bin_start"
+                    },
+                    {"calculate": "datum.bin_start + 1 / hist2_bins", "as": "bin_end"}
+                  ],
+                  "mark": "bar"
+                },
+                {
+                  "description": "Histogram 2 Filtered",
+                  "name": "hist2_filtered",
+                  "transform": [
+                    {
+                      "calculate": "asin(clamp(sin(datum.lat * PI / 180) * sin(-rotate1 * PI / 180) + cos(datum.lat * PI / 180) * cos(-rotate1 * PI / 180) * cos((datum.lon + rotate0) * PI / 180), -1, 1)) * 180 / PI",
+                      "as": "transformed_lat"
+                    },
+                    {"filter": "datum.transformed_lat >= horizonLat"},
+                    {"filter": {"param": "BRUSH_MAP"}},
+                    {"filter": {"param": "BRUSH_HIST1"}},
+                    {"filter": {"param": "BRUSH_HIST2"}},
+                    {"filter": {"param": "BRUSH_HIST3"}},
+                    {"filter": "isValid(datum.hist2_norm)"},
+                    {
+                      "calculate": "min(floor(datum.hist2_norm * hist2_bins), hist2_bins - 1) / hist2_bins",
+                      "as": "bin_start"
+                    },
+                    {"calculate": "datum.bin_start + 1 / hist2_bins", "as": "bin_end"},
+                    {"calculate": "isValid(datum[COLOR_VAR]) ? datum[COLOR_VAR] - colourShift : null", "as": "color_value"}
+                  ],
+                  "mark": "bar",
+                  "encoding": {
+                    "color": {
+                      "field": "color_value",
+                      "type": "quantitative",
+                      "scale": {"type": "pow", "exponent": {"expr": "COLOR_EXP"}},
+                      "legend": null
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "description": "Histogram 3 View",
+          "name": "hist3_view",
+          "height": 50,
+          "width": 500,
+          "layer": [
+            {
+              "description": "Histogram 3 Invisible",
+              "name": "hist3_brush",
+              "params": [
+                {
+                  "name": "BRUSH_HIST3",
+                  "select": {
+                    "type": "interval",
+                    "encodings": ["x"],
+                    "fields": ["hist3_norm"]
+                  }
+                }
+              ],
+              "mark": "bar",
+              "encoding": {
+                "x": {
+                  "field": "hist3_norm",
+                  "type": "quantitative",
+                  "scale": {"domain": [0, 1], "nice": false, "clamp": true},
+                  "axis": {
+                    "title": {"expr": "VAR_LABEL[HIST3]"},
+                    "values": {"expr": "hist3Ticks"},
+                    "labelOverlap": {"expr": "hist3Log ? 'greedy' : true"},
+                    "labelExpr": "HIST3 === 'time' ? utcFormat(hist3Extent[0] + datum.value * hist3Span, hist3TimeFormat) : hist3Log ? ((datum.value > 1 + EPS ? !(hist3Ticks[indexof(hist3Ticks, datum.value) - 1] < 1 - EPS) : datum.value < 0 - EPS ? !(hist3Ticks[indexof(hist3Ticks, datum.value) + 1] > 0 + EPS) : abs(datum.value - 1) > EPS && abs(datum.value - 0) > EPS && (scale('hist3_view_x', 1) - scale('hist3_view_x', datum.value) < (length(hist3ToLabel) + length(format((hist3Lo + datum.value * hist3Reach < 0 ? -1 : 1) * (exp(abs(hist3Lo + datum.value * hist3Reach)) - 1), abs((hist3Lo + datum.value * hist3Reach < 0 ? -1 : 1) * (exp(abs(hist3Lo + datum.value * hist3Reach)) - 1)) >= 100 ? ',.0f' : abs((hist3Lo + datum.value * hist3Reach < 0 ? -1 : 1) * (exp(abs(hist3Lo + datum.value * hist3Reach)) - 1)) >= 10 ? '.1~f' : '.2~f')) / 2) * LABEL_CHAR_PX + LABEL_SEP || scale('hist3_view_x', datum.value) - scale('hist3_view_x', 0) < (length(hist3FromLabel) + length(format((hist3Lo + datum.value * hist3Reach < 0 ? -1 : 1) * (exp(abs(hist3Lo + datum.value * hist3Reach)) - 1), abs((hist3Lo + datum.value * hist3Reach < 0 ? -1 : 1) * (exp(abs(hist3Lo + datum.value * hist3Reach)) - 1)) >= 100 ? ',.0f' : abs((hist3Lo + datum.value * hist3Reach < 0 ? -1 : 1) * (exp(abs(hist3Lo + datum.value * hist3Reach)) - 1)) >= 10 ? '.1~f' : '.2~f')) / 2) * LABEL_CHAR_PX + LABEL_SEP)) ? '' : datum.value > 1 + EPS ? hist3ToLabel : datum.value < 0 - EPS ? hist3FromLabel : format((hist3Lo + datum.value * hist3Reach < 0 ? -1 : 1) * (exp(abs(hist3Lo + datum.value * hist3Reach)) - 1), abs((hist3Lo + datum.value * hist3Reach < 0 ? -1 : 1) * (exp(abs(hist3Lo + datum.value * hist3Reach)) - 1)) >= 100 ? ',.0f' : abs((hist3Lo + datum.value * hist3Reach < 0 ? -1 : 1) * (exp(abs(hist3Lo + datum.value * hist3Reach)) - 1)) >= 10 ? '.1~f' : '.2~f')) : format(abs(hist3Extent[0] + datum.value * hist3Span) < hist3Span * EPS ? 0 : hist3Extent[0] + datum.value * hist3Span, NUMBER_FORMAT)",
+                    "tickOpacity": {"condition": {"test": "!hist3Log || !(datum.value > 1 + EPS ? !(hist3Ticks[indexof(hist3Ticks, datum.value) - 1] < 1 - EPS) : datum.value < 0 - EPS ? !(hist3Ticks[indexof(hist3Ticks, datum.value) + 1] > 0 + EPS) : abs(datum.value - 1) > EPS && abs(datum.value - 0) > EPS && (scale('hist3_view_x', 1) - scale('hist3_view_x', datum.value) < (length(hist3ToLabel) + length(format((hist3Lo + datum.value * hist3Reach < 0 ? -1 : 1) * (exp(abs(hist3Lo + datum.value * hist3Reach)) - 1), abs((hist3Lo + datum.value * hist3Reach < 0 ? -1 : 1) * (exp(abs(hist3Lo + datum.value * hist3Reach)) - 1)) >= 100 ? ',.0f' : abs((hist3Lo + datum.value * hist3Reach < 0 ? -1 : 1) * (exp(abs(hist3Lo + datum.value * hist3Reach)) - 1)) >= 10 ? '.1~f' : '.2~f')) / 2) * LABEL_CHAR_PX + LABEL_SEP || scale('hist3_view_x', datum.value) - scale('hist3_view_x', 0) < (length(hist3FromLabel) + length(format((hist3Lo + datum.value * hist3Reach < 0 ? -1 : 1) * (exp(abs(hist3Lo + datum.value * hist3Reach)) - 1), abs((hist3Lo + datum.value * hist3Reach < 0 ? -1 : 1) * (exp(abs(hist3Lo + datum.value * hist3Reach)) - 1)) >= 100 ? ',.0f' : abs((hist3Lo + datum.value * hist3Reach < 0 ? -1 : 1) * (exp(abs(hist3Lo + datum.value * hist3Reach)) - 1)) >= 10 ? '.1~f' : '.2~f')) / 2) * LABEL_CHAR_PX + LABEL_SEP))", "value": 1}, "value": 0},
+                    "gridOpacity": {"condition": {"test": "!hist3Log || !(datum.value > 1 + EPS ? !(hist3Ticks[indexof(hist3Ticks, datum.value) - 1] < 1 - EPS) : datum.value < 0 - EPS ? !(hist3Ticks[indexof(hist3Ticks, datum.value) + 1] > 0 + EPS) : abs(datum.value - 1) > EPS && abs(datum.value - 0) > EPS && (scale('hist3_view_x', 1) - scale('hist3_view_x', datum.value) < (length(hist3ToLabel) + length(format((hist3Lo + datum.value * hist3Reach < 0 ? -1 : 1) * (exp(abs(hist3Lo + datum.value * hist3Reach)) - 1), abs((hist3Lo + datum.value * hist3Reach < 0 ? -1 : 1) * (exp(abs(hist3Lo + datum.value * hist3Reach)) - 1)) >= 100 ? ',.0f' : abs((hist3Lo + datum.value * hist3Reach < 0 ? -1 : 1) * (exp(abs(hist3Lo + datum.value * hist3Reach)) - 1)) >= 10 ? '.1~f' : '.2~f')) / 2) * LABEL_CHAR_PX + LABEL_SEP || scale('hist3_view_x', datum.value) - scale('hist3_view_x', 0) < (length(hist3FromLabel) + length(format((hist3Lo + datum.value * hist3Reach < 0 ? -1 : 1) * (exp(abs(hist3Lo + datum.value * hist3Reach)) - 1), abs((hist3Lo + datum.value * hist3Reach < 0 ? -1 : 1) * (exp(abs(hist3Lo + datum.value * hist3Reach)) - 1)) >= 100 ? ',.0f' : abs((hist3Lo + datum.value * hist3Reach < 0 ? -1 : 1) * (exp(abs(hist3Lo + datum.value * hist3Reach)) - 1)) >= 10 ? '.1~f' : '.2~f')) / 2) * LABEL_CHAR_PX + LABEL_SEP))", "value": 1}, "value": 0}
+                  }
+                },
+                "y": {
+                  "field": "*",
+                  "type": "quantitative",
+                  "aggregate": "count",
+                  "title": "count",
+                  "scale": {"type": "symlog", "constant": {"expr": "HIST3_COUNTS_LOG ? 1 : LINEAR_COUNTS"}},
+                  "axis": {"values": {"expr": "HIST3_COUNTS_LOG ? COUNT_TICKS : null"}}
+                },
+                "opacity": {"value": 0}
+              }
+            },
+            {
+              "description": "Histogram 3 Bars",
+              "name": "hist3_bars",
+              "encoding": {
+              "x": {
+                "field": "bin_start",
+                "bin": {"binned": true},
+                "scale": {"domain": [0, 1], "nice": false, "clamp": true},
+                "axis": {
+                  "title": {"expr": "VAR_LABEL[HIST3]"},
+                  "values": {"expr": "hist3Ticks"},
+                  "labelOverlap": {"expr": "hist3Log ? 'greedy' : true"},
+                  "labelExpr": "HIST3 === 'time' ? utcFormat(hist3Extent[0] + datum.value * hist3Span, hist3TimeFormat) : hist3Log ? ((datum.value > 1 + EPS ? !(hist3Ticks[indexof(hist3Ticks, datum.value) - 1] < 1 - EPS) : datum.value < 0 - EPS ? !(hist3Ticks[indexof(hist3Ticks, datum.value) + 1] > 0 + EPS) : abs(datum.value - 1) > EPS && abs(datum.value - 0) > EPS && (scale('hist3_view_x', 1) - scale('hist3_view_x', datum.value) < (length(hist3ToLabel) + length(format((hist3Lo + datum.value * hist3Reach < 0 ? -1 : 1) * (exp(abs(hist3Lo + datum.value * hist3Reach)) - 1), abs((hist3Lo + datum.value * hist3Reach < 0 ? -1 : 1) * (exp(abs(hist3Lo + datum.value * hist3Reach)) - 1)) >= 100 ? ',.0f' : abs((hist3Lo + datum.value * hist3Reach < 0 ? -1 : 1) * (exp(abs(hist3Lo + datum.value * hist3Reach)) - 1)) >= 10 ? '.1~f' : '.2~f')) / 2) * LABEL_CHAR_PX + LABEL_SEP || scale('hist3_view_x', datum.value) - scale('hist3_view_x', 0) < (length(hist3FromLabel) + length(format((hist3Lo + datum.value * hist3Reach < 0 ? -1 : 1) * (exp(abs(hist3Lo + datum.value * hist3Reach)) - 1), abs((hist3Lo + datum.value * hist3Reach < 0 ? -1 : 1) * (exp(abs(hist3Lo + datum.value * hist3Reach)) - 1)) >= 100 ? ',.0f' : abs((hist3Lo + datum.value * hist3Reach < 0 ? -1 : 1) * (exp(abs(hist3Lo + datum.value * hist3Reach)) - 1)) >= 10 ? '.1~f' : '.2~f')) / 2) * LABEL_CHAR_PX + LABEL_SEP)) ? '' : datum.value > 1 + EPS ? hist3ToLabel : datum.value < 0 - EPS ? hist3FromLabel : format((hist3Lo + datum.value * hist3Reach < 0 ? -1 : 1) * (exp(abs(hist3Lo + datum.value * hist3Reach)) - 1), abs((hist3Lo + datum.value * hist3Reach < 0 ? -1 : 1) * (exp(abs(hist3Lo + datum.value * hist3Reach)) - 1)) >= 100 ? ',.0f' : abs((hist3Lo + datum.value * hist3Reach < 0 ? -1 : 1) * (exp(abs(hist3Lo + datum.value * hist3Reach)) - 1)) >= 10 ? '.1~f' : '.2~f')) : format(abs(hist3Extent[0] + datum.value * hist3Span) < hist3Span * EPS ? 0 : hist3Extent[0] + datum.value * hist3Span, NUMBER_FORMAT)",
+                  "tickOpacity": {"condition": {"test": "!hist3Log || !(datum.value > 1 + EPS ? !(hist3Ticks[indexof(hist3Ticks, datum.value) - 1] < 1 - EPS) : datum.value < 0 - EPS ? !(hist3Ticks[indexof(hist3Ticks, datum.value) + 1] > 0 + EPS) : abs(datum.value - 1) > EPS && abs(datum.value - 0) > EPS && (scale('hist3_view_x', 1) - scale('hist3_view_x', datum.value) < (length(hist3ToLabel) + length(format((hist3Lo + datum.value * hist3Reach < 0 ? -1 : 1) * (exp(abs(hist3Lo + datum.value * hist3Reach)) - 1), abs((hist3Lo + datum.value * hist3Reach < 0 ? -1 : 1) * (exp(abs(hist3Lo + datum.value * hist3Reach)) - 1)) >= 100 ? ',.0f' : abs((hist3Lo + datum.value * hist3Reach < 0 ? -1 : 1) * (exp(abs(hist3Lo + datum.value * hist3Reach)) - 1)) >= 10 ? '.1~f' : '.2~f')) / 2) * LABEL_CHAR_PX + LABEL_SEP || scale('hist3_view_x', datum.value) - scale('hist3_view_x', 0) < (length(hist3FromLabel) + length(format((hist3Lo + datum.value * hist3Reach < 0 ? -1 : 1) * (exp(abs(hist3Lo + datum.value * hist3Reach)) - 1), abs((hist3Lo + datum.value * hist3Reach < 0 ? -1 : 1) * (exp(abs(hist3Lo + datum.value * hist3Reach)) - 1)) >= 100 ? ',.0f' : abs((hist3Lo + datum.value * hist3Reach < 0 ? -1 : 1) * (exp(abs(hist3Lo + datum.value * hist3Reach)) - 1)) >= 10 ? '.1~f' : '.2~f')) / 2) * LABEL_CHAR_PX + LABEL_SEP))", "value": 1}, "value": 0},
+                  "gridOpacity": {"condition": {"test": "!hist3Log || !(datum.value > 1 + EPS ? !(hist3Ticks[indexof(hist3Ticks, datum.value) - 1] < 1 - EPS) : datum.value < 0 - EPS ? !(hist3Ticks[indexof(hist3Ticks, datum.value) + 1] > 0 + EPS) : abs(datum.value - 1) > EPS && abs(datum.value - 0) > EPS && (scale('hist3_view_x', 1) - scale('hist3_view_x', datum.value) < (length(hist3ToLabel) + length(format((hist3Lo + datum.value * hist3Reach < 0 ? -1 : 1) * (exp(abs(hist3Lo + datum.value * hist3Reach)) - 1), abs((hist3Lo + datum.value * hist3Reach < 0 ? -1 : 1) * (exp(abs(hist3Lo + datum.value * hist3Reach)) - 1)) >= 100 ? ',.0f' : abs((hist3Lo + datum.value * hist3Reach < 0 ? -1 : 1) * (exp(abs(hist3Lo + datum.value * hist3Reach)) - 1)) >= 10 ? '.1~f' : '.2~f')) / 2) * LABEL_CHAR_PX + LABEL_SEP || scale('hist3_view_x', datum.value) - scale('hist3_view_x', 0) < (length(hist3FromLabel) + length(format((hist3Lo + datum.value * hist3Reach < 0 ? -1 : 1) * (exp(abs(hist3Lo + datum.value * hist3Reach)) - 1), abs((hist3Lo + datum.value * hist3Reach < 0 ? -1 : 1) * (exp(abs(hist3Lo + datum.value * hist3Reach)) - 1)) >= 100 ? ',.0f' : abs((hist3Lo + datum.value * hist3Reach < 0 ? -1 : 1) * (exp(abs(hist3Lo + datum.value * hist3Reach)) - 1)) >= 10 ? '.1~f' : '.2~f')) / 2) * LABEL_CHAR_PX + LABEL_SEP))", "value": 1}, "value": 0}
+                }
+              },
+              "x2": {"field": "bin_end"},
+              "y": {
+                "aggregate": "count",
+                "title": "count",
+                "scale": {"type": "symlog", "constant": {"expr": "HIST3_COUNTS_LOG ? 1 : LINEAR_COUNTS"}},
+                "axis": {"values": {"expr": "HIST3_COUNTS_LOG ? COUNT_TICKS : null"}}
+              }
+              },
+              "layer": [
+                {
+                  "description": "Histogram 3 Static",
+                  "name": "hist3_all",
+                  "transform": [
+                    {"filter": "isValid(datum.hist3_norm)"},
+                    {
+                      "calculate": "min(floor(datum.hist3_norm * hist3_bins), hist3_bins - 1) / hist3_bins",
+                      "as": "bin_start"
+                    },
+                    {"calculate": "datum.bin_start + 1 / hist3_bins", "as": "bin_end"}
+                  ],
+                  "mark": "bar"
+                },
+                {
+                  "description": "Histogram 3 Filtered",
+                  "name": "hist3_filtered",
+                  "transform": [
+                    {
+                      "calculate": "asin(clamp(sin(datum.lat * PI / 180) * sin(-rotate1 * PI / 180) + cos(datum.lat * PI / 180) * cos(-rotate1 * PI / 180) * cos((datum.lon + rotate0) * PI / 180), -1, 1)) * 180 / PI",
+                      "as": "transformed_lat"
+                    },
+                    {"filter": "datum.transformed_lat >= horizonLat"},
+                    {"filter": {"param": "BRUSH_MAP"}},
+                    {"filter": {"param": "BRUSH_HIST1"}},
+                    {"filter": {"param": "BRUSH_HIST2"}},
+                    {"filter": {"param": "BRUSH_HIST3"}},
+                    {"filter": "isValid(datum.hist3_norm)"},
+                    {
+                      "calculate": "min(floor(datum.hist3_norm * hist3_bins), hist3_bins - 1) / hist3_bins",
+                      "as": "bin_start"
+                    },
+                    {"calculate": "datum.bin_start + 1 / hist3_bins", "as": "bin_end"},
+                    {"calculate": "isValid(datum[COLOR_VAR]) ? datum[COLOR_VAR] - colourShift : null", "as": "color_value"}
+                  ],
+                  "mark": "bar",
+                  "encoding": {
+                    "color": {
+                      "field": "color_value",
+                      "type": "quantitative",
+                      "scale": {"type": "pow", "exponent": {"expr": "COLOR_EXP"}},
+                      "legend": null
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "resolve": {
+    "scale": {"opacity": "independent", "fill": "independent", "strokeWidth": "independent"},
+    "legend": {"color": "independent", "size": "independent", "shape": "independent"}
+  }
+}

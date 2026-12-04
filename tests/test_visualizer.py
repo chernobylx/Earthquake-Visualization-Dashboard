@@ -31,6 +31,10 @@ def make_valid_df() -> pd.DataFrame:
         'tsunami': [False, True],
         'cdi': [3.4, 5.6],
         'alert': ['green', 'yellow'],
+        # What the loader works out from those; the chart plots none of them,
+        # but the visualizer wants every column the loader declares.
+        'felt': [12, 150], 'mmi': [3.9, 5.2], 'mag_sig': [311.5, 400.2],
+        'pager_sig': [0.0, 500.0], 'dyfi_sig': [-0.5, -100.0], 'is_sig': [False, False],
         'url': ['https://earthquake.usgs.gov/earthquakes/eventpage/ok2023a',
                 'https://earthquake.usgs.gov/earthquakes/eventpage/ci2023b'],
     })
@@ -264,6 +268,12 @@ def frame_spanning(days: float, rows: int = 40) -> pd.DataFrame:
         'tsunami': [i % 2 == 0 for i in range(rows)],
         'cdi': [1.0 * (i % 9) for i in range(rows)],
         'alert': ['green' if i % 2 else None for i in range(rows)],
+        'felt': [i % 40 for i in range(rows)],
+        'mmi': [1.0 * (i % 8) for i in range(rows)],
+        'mag_sig': [(1.0 + (i % 7)) ** 2 * 100 / 6.5 for i in range(rows)],
+        'pager_sig': [0.0 if i % 2 else float('nan') for i in range(rows)],
+        'dyfi_sig': [1.0 * (i % 30) for i in range(rows)],
+        'is_sig': [10 * i > 600 for i in range(rows)],
         'url': [f'https://earthquake.usgs.gov/earthquakes/eventpage/e{i}'
                 for i in range(rows)],
     })

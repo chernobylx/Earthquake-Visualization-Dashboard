@@ -122,6 +122,11 @@ def import_check(out: Path, entrypoint: str) -> None:
         )
 
 
+def shown(path: Path) -> Path:
+    """`path` as the summary prints it: from the repo when it lies inside it."""
+    return path.relative_to(REPO) if path.is_relative_to(REPO) else path
+
+
 def archive(out: Path) -> Path:
     """Zip the bundle, keeping `out.name` as the enclosing folder."""
     zip_path = out.with_suffix(".zip")
@@ -173,7 +178,7 @@ def main() -> None:
         print(f"import check: `import {entrypoint.removesuffix('.py')}` OK")
 
     total = 0
-    print(f"\n{out.relative_to(REPO)}/")
+    print(f"\n{shown(out)}/")
     for path in sorted(out.rglob("*")):
         if path.is_file():
             size = path.stat().st_size
@@ -186,7 +191,7 @@ def main() -> None:
 
     if not args.no_zip:
         zip_path = archive(out)
-        print(f"\nzipped  {zip_path.relative_to(REPO)}  ({zip_path.stat().st_size / 1024:.1f} KiB)")
+        print(f"\nzipped  {shown(zip_path)}  ({zip_path.stat().st_size / 1024:.1f} KiB)")
 
     print(f"\nEntrypoint: {entrypoint}   Dependencies: {len(deps)} in requirements.txt")
     print("Upload at https://cloud.plotly.com/ -> Publish, and pick Python 3.13.")

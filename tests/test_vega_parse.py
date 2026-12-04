@@ -36,6 +36,12 @@ def test_parse_kinds_are_vega_kinds():
         'depth': 'number',
         'tsunami': 'boolean',
         'cdi': 'number',
+        'felt': 'number',
+        'mmi': 'number',
+        'mag_sig': 'number',
+        'pager_sig': 'number',
+        'dyfi_sig': 'number',
+        'is_sig': 'boolean',
     }
 
 
@@ -98,6 +104,8 @@ def test_a_per_call_url_splits_the_views_and_memoising_does_not():
         'lat': [1.0, 2.0], 'lon': [3.0, 4.0], 'mag': [4.5, 5.1], 'sig': [311, 400],
         'depth': [7.0, 2.0], 'tsunami': [False, True], 'cdi': [3.4, 5.6],
         'alert': ['green', 'yellow'],
+        'felt': [12, 150], 'mmi': [3.9, 5.2], 'mag_sig': [311.5, 400.2],
+        'pager_sig': [0.0, 500.0], 'dyfi_sig': [-0.5, -100.0], 'is_sig': [False, False],
         'url': ['https://earthquake.usgs.gov/earthquakes/eventpage/a',
                 'https://earthquake.usgs.gov/earthquakes/eventpage/b'],
     }).astype({'sig': 'int64'})

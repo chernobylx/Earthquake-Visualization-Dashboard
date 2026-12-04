@@ -163,3 +163,146 @@ def test_the_table_hides_the_event_url():
                        'mag': [1.0]})
     ids = [c['id'] for c in dashboard.table_columns(df)]
     assert ids == ['place', 'mag']
+
+
+# --- the page loads its default query without being asked ---------------------
+
+def test_opening_the_page_fetches_the_default_query(monkeypatch):
+    """Fetch Data has not been clicked when the page is first built -- its
+    n_clicks is 0 -- and the table and chart should fill anyway.
+    """
+    asked = {}
+
+    class Loader:
+        def __init__(self, params):
+            asked['params'] = params
+
+        def query(self):
+            asked['queried'] = True
+
+        def preprocess(self):
+            return pd.DataFrame({'time': [pd.Timestamp('2026-11-01', tz='UTC')], 'mag': [5.1]})
+
+    monkeypatch.setattr(dashboard, 'DataLoader', Loader)
+    rows, columns, _count = dashboard.update_data_table(
+        0, '2026-10-26', '2026-11-26', [2.5, 10], [0, 3000], [-10, 800], [-90, 90], [-180, 180],
+        None, None, None, None, None, [0, 12], None, None, None, None, 'time', None)
+    assert asked.get('queried') and len(rows) == 1
+    assert asked['params'].minmagnitude == 2.5
+    assert [c['id'] for c in columns] == ['time', 'mag']
+
+
+def test_the_fetch_callback_is_allowed_to_run_when_the_page_opens():
+    """Its table output is shared with Clear Table, and Dash runs a callback
+    with a shared output at page load only if told to by name.
+    """
+    from dash._callback import GLOBAL_CALLBACK_LIST
+    # The one in Python; the browser's, which empties Matching Events on a
+    # press, must not run as the page opens.
+    fetch = [c for c in GLOBAL_CALLBACK_LIST if not c.get('clientside_function')
+             and any(i['id'] == 'load_button' for i in c['inputs'])]
+    assert len(fetch) == 1
+    # Dash records 'initial_duplicate' as "do not prevent the initial call".
+    assert fetch[0]['prevent_initial_call'] is False
+
+
+def test_the_page_has_every_container_the_chart_draws_controls_into():
+    """The template names a container per group of controls; Vega logs an
+    error and drops the group into the panel if the page lacks one.
+    """
+    from earthquake_dashboard.spec import load_template
+
+    ids = set()
+
+    def collect(node):
+        if isinstance(node, (list, tuple)):
+            for child in node:
+                collect(child)
+        elif hasattr(node, 'to_plotly_json'):
+            if getattr(node, 'id', None):
+                ids.add(node.id)
+            collect(getattr(node, 'children', None))
+
+    collect(dashboard.build_visualizer())
+    wanted = {p['bind']['element'].lstrip('#') for p in load_template()['params']
+              if p.get('bind', {}).get('element')}
+    assert wanted == {'map_controls', 'heat_controls', 'point_controls', 'colour_controls',
+                      'hist1_controls', 'hist2_controls', 'hist3_controls'}
+    assert wanted <= ids
+
+
+def test_each_group_of_controls_sits_by_the_view_it_changes():
+    """The points' over the map and the heatmap's beside them, over the
+    heatmap, both in the flow of the page above the chart, where there is room
+    for the heatmap's to stand four deep as the points' do. Everything else is
+    laid over the chart, in the wrapper those are positioned against: the
+    camera's under the map, each histogram's beside it, the colours' in the
+    bottom right corner.
+    """
+    order, parents, layouts = [], {}, {}
+
+    def collect(node, inside):
+        if isinstance(node, (list, tuple)):
+            for child in node:
+                collect(child, inside)
+        elif hasattr(node, 'to_plotly_json'):
+            name = getattr(node, 'className', None) or ''
+            if getattr(node, 'id', None):
+                order.append(node.id)
+                parents[node.id] = inside
+                layouts[node.id] = name
+            collect(getattr(node, 'children', None), inside + [name])
+
+    collect(dashboard.build_visualizer(), [])
+    assert order.index('point_controls') < order.index('heat_controls') < order.index('map')
+    assert 'over-map' in parents['point_controls'] and 'over-heat' in parents['heat_controls']
+    for name in ('point_controls', 'heat_controls'):
+        assert 'chart-top' in parents[name] and 'chart-stage' not in parents[name], name
+    over_chart = {'map_controls': None, 'colour_controls': 'bottom-right',
+                  'hist1_controls': None, 'hist2_controls': None, 'hist3_controls': None}
+    for name, wrapper in over_chart.items():
+        assert 'chart-stage' in parents[name], name
+        assert wrapper is None or wrapper in parents[name], name
+    for n in (1, 2, 3):
+        assert layouts[f'hist{n}_controls'] == f'beside-hist beside-hist{n}'
+    assert layouts['colour_controls'] == 'paired-controls swatch-controls'
+    assert layouts['point_controls'] == layouts['heat_controls'] == 'paired-controls'
+    # All of it inside the well, so it scrolls sideways with the chart.
+    for name in ('point_controls', 'heat_controls', *over_chart):
+        assert any('dashboard-output' in c for c in parents[name]), name
+
+
+def test_the_heatmap_controls_carry_a_title_as_the_points_do():
+    """Above the chart the two blocks stand side by side, and each says whose
+    controls it holds."""
+    titles = []
+
+    def collect(node):
+        if isinstance(node, (list, tuple)):
+            for child in node:
+                collect(child)
+        elif hasattr(node, 'to_plotly_json'):
+            if getattr(node, 'className', None) == 'group-name':
+                titles.append(node.children)
+            collect(getattr(node, 'children', None))
+
+    collect(dashboard.build_visualizer())
+    assert titles == ['Points', 'Heatmap', 'Colours']
+
+
+
+def test_the_query_card_carries_the_catalog_status():
+    """Whether the catalog is live, the window asked for and how many quakes
+    are loaded stand in the Query card's banner, not in the site's nav.
+
+    They are the card's first child, above the panel, not a tile in it.
+    """
+    loader = dashboard.build_loader()
+    assert [getattr(c, 'id', None) or c.className for c in loader] == [
+        'query-status', 'loader_control_panel', 'loader_output']
+    status = loader[0].children
+    assert status.className == 'status'
+    live, span, count = status.children
+    assert live.className == 'status-live' and live.children[-1] == 'catalog live'
+    assert (span.id, count.id) == ('header_range', 'header_count')
+    assert 'catalog live' not in str(loader[1].children)

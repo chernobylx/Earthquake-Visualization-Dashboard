@@ -13,31 +13,47 @@ dash.register_page(__name__, path='/', name='Quick start')
 
 STEPS = [
     ('01', 'Set the query',
-     'Date, magnitude, significance, depth and a lat/lon box. Defaults cover the past 30 days.'),
+     'Date, magnitude, significance, depth and a lat/lon box. Then, if you want them: '
+     'a point and radius, PAGER alert, felt reports, felt intensity, event type, review '
+     'status, network and product, each off until set, and the order and a limit. '
+     'Defaults cover the past 30 days.'),
     ('02', 'Preview count',
      'Asks USGS how many events match and downloads nothing.'),
     ('03', 'Fetch data',
-     'Pulls the matching records into the table, up to 20,000 per request.'),
+     'Pulls the matching records into the table and draws the linked views from them. '
+     'With no limit, more than 20,000 are refused. The dashboard opens with the default '
+     'query already fetched.'),
     ('04', 'Filter the table',
-     'Sort or type into the table’s filter row — the chart reads the narrowed frame, '
+     'Type into the table’s filter row and the chart redraws from the narrowed rows, '
      'not the full download.'),
-    ('05', 'Render chart',
-     'Builds the linked map, histograms and heatmap from whatever the table currently holds.'),
-    ('06', 'Explore data',
-     'Brush the map, a histogram or the heatmap — every other view cross-filters to the '
-     'same selection.'),
+    ('05', 'Set up the views',
+     'Move the map, pick what each view plots and how finely it bins. Every control '
+     'redraws as you move it, without waiting on the server.'),
+    ('06', 'Brush the views',
+     'Drag across the map or any histogram — every other view narrows to the same '
+     'selection.'),
 ]
 
 GROUPS = [
     ('Map controls', [
-        ('Projection', 'Natural Earth, azimuthal equal-area or Mercator'),
-        ('Spin / Tilt', 'Rotate the globe east–west and north–south'),
-        ('Zoom', 'Scales the geography from 10 to 1000'),
+        ('Projection', 'Fifteen, from orthographic and gnomonic to Mercator'),
+        ('Spin / Tilt / Roll', 'Rotate the globe about each of its three axes; spin '
+                               'and tilt have a minutes slider for fine aiming'),
+        ('Zoom', 'Each step of 1 doubles the scale; 0 is a zoom of 100'),
+        ('Colours', 'Canvas, water, land, borders and graticule, and the colour scale'),
     ]),
-    ('Encodings', [
-        ('Point size', 'Any numeric column, scaled by area'),
-        ('Point colour', 'Magnitude, depth, time or significance'),
-        ('Point opacity', 'Fades points by the metric you choose'),
+    ('The views', [
+        ('Map', 'Pick what sets each point’s size, colour, opacity, shape and fill, how '
+                'much contrast each gets, and how small or faint a point may be; a '
+                'point outside a brush turns grey and fades to the Filtered opacity, '
+                'a half until you move it and gone at 0'),
+        ('Histograms', 'Three, each over a variable you pick with its own bin '
+                       'count, which the Freedman–Diaconis rule sets until you '
+                       'move it; they open on time, magnitude and depth. Grey bars '
+                       'are the totals, and one box puts the counts on a log scale'),
+        ('Heatmap', 'Any two variables on a grid you size, either axis on a log '
+                    'scale; cells coloured by the mean, max, min or median of a '
+                    'third. Hover a cell for its numbers'),
     ]),
     ('Filtering', [
         ('Brush', 'Drag any histogram to filter every other view'),
@@ -46,17 +62,22 @@ GROUPS = [
     ]),
     ('Fields', [
         ('mag / sig', 'Magnitude and USGS significance score'),
-        ('depth', 'Kilometres below sea level; negatives sit above'),
+        ('depth', 'Kilometres below sea level in the table; the chart plots it '
+                  'as a negative, so deeper quakes sit lower'),
         ('cdi / alert', 'Reported shaking and PAGER alert level'),
+        ('felt / mmi', 'Felt reports received and instrumental shaking'),
+        ('mag_sig / pager_sig / dyfi_sig', 'The magnitude, alert and felt-report '
+                                          'parts that sig is made of'),
+        ('is_sig', 'Whether sig is above 600'),
     ]),
 ]
 
 layout = html.Div([
     html.P('Quick start', className='guide-eyebrow'),
     html.H1('Query the USGS catalog, then brush it from any angle.'),
-    html.P('Every view shares one set of Vega-Lite selections, so a brush drawn in the map, '
-           'a histogram, or the heatmap filters all the others. Capped at 20,000 records '
-           'per request.', className='guide-lede'),
+    html.P('Every view shares one set of Vega-Lite selections, so a brush drawn on the map '
+           'or any histogram filters all the others. A fetch loads up to 20,000 records; '
+           'with no limit set, a query matching more is refused.', className='guide-lede'),
 
     html.Div([
         html.Div([
